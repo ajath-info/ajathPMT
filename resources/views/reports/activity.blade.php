@@ -21,7 +21,7 @@
                 @foreach($people as $pp)
                     @php $ppHay = strtolower(preg_replace('/\s+/', ' ', $pp->name . ' ' . $pp->email)); @endphp
                     <a href="{{ route('my.activity', ['user_id' => $pp->id]) }}"
-                       x-show="!q.trim() || {{ \Illuminate\Support\Js::from($ppHay) }}.includes(q.trim().toLowerCase())"
+                       x-show="!q.trim() || {{ \Illuminate\Support\Js::from($ppHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(q.trim().toLowerCase())"
                        class="p-3.5 rounded-[8px] border border-[#e5e2dc] hover:border-[#1b6ac9] bg-[#fdfcfa] hover:bg-white transition-all">
                         <div class="text-[14.5px] font-bold text-[#1d2d35] truncate">{{ $pp->name }}</div>
                         <div class="text-[12px] text-[#6d6a65] truncate">{{ $pp->job_title ?: $pp->email }}</div>

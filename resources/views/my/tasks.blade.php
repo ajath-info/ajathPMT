@@ -316,7 +316,7 @@
                     <div class="space-y-1">
                         @forelse($completedTaskItems as $cItem)
                         @php $cTitleHay = strtolower(preg_replace('/\s+/', ' ', (string) $cItem['title'])); @endphp
-                        <div x-show="!filterText || {{ \Illuminate\Support\Js::from($cTitleHay) }}.includes(filterText.toLowerCase())"
+                        <div x-show="!filterText || {{ \Illuminate\Support\Js::from($cTitleHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(filterText.toLowerCase())"
                              class="group relative flex items-start gap-2.5 py-1.5 px-2.5 -mx-2.5 rounded-[6px] border border-transparent hover:border-[#3b82f6] hover:bg-[#fbfaf8] transition-colors">
                             <span class="opacity-0 group-hover:opacity-100 transition-opacity -ml-5 mt-0.5 text-[#6d6a65] text-[13px] font-bold select-none">↑</span>
                             <a href="{{ route('projects.tasks.show', [$cItem['project_id'], $cItem['id']]) }}" class="text-[14.5px] text-[#1d2d35] hover:text-[#1b6ac9] line-through decoration-[#8c8881]">

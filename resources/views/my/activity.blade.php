@@ -250,7 +250,7 @@
                                     $dayHaystack = trim(preg_replace('/\s+/', ' ', $dayHaystack));
                                     $dayProjIdsJson = json_encode(array_values(array_unique($dayProjIds)));
                                 @endphp
-                                <div x-show="(!actFilter.trim() || {{ \Illuminate\Support\Js::from($dayHaystack) }}.includes(actFilter.trim().toLowerCase())) && (selectedProjectFilter === 'all' || (selectedProjectFilter === 'starred' && {{ $dayHasStarred ? 'true' : 'false' }}) || {{ $dayProjIdsJson }}.includes(String(selectedProjectFilter)))">
+                                <div x-show="(!actFilter.trim() || {{ \Illuminate\Support\Js::from($dayHaystack, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(actFilter.trim().toLowerCase())) && (selectedProjectFilter === 'all' || (selectedProjectFilter === 'starred' && {{ $dayHasStarred ? 'true' : 'false' }}) || {{ $dayProjIdsJson }}.includes(String(selectedProjectFilter)))">
                                     <div class="flex items-center gap-3">
                                         <span class="px-2.5 py-1 bg-[#283c46] text-white text-[11px] font-extrabold uppercase tracking-[0.02em] rounded-[4px] select-none">
                                             {{ $day->label }}
@@ -265,7 +265,7 @@
                                                 $itIsStarred = in_array((int) ($it->project_id ?? 0), [26, 4], true);
                                                 $itSnippetClean = trim(preg_replace('/\s+/', ' ', (string) ($it->snippet ?? '')));
                                             @endphp
-                                            <div x-show="(!actFilter.trim() || {{ \Illuminate\Support\Js::from($itHaystack) }}.includes(actFilter.trim().toLowerCase())) && (selectedProjectFilter === 'all' || (selectedProjectFilter === 'starred' && {{ $itIsStarred ? 'true' : 'false' }}) || String(selectedProjectFilter) === '{{ $it->project_id ?? '' }}')"
+                                            <div x-show="(!actFilter.trim() || {{ \Illuminate\Support\Js::from($itHaystack, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(actFilter.trim().toLowerCase())) && (selectedProjectFilter === 'all' || (selectedProjectFilter === 'starred' && {{ $itIsStarred ? 'true' : 'false' }}) || String(selectedProjectFilter) === '{{ $it->project_id ?? '' }}')"
                                                  class="relative flex items-start gap-2.5">
                                                 @if(($it->icon_type ?? '') === 'todo_comment')
                                                     <span class="w-[16px] h-[16px] rounded-full bg-[#22c55e] text-white inline-flex items-center justify-center flex-shrink-0 -ml-[28.5px] mt-1.5 shadow-[0_0_0_3px_#fff]">
@@ -296,17 +296,17 @@
                                                     @if(isset($it->project_name))
                                                         <a href="{{ $it->project_url ?? route('projects.show', $it->project_id ?? 4) }}"
                                                            class="text-[12.5px] text-[#856d47] hover:underline leading-tight inline-block"
-                                                           x-html="hl({{ \Illuminate\Support\Js::from((string) $it->project_name) }}, actFilter)">{{ $it->project_name }}</a>
+                                                           x-html="hl({{ \Illuminate\Support\Js::from((string) $it->project_name, JSON_INVALID_UTF8_SUBSTITUTE) }}, actFilter)">{{ $it->project_name }}</a>
                                                     @endif
                                                     <div class="text-[16px] font-bold text-[#1d2d35] leading-snug">
-                                                        <span x-html="hl({{ \Illuminate\Support\Js::from((string) ($it->author_name . ' ' . $it->action)) }}, actFilter)">{{ $it->author_name }} {{ $it->action }}</span>
+                                                        <span x-html="hl({{ \Illuminate\Support\Js::from((string) ($it->author_name . ' ' . $it->action), JSON_INVALID_UTF8_SUBSTITUTE) }}, actFilter)">{{ $it->author_name }} {{ $it->action }}</span>
                                                         <a href="{{ $it->url }}"
                                                            class="text-[#1b6ac9] underline hover:text-[#1557a6]"
-                                                           x-html="hl({{ \Illuminate\Support\Js::from((string) $it->title) }}, actFilter)">{{ $it->title }}</a>
+                                                           x-html="hl({{ \Illuminate\Support\Js::from((string) $it->title, JSON_INVALID_UTF8_SUBSTITUTE) }}, actFilter)">{{ $it->title }}</a>
                                                     </div>
                                                     @if($it->snippet)
                                                         <p class="text-[14.5px] text-[#1d2d35] leading-[1.38] mt-0.5"
-                                                           x-html="hl({{ \Illuminate\Support\Js::from($itSnippetClean) }}, actFilter)">{{ $itSnippetClean }}</p>
+                                                           x-html="hl({{ \Illuminate\Support\Js::from($itSnippetClean, JSON_INVALID_UTF8_SUBSTITUTE) }}, actFilter)">{{ $itSnippetClean }}</p>
                                                     @endif
                                                 </div>
                                             </div>
@@ -444,7 +444,7 @@
                         @if($day->is_empty)
                         <div x-show="!actFilter.trim()">
                         @else
-                        <div x-show="!actFilter.trim() || {{ \Illuminate\Support\Js::from($gDayHaystack) }}.includes(actFilter.trim().toLowerCase())">
+                        <div x-show="!actFilter.trim() || {{ \Illuminate\Support\Js::from($gDayHaystack, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(actFilter.trim().toLowerCase())">
                         @endif
                             @if($day->is_empty)
                                 <div class="flex items-center gap-2.5 py-1">
@@ -481,7 +481,7 @@
                                             $gItHaystack = trim(preg_replace('/\s+/', ' ', strtolower($day->label . ' ' . ($it->project_name ?? '') . ' ' . $it->author_name . ' ' . $it->action . ' ' . $it->title . ' ' . ($it->snippet ?? ''))));
                                             $gItSnippetClean = trim(preg_replace('/\s+/', ' ', (string) ($it->snippet ?? '')));
                                         @endphp
-                                        <div x-show="!actFilter.trim() || {{ \Illuminate\Support\Js::from($gItHaystack) }}.includes(actFilter.trim().toLowerCase())"
+                                        <div x-show="!actFilter.trim() || {{ \Illuminate\Support\Js::from($gItHaystack, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(actFilter.trim().toLowerCase())"
                                              class="relative flex items-start gap-2.5">
                                             <span class="w-[16px] h-[16px] rounded-full bg-[#4a90e2] text-white inline-flex items-center justify-center flex-shrink-0 -ml-[28.5px] mt-1.5 shadow-[0_0_0_3px_#fff]">
                                                 <svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24">
@@ -505,17 +505,17 @@
 
                                             <div class="flex-1 min-w-0 leading-[1.36]">
                                                 <div class="text-[14.5px] text-[#1d2d35]">
-                                                    <span class="font-bold text-[#1d2d35]" x-html="hl({{ \Illuminate\Support\Js::from((string) ($it->author_name . ' ' . $it->action)) }}, actFilter)">{{ $it->author_name }} {{ $it->action }}</span>
-                                                    <a href="{{ $it->url }}" class="font-bold text-[#1b6ac9] underline hover:text-[#124b8f]" x-html="hl({{ \Illuminate\Support\Js::from((string) $it->title) }}, actFilter)">{{ $it->title }}</a>
+                                                    <span class="font-bold text-[#1d2d35]" x-html="hl({{ \Illuminate\Support\Js::from((string) ($it->author_name . ' ' . $it->action), JSON_INVALID_UTF8_SUBSTITUTE) }}, actFilter)">{{ $it->author_name }} {{ $it->action }}</span>
+                                                    <a href="{{ $it->url }}" class="font-bold text-[#1b6ac9] underline hover:text-[#124b8f]" x-html="hl({{ \Illuminate\Support\Js::from((string) $it->title, JSON_INVALID_UTF8_SUBSTITUTE) }}, actFilter)">{{ $it->title }}</a>
                                                     @if(isset($it->project_name) && strcasecmp(trim((string) $it->title), trim((string) $it->project_name)) !== 0)
                                                         <span class="text-[#6d6a65]">—</span>
-                                                        <a href="{{ $it->project_url ?? route('projects.show', $it->project_id ?? 4) }}" class="text-[#6d6a65] text-[13.5px] hover:underline" x-html="hl({{ \Illuminate\Support\Js::from((string) $it->project_name) }}, actFilter)">{{ $it->project_name }}</a>
+                                                        <a href="{{ $it->project_url ?? route('projects.show', $it->project_id ?? 4) }}" class="text-[#6d6a65] text-[13.5px] hover:underline" x-html="hl({{ \Illuminate\Support\Js::from((string) $it->project_name, JSON_INVALID_UTF8_SUBSTITUTE) }}, actFilter)">{{ $it->project_name }}</a>
                                                     @endif
                                                 </div>
 
                                                 @if($it->snippet)
                                                     <p class="text-[14.5px] font-normal text-[#1d2d35] leading-[1.38] mt-0.5"
-                                                       x-html="hl({{ \Illuminate\Support\Js::from($gItSnippetClean) }}, actFilter)">
+                                                       x-html="hl({{ \Illuminate\Support\Js::from($gItSnippetClean, JSON_INVALID_UTF8_SUBSTITUTE) }}, actFilter)">
                                                         {{ $gItSnippetClean }}
                                                     </p>
                                                 @endif
@@ -594,7 +594,7 @@
                         @php
                             $mDayHay = trim(preg_replace('/\s+/', ' ', strtolower($mDay->label . ' ' . $mDay->items->map(fn($i) => $i->project_name . ' ' . $i->title . ' ' . $i->snippet)->implode(' '))));
                         @endphp
-                        <div x-show="!actFilter.trim() || {{ \Illuminate\Support\Js::from($mDayHay) }}.includes(actFilter.trim().toLowerCase())">
+                        <div x-show="!actFilter.trim() || {{ \Illuminate\Support\Js::from($mDayHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(actFilter.trim().toLowerCase())">
                             <div class="flex items-center gap-3">
                                 <span class="px-2.5 py-1 bg-[#283c46] text-white text-[11px] font-extrabold uppercase tracking-[0.03em] rounded-[4px] select-none">
                                     {{ $mDay->label }}
@@ -604,7 +604,7 @@
                             <div class="ml-2 pl-5 border-l border-[#ece9e2] pt-4 pb-1 space-y-4">
                                 @foreach($mDay->items as $mIt)
                                     @php $mItHay = trim(preg_replace('/\s+/', ' ', strtolower($mDay->label . ' ' . $mIt->project_name . ' ' . $mIt->action . ' ' . $mIt->title . ' ' . $mIt->snippet))); @endphp
-                                    <div x-show="!actFilter.trim() || {{ \Illuminate\Support\Js::from($mItHay) }}.includes(actFilter.trim().toLowerCase())"
+                                    <div x-show="!actFilter.trim() || {{ \Illuminate\Support\Js::from($mItHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(actFilter.trim().toLowerCase())"
                                          class="relative flex items-start gap-2.5">
                                         <span class="w-[18px] h-[18px] rounded-full {{ $mIt->icon_type === 'task' ? 'bg-[#2ea44f]' : ($mIt->icon_type === 'project' ? 'bg-[#607d8b]' : 'bg-[#3b82f6]') }} text-white inline-flex items-center justify-center flex-shrink-0 -ml-[29.5px] mt-1.5 shadow-[0_0_0_3px_#fff]">
                                             <span class="text-[9px] font-bold">{{ $mIt->icon_type === 'task' ? '✓' : '•' }}</span>

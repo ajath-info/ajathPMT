@@ -277,7 +277,7 @@
                             $pSearchHay = strtolower(preg_replace('/\s+/', ' ', $p->name . ' ' . ($p->email ?? '') . ' ' . ($p->job_title ?? '')));
                         @endphp
                         <a href="{{ route('my.pings.show', $p->id) }}"
-                           x-show="(peopleQuery.trim() !== '' && {{ \Illuminate\Support\Js::from($pSearchHay) }}.includes(peopleQuery.trim().toLowerCase())) || (peopleQuery.trim() === '' && (showAllPeople || {{ $idx }} < 18))"
+                           x-show="(peopleQuery.trim() !== '' && {{ \Illuminate\Support\Js::from($pSearchHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(peopleQuery.trim().toLowerCase())) || (peopleQuery.trim() === '' && (showAllPeople || {{ $idx }} < 18))"
                            class="flex items-center gap-2.5 p-2.5 rounded-lg border border-[#e5e2dc] hover:border-[#1b6ac9] hover:bg-[#fbfaf8] transition-all group">
                             @if($pAvatar)
                                 <img src="{{ $pAvatar }}" loading="lazy" class="w-8 h-8 rounded-full object-cover shrink-0">

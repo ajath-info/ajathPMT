@@ -791,9 +791,11 @@
                 }
                 $navAllPingThreads = array_values($groupedPings);
 
-                // Quick 7-circle Ping bar: recent partners first, then active team members
+                // Quick 7-circle Ping bar: active recent partners first, then active team members (skipping inactive legacy accounts)
+                $activeIdSet = array_flip(array_column($navPingDirectory, 'id'));
                 $quickSeen = [];
                 foreach ($navAllPingThreads as $th) {
+                    if (!isset($activeIdSet[$th->id])) continue;
                     $navQuickPingUsers[] = $th;
                     $quickSeen[$th->id] = true;
                     if (count($navQuickPingUsers) >= 7) break;
@@ -1461,7 +1463,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                     $navProjSearch = strtolower(preg_replace('/\s+/', ' ', trim($p->name . ' ' . $sub)));
                                 @endphp
                                 <a href="{{ route('projects.show', $p->id) }}" 
-                                   x-show="({{ $isArchivedProj ? 'includeArchivedSearch' : 'true' }}) && ((navSearchQuery.trim() === '' && {{ $loop->index < 20 && !$isArchivedProj ? 'true' : 'false' }}) || (navSearchQuery.trim() !== '' && {{ \Illuminate\Support\Js::from($navProjSearch) }}.includes(navSearchQuery.toLowerCase())))"
+                                   x-show="({{ $isArchivedProj ? 'includeArchivedSearch' : 'true' }}) && ((navSearchQuery.trim() === '' && {{ $loop->index < 20 && !$isArchivedProj ? 'true' : 'false' }}) || (navSearchQuery.trim() !== '' && {{ \Illuminate\Support\Js::from($navProjSearch, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(navSearchQuery.toLowerCase())))"
                                    @mouseenter="navSelectedIndex = {{ $navIdx }}"
                                    :data-nav-active="navSelectedIndex === {{ $navIdx }}"
                                    :class="navSelectedIndex === {{ $navIdx }} ? 'bg-[#1b6ac9] text-white' : 'text-[#1d2d35] hover:bg-[#1b6ac9] hover:text-white'"
@@ -2343,7 +2345,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         @forelse($navAllPingThreads as $ap)
                         <a href="{{ route('my.pings.show', $ap->id) }}"
                            @click.prevent="openDrawerPing({{ $ap->id }})"
-                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from(strtolower($ap->name . ' ' . $ap->snippet)) }}.includes(pingFilter.toLowerCase())"
+                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from(strtolower($ap->name . ' ' . $ap->snippet), JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(pingFilter.toLowerCase())"
                            class="flex items-start gap-2.5 py-2 px-1.5 -mx-1.5 rounded-lg hover:bg-[#f2f0ec] transition-colors cursor-pointer group">
                             <div class="flex-shrink-0 mt-0.5">
                                 @if($ap->avatar)
@@ -2630,7 +2632,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         @endphp
                         <a href="{{ route('my.pings.show', $otherUserId) }}"
                            @click.prevent="openDrawerPing({{ $otherUserId }})"
-                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from($pingSearchHay) }}.includes(pingFilter.toLowerCase())"
+                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from($pingSearchHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(pingFilter.toLowerCase())"
                            class="flex items-start gap-2.5 py-2 px-1.5 -mx-1.5 rounded-lg hover:bg-[#e8e6e1] transition-colors group relative">
                             <div class="relative flex-shrink-0 mt-0.5">
                                 @if($pSender?->avatar_url && !str_contains($pSender->avatar_url, 'dicebear') && !str_contains($pSender->avatar_url, 'pravatar'))
@@ -2646,7 +2648,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             </div>
                             <div class="flex items-center gap-1.5 flex-shrink-0 self-center pl-1">
                                 <button type="button"
-                                        @click.prevent.stop="bubbleUpCustom({{ \Illuminate\Support\Js::from($pingBubbleObj) }})"
+                                        @click.prevent.stop="bubbleUpCustom({{ \Illuminate\Support\Js::from($pingBubbleObj, JSON_INVALID_UTF8_SUBSTITUTE) }})"
                                         title="Bubble up..."
                                         class="w-[26px] h-[26px] rounded-[5px] bg-white hover:bg-[#f9f8f6] border border-[#e5e2dc] shadow-[0_1px_2px_rgba(0,0,0,0.08)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
                                     <svg class="w-[15px] h-[15px] text-[#1b6ac9] fill-current" viewBox="0 0 20 20">

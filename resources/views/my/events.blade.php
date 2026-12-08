@@ -78,7 +78,7 @@
                             : route('projects.tasks.show', [$ev->project_id, $ev->id]);
                     @endphp
                     <a href="{{ $evUrl }}"
-                       x-show="!filterQuery.trim() || {{ \Illuminate\Support\Js::from($evHay) }}.includes(filterQuery.trim().toLowerCase())"
+                       x-show="!filterQuery.trim() || {{ \Illuminate\Support\Js::from($evHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(filterQuery.trim().toLowerCase())"
                        class="block p-2.5 rounded-[7px] bg-white/90 hover:bg-white border border-[#e8dfa6] transition-colors">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase {{ ($ev->status ?? '') === 'EVENT' ? 'bg-[#e6f2fa] text-[#1b6ac9]' : 'bg-[#dcfce7] text-[#166534]' }}">
@@ -114,7 +114,7 @@
                         : route('projects.tasks.show', [$ev->project_id, $ev->id]);
                 @endphp
                 <a href="{{ $evUrl }}"
-                   x-show="!filterQuery.trim() || {{ \Illuminate\Support\Js::from($evHay) }}.includes(filterQuery.trim().toLowerCase())"
+                   x-show="!filterQuery.trim() || {{ \Illuminate\Support\Js::from($evHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(filterQuery.trim().toLowerCase())"
                    class="flex items-start gap-3.5 py-2.5 px-3 -mx-3 rounded-[8px] hover:bg-[#fbfaf8] transition-colors">
                     <div class="w-[44px] rounded-[5px] border border-[#d8d4cc] bg-white text-center overflow-hidden shrink-0">
                         <div class="bg-[#6d6a65] text-white text-[10px] font-bold py-[1px] leading-tight">{{ $dt->format('M') }}</div>

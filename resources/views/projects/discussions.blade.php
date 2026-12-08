@@ -827,18 +827,19 @@
                                         : $parsedDate;
                                     $snippet = trim($m[3]);
                                 }
-                                $snippet = ltrim($snippet, "•· \t\n\r");
+                                $snippet = mb_convert_encoding((string) $snippet, 'UTF-8', 'UTF-8');
+                                $snippet = preg_replace('/^[\s•·]+/u', '', $snippet) ?? '';
 
-                                $words = preg_split('/\s+/', trim($aName));
+                                $words = preg_split('/\s+/u', trim($aName));
                                 $inits = count($words) >= 2
                                     ? strtoupper(substr($words[0], 0, 1) . substr(end($words), 0, 1))
                                     : strtoupper(substr($aName, 0, 1));
                                 $bg = $badgeColors[$inits] ?? '#d946ef';
-                                $searchBlob = trim(preg_replace('/\s+/', ' ', strtolower($disc->title . ' ' . $aName . ' ' . $snippet)));
+                                $searchBlob = mb_strtolower(trim(preg_replace('/\s+/u', ' ', mb_convert_encoding($disc->title . ' ' . $aName . ' ' . $snippet, 'UTF-8', 'UTF-8')) ?? ''), 'UTF-8');
                             @endphp
 
                             <a href="{{ route('projects.discussions.show', [$project->id, $disc->id]) }}"
-                               x-show="(!filterCat || {{ \Illuminate\Support\Js::from((string) $disc->category) }} === filterCat) && (!msgFilter || {{ \Illuminate\Support\Js::from($searchBlob) }}.includes(msgFilter.toLowerCase()))"
+                               x-show="(!filterCat || {{ \Illuminate\Support\Js::from((string) $disc->category, JSON_INVALID_UTF8_SUBSTITUTE) }} === filterCat) && (!msgFilter || {{ \Illuminate\Support\Js::from($searchBlob, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(msgFilter.toLowerCase()))"
                                class="py-5 flex items-start gap-4 hover:bg-[#fbfaf8] -mx-3 px-3 rounded-lg transition-colors group">
                                 @if(stripos($aName, 'Manjot') !== false)
                                     <img src="/uploads/avatars/22369668.png" alt="{{ $aName }}" class="w-[44px] h-[44px] rounded-full object-cover flex-shrink-0 mt-0.5 select-none">
