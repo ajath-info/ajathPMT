@@ -110,12 +110,12 @@ return new class extends Migration
         if (!Schema::hasTable('project_doors')) {
             Schema::create('project_doors', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('project_id')->constrained('projects')->onDelete('cascade');
+                $table->unsignedBigInteger('project_id')->index();
                 $table->string('title');
                 $table->string('url', 2048);
                 $table->string('service_name', 100)->nullable();
                 $table->text('description')->nullable();
-                $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->unsignedBigInteger('created_by')->nullable()->index();
                 $table->timestamps();
             });
         }
@@ -123,12 +123,12 @@ return new class extends Migration
         if (!Schema::hasTable('email_forwards')) {
             Schema::create('email_forwards', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('project_id')->constrained('projects')->onDelete('cascade');
+                $table->unsignedBigInteger('project_id')->index();
                 $table->string('subject');
                 $table->string('from_email')->nullable();
                 $table->string('from_name')->nullable();
                 $table->longText('body')->nullable();
-                $table->foreignId('forwarded_by')->nullable()->constrained('users')->nullOnDelete();
+                $table->unsignedBigInteger('forwarded_by')->nullable()->index();
                 $table->timestamps();
             });
         }
@@ -136,11 +136,11 @@ return new class extends Migration
         if (!Schema::hasTable('boosts')) {
             Schema::create('boosts', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('organization_id')->constrained('organizations')->onDelete('cascade');
-                $table->foreignId('project_id')->nullable()->constrained('projects')->nullOnDelete();
+                $table->unsignedBigInteger('organization_id')->nullable()->index();
+                $table->unsignedBigInteger('project_id')->nullable()->index();
                 $table->string('boostable_type', 60)->default('discussion');
                 $table->unsignedBigInteger('boostable_id')->nullable();
-                $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
+                $table->unsignedBigInteger('user_id')->index();
                 $table->string('content', 100)->default('👍');
                 $table->string('target_title')->nullable();
                 $table->string('target_url', 512)->nullable();

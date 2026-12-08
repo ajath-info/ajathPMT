@@ -222,6 +222,7 @@ class MyStuffController extends Controller
         $projectId = $request->filled('project_id') ? (int) $request->input('project_id') : null;
 
         $boost = Boost::create([
+            'organization_id' => session('active_org_id', 1),
             'user_id' => $user->id,
             'project_id' => $projectId,
             'boostable_type' => $boostableType,

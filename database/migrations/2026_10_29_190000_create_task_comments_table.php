@@ -8,16 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('task_comments', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('task_id');
-            $table->unsignedBigInteger('author_id');
-            $table->text('content');
-            $table->timestamps();
-
-            $table->foreign('task_id')->references('id')->on('tasks')->onDelete('cascade');
-            $table->foreign('author_id')->references('id')->on('users')->onDelete('cascade');
-        });
+        if (!Schema::hasTable('task_comments')) {
+            Schema::create('task_comments', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('task_id')->index();
+                $table->unsignedBigInteger('author_id')->index();
+                $table->text('content');
+                $table->timestamps();
+            });
+        }
     }
 
     public function down(): void
