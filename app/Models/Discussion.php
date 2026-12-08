@@ -12,10 +12,18 @@ class Discussion extends Model
     protected $fillable = [
         'project_id',
         'category',
+        'board_name',
         'title',
         'content',
         'author_id',
         'is_pinned',
+        'is_client_visible',
+        'basecamp_id',
+    ];
+
+    protected $casts = [
+        'is_pinned' => 'boolean',
+        'is_client_visible' => 'boolean',
     ];
 
     public function project()

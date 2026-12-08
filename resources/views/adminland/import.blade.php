@@ -3,7 +3,18 @@
 @section('title', 'Import & Export - Basecamp')
 
 @section('content')
-<div x-data="{ tab: 'zip' }" class="max-w-4xl mx-auto space-y-6">
+<div x-data="{ tab: '{{ request()->query('tab', 'delta') }}' }" class="max-w-4xl mx-auto space-y-6">
+
+    @if(session('success'))
+        <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+            {{ session('success') }}
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold">
+            {{ session('error') }}
+        </div>
+    @endif
 
     <!-- Header & Breadcrumbs -->
     <div class="space-y-1">
@@ -12,27 +23,65 @@
         </a>
         <h1 class="text-2xl sm:text-3xl font-black text-slate-900 flex items-center gap-2.5">
             <i data-lucide="arrow-down-to-dot" class="w-7 h-7 text-amber-500"></i>
-            <span>Import & Export Basecamp Data</span>
+            <span>Import, Sync &amp; Export Basecamp Data</span>
         </h1>
-        <p class="text-xs text-slate-500">Easily import all live and archived data from your Basecamp account into {{ $org->name }}.</p>
+        <p class="text-xs text-slate-500">Safely sync missing Basecamp #4135299 delta records or import/export full archives for {{ $org->name }}.</p>
     </div>
 
     <!-- Tabs Navigation -->
-    <div class="flex items-center gap-2 border-b border-slate-200">
-        <button @click="tab = 'zip'" :class="tab === 'zip' ? 'border-amber-500 text-amber-600 font-black' : 'border-transparent text-slate-500 hover:text-slate-800 font-semibold'" class="px-5 py-3 border-b-2 text-xs flex items-center gap-2 transition-all">
+    <style>
+        .bc-delta-callout { background-color: #ecfdf5; border-color: #a7f3d0; color: #1d2d35; }
+        html.bc-theme-dark .bc-delta-callout { background-color: #163026 !important; border-color: #285745 !important; color: #e2f5ec !important; }
+        html.bc-theme-dark .bc-delta-callout code { background-color: rgba(0,0,0,0.25); color: #86efac; }
+    </style>
+    <div class="flex flex-wrap items-center gap-1.5 border-b border-slate-200">
+        <button @click="tab = 'delta'" :class="tab === 'delta' ? 'border-emerald-600 text-emerald-700 font-black' : 'border-transparent text-slate-500 hover:text-slate-800 font-semibold'" class="px-3.5 py-2.5 border-b-2 text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Basecamp #4135299 Delta Sync</span>
+        </button>
+
+        <button @click="tab = 'zip'" :class="tab === 'zip' ? 'border-amber-500 text-amber-600 font-black' : 'border-transparent text-slate-500 hover:text-slate-800 font-semibold'" class="px-3.5 py-2.5 border-b-2 text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap">
             <i data-lucide="file-archive" class="w-4 h-4"></i>
-            <span>Method 1: Upload Basecamp ZIP</span>
+            <span>Upload Basecamp ZIP</span>
         </button>
 
-        <button @click="tab = 'api'" :class="tab === 'api' ? 'border-amber-500 text-amber-600 font-black' : 'border-transparent text-slate-500 hover:text-slate-800 font-semibold'" class="px-5 py-3 border-b-2 text-xs flex items-center gap-2 transition-all">
+        <button @click="tab = 'api'" :class="tab === 'api' ? 'border-amber-500 text-amber-600 font-black' : 'border-transparent text-slate-500 hover:text-slate-800 font-semibold'" class="px-3.5 py-2.5 border-b-2 text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap">
             <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-            <span>Method 2: Direct API Sync (Account #4135299)</span>
+            <span>Direct API Sync (#4135299)</span>
         </button>
 
-        <button @click="tab = 'export'" :class="tab === 'export' ? 'border-amber-500 text-amber-600 font-black' : 'border-transparent text-slate-500 hover:text-slate-800 font-semibold'" class="px-5 py-3 border-b-2 text-xs flex items-center gap-2 transition-all">
+        <button @click="tab = 'export'" :class="tab === 'export' ? 'border-amber-500 text-amber-600 font-black' : 'border-transparent text-slate-500 hover:text-slate-800 font-semibold'" class="px-3.5 py-2.5 border-b-2 text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap">
             <i data-lucide="download" class="w-4 h-4"></i>
             <span>Export Backup (.zip)</span>
         </button>
+    </div>
+
+    <!-- Tab 0: Safe Idempotent Delta Sync -->
+    <div x-show="tab === 'delta'" class="space-y-6">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-5">
+            <div class="space-y-2">
+                <h2 class="text-base font-black text-slate-900">Incremental Delta Sync from Basecamp #4135299 (Safe &amp; Idempotent)</h2>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Restores all missing data captured from <strong>https://app.basecamp.com/4135299/</strong> while strictly preserving all live Workspace-only posts (e.g., Dec 8 HQ worklogs and Workspace-native projects). Safe to run multiple times without creating duplicates.
+                </p>
+            </div>
+
+            <ul class="bc-delta-callout text-xs space-y-1.5 border rounded-2xl p-4 list-disc list-inside">
+                <li><strong>HQ Message Board</strong>: imports all missing Oct 30 &ndash; Dec 5, 2026 worklogs with exact original authors &amp; UTC timestamps.</li>
+                <li><strong>Tender</strong>: adds folder <code>GEM/2026/B/8256474</code> (5 PDFs), all 12 Chat messages, custom tool name <em>Chat</em>, and cleans duplicate tasks.</li>
+                <li><strong>Veggie- Pro</strong>: adds Campfire message, active &amp; paused Check-ins, fixes message authors, and enables 3 Message Boards.</li>
+                <li><strong>Ajath Management - 2026</strong>: adds missing Jan 22 &amp; Jan 23 comments on Daily Scrum MoM and enables both Card Tables.</li>
+                <li><strong>Directory &amp; People</strong>: syncs archived status/real archive dates (incl. Audit Team, Medivarsity, MonumentsApp) and all 78 active people across 43 companies.</li>
+            </ul>
+
+            <form action="{{ route('adminland.sync.delta') }}" method="POST" class="flex items-center justify-between pt-2">
+                <span class="text-[11px] text-slate-400">CLI equivalent: <code>php artisan basecamp:sync-delta</code></span>
+                <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <span>Run Safe Delta Sync Now</span>
+                </button>
+            </form>
+        </div>
     </div>
 
     <!-- Tab 1: ZIP Upload -->

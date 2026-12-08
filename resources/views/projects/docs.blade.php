@@ -23,13 +23,53 @@
         'Project Planning (PP)' => '2 items',
         'Project Monitoring and Control (PMC)' => '5 items',
         'Ziqqi Somalia Translation' => '1 item',
+        'GEM/2026/B/8256474' => '5 items',
         'GEM/2026/B/8176205' => '3 items',
         'BID NO: GEM/2026/B/8159428' => '4 items',
     ];
 
+    $formatDocBytes = function ($bytes) {
+        $b = (int) $bytes;
+        if ($b <= 0) return null;
+        if ($b >= 1048576) return number_format($b / 1048576, 2) . ' MB';
+        if ($b >= 1024) return number_format($b / 1024, 1) . ' KB';
+        return $b . ' B';
+    };
+
     // Determine active vault/folder for Tender (project 29) or general projects
     if ($project->id == 29 && !$viewRoot && !$activeDoc) {
-        if ($folderParam === '8176205' || str_contains((string)$folderParam, '8176205')) {
+        if ($folderParam && str_contains((string) $folderParam, '8256474')) {
+            $vaultCode = '8256474';
+            $vaultTitle = 'GEM/2026/B/8256474';
+            $dbFolderDocs = $docs->filter(fn($d) => str_contains((string) ($d->folder_name ?? ''), '8256474'));
+            if ($dbFolderDocs->isNotEmpty()) {
+                $vaultFiles = $dbFolderDocs->map(function ($d) use ($formatDocBytes) {
+                    $sz = $formatDocBytes($d->file_size) ?: '';
+                    return (object)[
+                        'id' => $d->id,
+                        'name' => $d->title,
+                        'author' => $d->author->name ?? 'Pawandeep Kaur',
+                        'date' => $d->created_at ? $d->created_at->timezone('Asia/Kolkata')->format('M j') : 'Nov 13',
+                        'full_date' => $d->created_at ? $d->created_at->timezone('Asia/Kolkata')->format('M j, Y \a\t g:ia') : 'Nov 13, 2026',
+                        'size' => $sz,
+                        'thumb_url' => '/uploads/docs/thumb_gem_bidding.png',
+                        'preview_url' => $d->file_path ?: '/uploads/docs/preview_gem_bidding.png',
+                        'pdf_url' => $d->file_path ?: '',
+                        'bid_no' => 'GEM/2026/B/8256474',
+                        'authority' => 'Ministry of Defence (GeM Tender)',
+                        'summary' => $d->content ?: ('GeM Bid Document uploaded by ' . ($d->author->name ?? 'Pawandeep Kaur')),
+                    ];
+                })->values()->all();
+            } else {
+                $vaultFiles = [
+                    (object)['name' => 'GeM-Bidding-10145591.pdf', 'author' => 'Pawandeep Kaur', 'date' => 'Nov 13', 'full_date' => 'Nov 13, 2026', 'size' => '116.0 KB', 'thumb_url' => '/uploads/docs/thumb_gem_bidding.png', 'preview_url' => '/uploads/docs/preview_gem_bidding.png', 'pdf_url' => '', 'bid_no' => 'GEM/2026/B/8256474', 'authority' => 'Ministry of Defence (GeM)', 'summary' => 'GeM Bid Document 10145591 for GEM/2026/B/8256474.'],
+                    (object)['name' => 'MOD Technical bid.pdf', 'author' => 'Pawandeep Kaur', 'date' => 'Nov 13', 'full_date' => 'Nov 13, 2026', 'size' => '385.6 KB', 'thumb_url' => '/uploads/docs/thumb_updc_technical.png', 'preview_url' => '/uploads/docs/preview_updc_technical.png', 'pdf_url' => '', 'bid_no' => 'GEM/2026/B/8256474', 'authority' => 'Ministry of Defence (GeM)', 'summary' => 'MOD Technical Bid Proposal for GEM/2026/B/8256474.'],
+                    (object)['name' => 'MOD commercial bid.pdf', 'author' => 'Pawandeep Kaur', 'date' => 'Nov 13', 'full_date' => 'Nov 13, 2026', 'size' => '274.2 KB', 'thumb_url' => '/uploads/docs/thumb_commercial_bid.png', 'preview_url' => '/uploads/docs/preview_commercial_bid.png', 'pdf_url' => '', 'bid_no' => 'GEM/2026/B/8256474', 'authority' => 'Ministry of Defence (GeM)', 'summary' => 'MOD Commercial Bid Proposal for GEM/2026/B/8256474.'],
+                    (object)['name' => '1794217524.pdf', 'author' => 'Pawandeep Kaur', 'date' => 'Nov 13', 'full_date' => 'Nov 13, 2026', 'size' => '2.71 MB', 'thumb_url' => '/uploads/docs/thumb_1791962446.png', 'preview_url' => '/uploads/docs/preview_1791962446.png', 'pdf_url' => '', 'bid_no' => 'GEM/2026/B/8256474', 'authority' => 'Ministry of Defence (GeM)', 'summary' => 'Bid submission dossier 1794217524.pdf.'],
+                    (object)['name' => '10145591-17942181777285.pdf', 'author' => 'Pawandeep Kaur', 'date' => 'Nov 13', 'full_date' => 'Nov 13, 2026', 'size' => '2.13 MB', 'thumb_url' => '/uploads/docs/thumb_1791962446.png', 'preview_url' => '/uploads/docs/preview_1791962446.png', 'pdf_url' => '', 'bid_no' => 'GEM/2026/B/8256474', 'authority' => 'Ministry of Defence (GeM)', 'summary' => 'Bid submission receipt 10145591-17942181777285.pdf.'],
+                ];
+            }
+        } elseif ($folderParam === '8176205' || str_contains((string)$folderParam, '8176205')) {
             $vaultCode = '8176205';
             $vaultTitle = 'GEM/2026/B/8176205';
             $vaultFiles = [
@@ -936,7 +976,7 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                                 <template x-if="!sub.avatar">
                                     <span class="w-full h-full text-white font-bold text-[11px] flex items-center justify-center select-none" :class="sub.bg" x-text="sub.initials"></span>
                                 </template>
-                                <span x-show="sub.isOoo && localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
+                                <span x-show="sub.isOoo && localStorage.getItem('bc_ooo_active') === '1'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
                                     <span class="text-[6px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
                                 </span>
                             </span>
@@ -1010,41 +1050,73 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                 $isImageDoc = in_array($docExt, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'], true);
                 $isWordDoc = in_array($docExt, ['docx', 'doc', 'rtf', 'odt'], true);
                 $isSheetDoc = in_array($docExt, ['xlsx', 'xls', 'csv'], true);
-                $docAuthorFullName = $activeDoc->author->name ?? 'Manjot Singh';
-                $docAuthorParts = explode(' ', trim($docAuthorFullName));
+                $isPdfDoc = ($docExt === 'pdf');
+
+                $docAuthorFullName = $activeDoc->author->name ?? 'Team Member';
+                $docAuthorParts = preg_split('/\s+/', trim($docAuthorFullName));
                 $docAuthorShort = count($docAuthorParts) > 1
                     ? $docAuthorParts[0] . ' ' . strtoupper(substr(end($docAuthorParts), 0, 1)) . '.'
                     : $docAuthorFullName;
-                $docDateFormatted = ($activeDoc->id == 7)
-                    ? 'October 20, 2023'
-                    : (($activeDoc->id == 8 || stripos($activeDoc->title, 'Flutter App Business Proposal') !== false)
-                        ? 'January 30, 2023'
-                        : ($activeDoc->created_at ? $activeDoc->created_at->format('F j, Y') : 'October 20, 2023'));
-                $docSizeFormatted = ($activeDoc->id == 7 || $docExt === 'amr')
-                    ? '801 KB'
-                    : (($activeDoc->id == 8 || $isWordDoc || stripos($activeDoc->title, 'Flutter App Business Proposal') !== false)
-                        ? '60.9 KB'
-                        : ($isSheetDoc ? '142 KB' : ($isAudioDoc ? '801 KB' : ($isVideoDoc ? '4.2 MB' : ($isImageDoc ? '3.82 MB' : '245 KB')))));
-                $mediaSizeText = $docSizeFormatted;
-                $mediaSourceUrl = $isAudioDoc
-                    ? '/uploads/docs/sample_call_recording.m4a?v=2'
-                    : ($isVideoDoc
-                        ? '/uploads/docs/sample_video_preview.mp4'
-                        : ($isImageDoc
-                            ? '/uploads/docs/diwali_3445_full.jpg'
-                            : ($isWordDoc ? '/uploads/docs/Flutter_App_Business_Proposal_2.0.1.pdf' : '/uploads/docs/GeM-Bidding-10033548.pdf')));
-                $mediaDownloadUrl = $isAudioDoc
-                    ? (($docExt === 'amr' || $activeDoc->id == 7) ? '/uploads/docs/%2B919810935250-2310201131.amr' : '/uploads/docs/sample_call_recording.m4a')
-                    : ($isWordDoc ? '/uploads/docs/Flutter%20App%20Business%20Proposal%202.0.1.docx' : $mediaSourceUrl);
-                $docPreviewImageUrl = $isWordDoc ? '/uploads/docs/preview_flutter_proposal.png' : '/uploads/docs/preview_gem_bidding.png';
-                $docLightboxPreviewUrl = $isWordDoc ? '/uploads/docs/preview_flutter_proposal.png' : '/uploads/docs/comm_page_1.png';
-                $docLightboxPdfUrl = $isWordDoc ? '/uploads/docs/Flutter_App_Business_Proposal_2.0.1.pdf' : '/uploads/docs/Copy_of_Commercial_bid.pdf';
+                $docAuthorInitials = count($docAuthorParts) > 1
+                    ? strtoupper(substr($docAuthorParts[0], 0, 1) . substr(end($docAuthorParts), 0, 1))
+                    : strtoupper(substr($docAuthorFullName, 0, 2));
+                $docAuthorAvatar = ($activeDoc->author && $activeDoc->author->avatar_url && !str_contains($activeDoc->author->avatar_url, 'dicebear'))
+                    ? $activeDoc->author->avatar_url
+                    : null;
+
+                $docDateFormatted = $activeDoc->created_at
+                    ? $activeDoc->created_at->timezone('Asia/Kolkata')->format('F j, Y')
+                    : 'Uploaded';
+
+                // Check for REAL local file on disk (either via file_path column or exact filename in uploads/docs)
+                $realFileUrl = null;
+                $realFileBytes = (int) ($activeDoc->file_size ?? 0);
+                $candidateRelPaths = [];
+                if (!empty($activeDoc->file_path)) {
+                    $candidateRelPaths[] = ltrim(rawurldecode(parse_url($activeDoc->file_path, PHP_URL_PATH) ?: $activeDoc->file_path), '/');
+                }
+                if ($docExt !== '') {
+                    $candidateRelPaths[] = 'uploads/docs/' . trim($activeDoc->title);
+                }
+                foreach ($candidateRelPaths as $rel) {
+                    $pubFull = public_path($rel);
+                    $rootFull = base_path($rel);
+                    if (is_file($pubFull)) {
+                        $realFileUrl = '/' . implode('/', array_map('rawurlencode', explode('/', $rel)));
+                        if ($realFileBytes <= 0) $realFileBytes = (int) @filesize($pubFull);
+                        break;
+                    } elseif (is_file($rootFull)) {
+                        $realFileUrl = '/' . implode('/', array_map('rawurlencode', explode('/', $rel)));
+                        if ($realFileBytes <= 0) $realFileBytes = (int) @filesize($rootFull);
+                        break;
+                    }
+                }
+                // Preserve known verified local sample files ONLY for their exact matching documents
+                if (!$realFileUrl && ($activeDoc->id == 7 || stripos($activeDoc->title, '919810935250') !== false) && is_file(public_path('uploads/docs/+919810935250-2310201131.amr'))) {
+                    $realFileUrl = '/uploads/docs/sample_call_recording.m4a';
+                    if ($realFileBytes <= 0) $realFileBytes = 820224;
+                }
+                if (!$realFileUrl && ($activeDoc->id == 8 || stripos($activeDoc->title, 'Flutter App Business Proposal') !== false) && is_file(public_path('uploads/docs/Flutter_App_Business_Proposal_2.0.1.pdf'))) {
+                    $realFileUrl = '/uploads/docs/Flutter_App_Business_Proposal_2.0.1.pdf';
+                    if ($realFileBytes <= 0) $realFileBytes = 62362;
+                }
+
+                $hasRealFile = !empty($realFileUrl);
+                $docSizeFormatted = $realFileBytes > 0 ? $formatDocBytes($realFileBytes) : null;
+                $rawDocContent = trim((string) ($activeDoc->content ?? ''));
+                $hasReadableBody = $rawDocContent !== '' && !str_starts_with($rawDocContent, 'Document:') && !str_starts_with($rawDocContent, '[Migrated Basecamp');
+
+                $curUserAvatar = ($user->avatar_url && !str_contains($user->avatar_url, 'dicebear')) ? $user->avatar_url : null;
+                $curUserParts = preg_split('/\s+/', trim($user->name ?? 'U'));
+                $curUserInitials = count($curUserParts) > 1
+                    ? strtoupper(substr($curUserParts[0], 0, 1) . substr(end($curUserParts), 0, 1))
+                    : strtoupper(substr($user->name ?? 'U', 0, 2));
             @endphp
             <div class="px-8 sm:px-14 pt-8 pb-16"
                  x-data="{
                      audioPlaying: false,
                      audioCurrent: 0,
-                     audioDuration: 497,
+                     audioDuration: 0,
                      boosted: false,
                      docCommenting: false,
                      formatTime(sec) {
@@ -1056,11 +1128,7 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                      toggleAudio() {
                          const el = this.$refs.bcDocAudio;
                          if (!el) return;
-                         if (el.paused) {
-                             el.play();
-                         } else {
-                             el.pause();
-                         }
+                         if (el.paused) el.play(); else el.pause();
                      },
                      seekAudio(e) {
                          const el = this.$refs.bcDocAudio;
@@ -1077,234 +1145,117 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                     </h1>
                     <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[15px] text-[#1d2d35]">
                         <span>Posted by</span>
-                        <span class="relative inline-flex items-center mx-0.5">
-                            <img src="/uploads/avatars/22369668.png" alt="{{ $docAuthorFullName }}" class="w-[22px] h-[22px] rounded-full object-cover">
-                            <span class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-[#ffd500] text-[#1d2d35] text-[6.5px] font-black uppercase px-1 py-[0.5px] rounded-[2px] leading-none tracking-tight shadow-2xs">OUT</span>
-                        </span>
+                        @if($docAuthorAvatar)
+                            <img src="{{ $docAuthorAvatar }}" alt="{{ $docAuthorFullName }}" class="w-[22px] h-[22px] rounded-full object-cover mx-0.5">
+                        @else
+                            <span class="w-[22px] h-[22px] rounded-full bg-[#00897b] text-white text-[9.5px] font-bold inline-flex items-center justify-center mx-0.5">{{ $docAuthorInitials }}</span>
+                        @endif
                         <span>{{ $docAuthorShort }}</span>
                         <span>•</span>
                         <span>{{ $docDateFormatted }}</span>
-                        <span>•</span>
-                        <span>{{ $docSizeFormatted }}</span>
+                        @if($docSizeFormatted)
+                            <span>•</span>
+                            <span>{{ $docSizeFormatted }}</span>
+                        @endif
+                        @if(!empty($activeDoc->folder_name))
+                            <span>•</span>
+                            <span class="text-[#6d6a65]">in {{ $activeDoc->folder_name }}</span>
+                        @endif
                     </div>
                 </div>
 
-                @if($isAudioDoc)
-                    <!-- Basecamp Interactive Audio Player Layout (Matches media_1793336713098_29c7581a.jpg) -->
-                    <audio x-ref="bcDocAudio"
-                           src="{{ $mediaSourceUrl }}"
-                           preload="metadata"
+                @if($hasRealFile && $isAudioDoc)
+                    <audio x-ref="bcDocAudio" src="{{ $realFileUrl }}" preload="metadata"
                            @loadedmetadata="if ($el.duration && isFinite($el.duration)) audioDuration = $el.duration"
                            @timeupdate="audioCurrent = $el.currentTime"
-                           @play="audioPlaying = true"
-                           @pause="audioPlaying = false"
-                           @ended="audioPlaying = false; audioCurrent = 0"></audio>
-
+                           @play="audioPlaying = true" @pause="audioPlaying = false" @ended="audioPlaying = false; audioCurrent = 0"></audio>
                     <div class="mt-7 flex items-start gap-6">
-                        <!-- Left Folded Document Icon (54x68px with 4 lines) -->
-                        <div class="flex-shrink-0 pt-0.5">
-                            <svg class="w-[54px] h-[68px]" viewBox="0 0 54 68" fill="none">
-                                <path d="M0 4C0 1.79086 1.79086 0 4 0H38L54 16V64C54 66.2091 52.2091 68 50 68H4C1.79086 68 0 66.2091 0 64V4Z" fill="#dedbd6"/>
-                                <path d="M38 0L54 16H42C39.7909 16 38 14.2091 38 12V0Z" fill="#c7c3bc"/>
-                                <rect x="9" y="25" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
-                                <rect x="9" y="34" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
-                                <rect x="9" y="43" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
-                                <rect x="9" y="52" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
-                            </svg>
-                        </div>
-
-                        <!-- Right Audio Player Box + Download / Replace Actions -->
                         <div class="flex flex-col items-start">
-                            <!-- Basecamp Audio Player Box -->
-                            <div class="w-[222px] bg-[#f7f6f3] rounded-[5px] pt-2.5 pb-3 px-3.5 relative overflow-hidden">
+                            <div class="w-[260px] bg-[#f7f6f3] border border-[#e5e2dc] rounded-[6px] pt-3 pb-3.5 px-3.5 relative overflow-hidden">
                                 <div class="flex items-center gap-3">
-                                    <button type="button"
-                                            @click="toggleAudio()"
-                                            class="w-[30px] h-[30px] rounded-full bg-white shadow-xs flex items-center justify-center text-[#1d2d35] hover:scale-105 transition-transform cursor-pointer flex-shrink-0"
-                                            :aria-label="audioPlaying ? 'Pause' : 'Play'">
-                                        <svg x-show="!audioPlaying" class="w-3.5 h-3.5 ml-0.5 fill-current" viewBox="0 0 16 16">
-                                            <path d="M4 2.5v11l9-5.5-9-5.5z"/>
-                                        </svg>
-                                        <svg x-show="audioPlaying" x-cloak class="w-3.5 h-3.5 fill-current" viewBox="0 0 16 16">
-                                            <path d="M3.5 2.5h3v11h-3v-11zm6 0h3v11h-3v-11z"/>
-                                        </svg>
+                                    <button type="button" @click="toggleAudio()" class="w-[32px] h-[32px] rounded-full bg-white shadow-xs flex items-center justify-center text-[#1d2d35] cursor-pointer flex-shrink-0">
+                                        <span x-show="!audioPlaying">▶</span>
+                                        <span x-show="audioPlaying" x-cloak>❚❚</span>
                                     </button>
-                                    <div class="min-w-0 flex-1 leading-[1.2]">
-                                        <div class="text-[12.5px] font-bold text-[#1d2d35] break-all">
-                                            {{ $activeDoc->title }}
-                                        </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-[12.5px] font-bold text-[#1d2d35] truncate">{{ $activeDoc->title }}</div>
                                         <div class="text-[11px] text-[#6d6a65] mt-0.5" x-text="formatTime(audioCurrent)">0:00</div>
                                     </div>
                                 </div>
-                                <!-- Bottom Progress Track -->
-                                <div class="absolute bottom-0 left-0 right-0 h-[3.5px] bg-[#e2dfd9] cursor-pointer"
-                                     @click="seekAudio($event)">
-                                    <div class="h-full bg-[#1b6ac9] transition-all duration-100"
-                                         :style="'width: ' + (audioDuration ? Math.min(100, (audioCurrent / audioDuration) * 100) : 0) + '%'"></div>
+                                <div class="absolute bottom-0 left-0 right-0 h-[3.5px] bg-[#e2dfd9] cursor-pointer" @click="seekAudio($event)">
+                                    <div class="h-full bg-[#1b6ac9]" :style="'width: ' + (audioDuration ? Math.min(100, (audioCurrent / audioDuration) * 100) : 0) + '%'"></div>
                                 </div>
                             </div>
-
-                            <!-- Download & Replace Row -->
-                            <div class="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
-                                <a href="{{ $mediaDownloadUrl }}"
-                                   download="{{ $activeDoc->title }}"
-                                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[#1d2d35] font-medium transition-colors">
-                                    <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 19h16"/>
-                                    </svg>
-                                    <span>Download</span>
-                                </a>
-                                <label class="inline-flex items-center gap-1.5 text-[#1d2d35] hover:underline cursor-pointer">
-                                    <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                                    </svg>
-                                    <span>Replace with a new version</span>
-                                    <input type="file" class="hidden">
-                                </label>
+                            <div class="mt-3">
+                                <a href="{{ $realFileUrl }}" download="{{ $activeDoc->title }}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[13px] text-[#1d2d35] font-medium">Download</a>
                             </div>
                         </div>
                     </div>
-
-                @elseif($isVideoDoc)
-                    <!-- Basecamp Interactive Video Player Layout -->
+                @elseif($hasRealFile && $isVideoDoc)
                     <div class="mt-7">
                         <div class="rounded-[8px] overflow-hidden bg-black max-w-[680px] shadow-sm border border-[#d8d4cc]">
-                            <video controls playsinline preload="metadata" src="{{ $mediaSourceUrl }}" class="w-full max-h-[420px] object-contain bg-black">
-                                Your browser does not support HTML5 video playback.
-                            </video>
+                            <video controls playsinline preload="metadata" src="{{ $realFileUrl }}" class="w-full max-h-[420px] object-contain bg-black"></video>
                         </div>
-
-                        <div class="mt-3.5 flex flex-wrap items-center gap-3 text-[13px]">
-                            <a href="{{ $mediaSourceUrl }}"
-                               download="{{ $activeDoc->title }}"
-                               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[#1d2d35] font-medium transition-colors">
-                                <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 19h16"/>
-                                </svg>
-                                <span>Download</span>
-                            </a>
-                            <label class="inline-flex items-center gap-1.5 text-[#1d2d35] hover:underline cursor-pointer">
-                                <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                                </svg>
-                                <span>Replace with a new version</span>
-                                <input type="file" class="hidden">
-                            </label>
+                        <div class="mt-3.5">
+                            <a href="{{ $realFileUrl }}" download="{{ $activeDoc->title }}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[13px] text-[#1d2d35] font-medium">Download</a>
                         </div>
                     </div>
-
-                @elseif($isImageDoc)
-                    <!-- Basecamp Image Preview Layout -->
+                @elseif($hasRealFile && $isImageDoc)
                     <div class="mt-7">
-                        <div @click="openPdfViewer({
-                                name: '{{ addslashes($activeDoc->title) }}',
-                                size: '{{ addslashes($docSizeFormatted) }}',
-                                preview_url: '{{ addslashes($mediaSourceUrl) }}',
-                                pdf_url: '{{ addslashes($mediaSourceUrl) }}',
-                                page_url: '{{ route('projects.docs', ['id' => $project->id, 'doc_id' => $activeDoc->id]) }}',
-                                is_photo: true
-                             })"
-                             class="inline-block max-w-full sm:max-w-[540px] cursor-zoom-in">
-                            <img src="{{ $mediaSourceUrl }}?v=3"
-                                 alt="{{ $activeDoc->title }}"
-                                 class="w-full h-auto bg-white rounded-[2px] object-contain shadow-xs">
+                        <div class="inline-block max-w-full sm:max-w-[600px]">
+                            <img src="{{ $realFileUrl }}" alt="{{ $activeDoc->title }}" class="w-full h-auto bg-white rounded-[4px] border border-[#e5e2dc] object-contain shadow-xs">
                         </div>
-
                         <div class="mt-4 flex flex-wrap items-center gap-3 text-[13px]">
-                            <a href="{{ $mediaSourceUrl }}?v=3"
-                               download="{{ $activeDoc->title }}"
-                               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[#1d2d35] font-medium transition-colors">
-                                <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 19h16"/>
-                                </svg>
-                                <span>Download</span>
-                            </a>
-                            <a href="{{ $mediaSourceUrl }}?v=3"
-                               target="_blank"
-                               class="text-[#1d2d35] underline hover:text-[#1b6ac9]">
-                                View full-size
-                            </a>
-                            <label class="inline-flex items-center gap-1.5 text-[#1d2d35] hover:underline cursor-pointer">
-                                <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                                </svg>
-                                <span>Replace with a new version</span>
-                                <input type="file" class="hidden">
-                            </label>
+                            <a href="{{ $realFileUrl }}" download="{{ $activeDoc->title }}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[#1d2d35] font-medium">Download</a>
+                            <a href="{{ $realFileUrl }}" target="_blank" class="text-[#1d2d35] underline hover:text-[#1b6ac9]">View full-size</a>
                         </div>
                     </div>
-
-                @else
-                    <!-- Standard Document / DOCX / PDF Preview -->
-                    @if($isWordDoc)
-                        <div class="mt-7 flex items-center gap-4">
-                            <!-- Basecamp Light-Blue DOCX Icon with DOCX Pill Badge -->
-                            <div class="flex-shrink-0">
-                                <svg class="w-[54px] h-[68px]" viewBox="0 0 54 68" fill="none">
-                                    <path d="M0 4C0 1.79086 1.79086 0 4 0H38L54 16V64C54 66.2091 52.2091 68 50 68H4C1.79086 68 0 66.2091 0 64V4Z" fill="#bce3fa"/>
-                                    <path d="M38 0L54 16H42C39.7909 16 38 14.2091 38 12V0Z" fill="#89c9f4"/>
-                                    <rect x="9" y="21" width="36" height="2.6" rx="1.3" fill="#5aa9e6"/>
-                                    <rect x="9" y="29" width="36" height="2.6" rx="1.3" fill="#5aa9e6"/>
-                                    <rect x="9" y="37" width="36" height="2.6" rx="1.3" fill="#5aa9e6"/>
-                                    <rect x="7" y="48" width="40" height="14" rx="3" fill="#1d74d6"/>
-                                    <text x="27" y="58.2" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="800" letter-spacing="0.4">DOCX</text>
-                                </svg>
-                            </div>
-
-                            <div class="flex flex-wrap items-center gap-3 text-[13px]">
-                                <a href="{{ $mediaDownloadUrl }}"
-                                   download="{{ $activeDoc->title }}"
-                                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[#1d2d35] font-medium transition-colors">
-                                    <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 19h16"/>
-                                    </svg>
-                                    <span>Download</span>
-                                </a>
-                                <label class="inline-flex items-center gap-1.5 text-[#1d2d35] hover:underline cursor-pointer">
-                                    <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                                    </svg>
-                                    <span>Replace with a new version</span>
-                                    <input type="file" class="hidden">
-                                </label>
-                            </div>
-                        </div>
-                    @endif
-
-                    <div @click="openPdfViewer({
-                             name: '{{ addslashes($activeDoc->title) }}',
-                             size: '{{ addslashes($docSizeFormatted) }}',
-                             preview_url: '{{ addslashes($docLightboxPreviewUrl) }}',
-                             pdf_url: '{{ addslashes($docLightboxPdfUrl) }}',
-                             page_url: '{{ request()->fullUrl() }}',
-                             is_photo: false,
-                             is_video: false
-                         })"
-                         class="mt-6 bg-[#f6f4ef] border border-[#e5e2dc] rounded-[10px] p-6 flex flex-col items-center cursor-pointer group">
-                        <img src="{{ $docPreviewImageUrl }}?v=2"
-                             alt="{{ $activeDoc->title }}"
-                             class="max-w-full sm:max-w-[680px] w-full h-auto bg-white border border-[#d8d4cc] shadow-sm rounded object-contain group-hover:shadow-md transition-shadow">
+                @elseif($hasRealFile && $isPdfDoc)
+                    <div class="mt-6 rounded-[10px] border border-[#e5e2dc] overflow-hidden bg-[#f6f4ef]">
+                        <iframe src="{{ $realFileUrl }}" title="{{ $activeDoc->title }}" class="w-full h-[560px] bg-white"></iframe>
                     </div>
-
-                    @if(!$isWordDoc)
-                        <div class="mt-4 flex flex-wrap items-center gap-3 text-[13px]">
-                            <a href="{{ $mediaDownloadUrl }}"
-                               download="{{ $activeDoc->title }}"
-                               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[#1d2d35] font-medium transition-colors">
-                                <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 19h16"/>
-                                </svg>
-                                <span>Download</span>
-                            </a>
-                            <label class="inline-flex items-center gap-1.5 text-[#1d2d35] hover:underline cursor-pointer">
-                                <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                                </svg>
-                                <span>Replace with a new version</span>
-                                <input type="file" class="hidden">
-                            </label>
+                    <div class="mt-4 flex flex-wrap items-center gap-3 text-[13px]">
+                        <a href="{{ $realFileUrl }}" download="{{ $activeDoc->title }}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[5px] border border-[#d6d2c9] bg-white hover:bg-[#fbfaf8] text-[#1d2d35] font-medium">Download PDF</a>
+                        <a href="{{ $realFileUrl }}" target="_blank" class="text-[#1b6ac9] underline">Open in new tab</a>
+                    </div>
+                @elseif($hasRealFile)
+                    <div class="mt-6 p-6 rounded-[10px] border border-[#e5e2dc] bg-[#fbfaf8] flex items-center justify-between gap-4">
+                        <div>
+                            <div class="text-[15px] font-bold text-[#1d2d35]">{{ $activeDoc->title }}</div>
+                            <div class="text-[13px] text-[#6d6a65] mt-0.5">{{ strtoupper($docExt ?: 'FILE') }}{{ $docSizeFormatted ? ' · ' . $docSizeFormatted : '' }}</div>
                         </div>
-                    @endif
+                        <a href="{{ $realFileUrl }}" download="{{ $activeDoc->title }}" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[6px] bg-[#1b6ac9] hover:bg-[#1557a8] text-white text-[13.5px] font-semibold">Download file</a>
+                    </div>
+                @endif
+
+                @if($hasReadableBody)
+                    <div class="mt-6 prose max-w-none text-[15px] leading-relaxed text-[#1d2d35] whitespace-pre-line bg-[#fdfcfa] border border-[#ece9e2] rounded-[8px] p-6">
+                        {{ $rawDocContent }}
+                    </div>
+                @elseif(!$hasRealFile)
+                    <div class="mt-6 p-6 rounded-[10px] border border-[#e5e2dc] bg-[#fbfaf8]">
+                        <div class="flex items-start gap-4">
+                            <div class="w-12 h-14 rounded-[6px] bg-[#ece9e2] text-[#6d6a65] font-extrabold text-[11px] uppercase flex items-center justify-center shrink-0">
+                                {{ strtoupper($docExt ?: 'DOC') }}
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[15px] font-bold text-[#1d2d35]">{{ $activeDoc->title }}</div>
+                                <div class="text-[13px] text-[#6d6a65] mt-1">
+                                    Uploaded by {{ $docAuthorFullName }} on {{ $docDateFormatted }}{{ $docSizeFormatted ? ' · ' . $docSizeFormatted : '' }}.
+                                </div>
+                                <p class="text-[13px] text-[#6d6a65] mt-2">
+                                    This record was synced from Basecamp metadata; upload the original file below to attach a local downloadable copy.
+                                </p>
+                                <form action="{{ route('projects.docs.store', $project->id) }}" method="POST" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-2">
+                                    @csrf
+                                    <input type="hidden" name="title" value="{{ $activeDoc->title }}">
+                                    <input type="hidden" name="folder_name" value="{{ $activeDoc->folder_name }}">
+                                    <input type="file" name="file" required class="text-[12.5px] text-[#1d2d35]">
+                                    <button type="submit" class="px-3 py-1 rounded-[5px] bg-[#199849] hover:bg-[#127337] text-white text-[12.5px] font-semibold cursor-pointer">Upload file copy</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
                 @endif
 
                 <!-- Basecamp Boost Rocket Button -->
@@ -1321,14 +1272,17 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                     </span>
                 </div>
 
-                <!-- Basecamp Add Comment Row (Matches media_1793336713098_29c7581a.jpg) -->
+                <!-- Basecamp Add Comment Row -->
                 <div class="border-t border-[#ece9e2] mt-10 pt-6">
                     <div class="flex items-center gap-3.5">
                         <div class="relative flex-shrink-0">
-                            <img src="/uploads/avatars/22369668.png"
-                                 alt="{{ auth()->user()->name }}"
-                                 class="w-[42px] h-[42px] rounded-full object-cover">
-                            <span class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-[#ffd500] text-[#1d2d35] text-[8.5px] font-black uppercase px-1.5 py-[1px] rounded-[3px] leading-none tracking-tight shadow-2xs">OUT</span>
+                            @if($curUserAvatar)
+                                <img src="{{ $curUserAvatar }}"
+                                     alt="{{ auth()->user()->name }}"
+                                     class="w-[42px] h-[42px] rounded-full object-cover">
+                            @else
+                                <span class="w-[42px] h-[42px] rounded-full bg-[#1d4ed8] text-white font-bold text-[14px] flex items-center justify-center">{{ $curUserInitials }}</span>
+                            @endif
                         </div>
 
                         <div class="flex-1 min-w-0">
@@ -1613,17 +1567,20 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                 </div>
 
                 <!-- Inline New Document / Folder / Upload / External Link Form -->
-                <form x-show="newDocModal" x-cloak action="{{ route('projects.docs.store', $project->id) }}" method="POST" class="mt-4 p-5 bg-[#fbfaf8] border border-[#e5e2dc] rounded-lg space-y-3">
+                <form x-show="newDocModal" x-cloak action="{{ route('projects.docs.store', $project->id) }}" method="POST" enctype="multipart/form-data" class="mt-4 p-5 bg-[#fbfaf8] border border-[#e5e2dc] rounded-lg space-y-3">
                     @csrf
+                    @if($folderParam)
+                        <input type="hidden" name="folder_name" value="{{ $folderParam }}">
+                    @endif
                     <div class="text-[15px] font-bold text-[#1d2d35]"
                          x-text="newDocMode === 'folder' ? 'Make a new folder' : (newDocMode === 'upload' ? 'Upload files' : (newDocMode === 'external' ? ('Link a file from ' + externalService) : 'Start a new doc'))"></div>
                     <div x-show="newDocMode === 'upload'" x-cloak>
-                        <input type="file" multiple class="block w-full text-[13px] text-[#1d2d35] file:mr-3 file:py-1.5 file:px-3 file:rounded-[5px] file:border file:border-[#d8d4cc] file:text-[13px] file:font-semibold file:bg-white file:text-[#1d2d35] hover:file:bg-[#f2f0ec]">
+                        <input type="file" name="file" class="block w-full text-[13px] text-[#1d2d35] file:mr-3 file:py-1.5 file:px-3 file:rounded-[5px] file:border file:border-[#d8d4cc] file:text-[13px] file:font-semibold file:bg-white file:text-[#1d2d35] hover:file:bg-[#f2f0ec]">
                     </div>
                     <div>
                         <label class="block text-[13px] font-bold text-[#1d2d35] mb-1"
-                               x-text="newDocMode === 'folder' ? 'Folder name' : 'Title / Filename'"></label>
-                        <input type="text" name="title" required
+                               x-text="newDocMode === 'folder' ? 'Folder name' : 'Title / Filename (optional when uploading a file)'"></label>
+                        <input type="text" name="title" :required="newDocMode !== 'upload'"
                                :placeholder="newDocMode === 'folder' ? 'Name this folder...' : (newDocMode === 'external' ? ('Title of this ' + externalService + ' file...') : 'Type a title...')"
                                class="w-full px-3 py-1.5 bg-white border border-[#d8d4cc] rounded-md text-[14px] text-[#1d2d35] focus:outline-none focus:border-[#1b6ac9]">
                     </div>
@@ -1831,24 +1788,18 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                                     || str_contains($trimmedTitle, 'GEM/')
                                     || str_contains($trimmedTitle, 'BID NO:')
                                     || ($project->id == 4 && $itemExt === '');
-                                $folderCode = str_contains($trimmedTitle, '8176205') ? '8176205' : (str_contains($trimmedTitle, '8159428') ? '8159428' : $trimmedTitle);
-                                $folderCountStr = $folderItemCounts[$trimmedTitle] ?? '3 items';
-                                $authorName = $doc->author->name ?? 'Pawandeep Kaur';
+                                $folderCode = str_contains($trimmedTitle, '8256474') ? '8256474' : (str_contains($trimmedTitle, '8176205') ? '8176205' : (str_contains($trimmedTitle, '8159428') ? '8159428' : $trimmedTitle));
+                                $folderCountStr = $folderItemCounts[$trimmedTitle] ?? ($docs->where('folder_name', $trimmedTitle)->count() . ' items');
+                                $authorName = $doc->author->name ?? 'Team Member';
                                 $isImageItem = !$isFolder && in_array($itemExt, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'], true);
                                 $isVideoItem = !$isFolder && in_array($itemExt, ['mp4', 'mov', 'webm', 'mkv', 'avi', 'm4v'], true);
                                 $isWordItem = !$isFolder && in_array($itemExt, ['docx', 'doc', 'rtf', 'odt'], true);
                                 $isSheetItem = !$isFolder && in_array($itemExt, ['xlsx', 'xls', 'csv'], true);
                                 $isMediaOrGeneric = !$isFolder && in_array($itemExt, ['amr', 'mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac', 'opus', 'mp4', 'mov', 'webm', 'mkv', 'avi', 'm4v'], true);
-                                $dateStr = ($doc->id == 7)
-                                    ? 'Oct 20, 2023'
-                                    : (($doc->id == 8 || stripos($doc->title, 'Flutter App Business Proposal') !== false)
-                                        ? 'Jan 30, 2023'
-                                        : ($doc->created_at ? ($doc->created_at->year < 2026 ? $doc->created_at->format('M j, Y') : $doc->created_at->format('M j')) : 'Oct 29'));
-                                $itemSizeStr = ($doc->id == 7 || $itemExt === 'amr')
-                                    ? '801 KB'
-                                    : (($doc->id == 8 || $isWordItem || stripos($doc->title, 'Flutter App Business Proposal') !== false)
-                                        ? '60.9 KB'
-                                        : ($isSheetItem ? '142 KB' : ($isImageItem ? '3.82 MB' : ($isVideoItem ? '14.2 MB' : ($isMediaOrGeneric ? '801 KB' : '245 KB')))));
+                                $dateStr = $doc->created_at
+                                    ? ($doc->created_at->year < now()->year ? $doc->created_at->timezone('Asia/Kolkata')->format('M j, Y') : $doc->created_at->timezone('Asia/Kolkata')->format('M j'))
+                                    : '';
+                                $itemSizeStr = $formatDocBytes($doc->file_size) ?: ($itemExt ? strtoupper($itemExt) : '');
                                 $targetHref = $isFolder
                                     ? route('projects.docs', ['id' => $project->id, 'folder' => $folderCode])
                                     : route('projects.docs', ['id' => $project->id, 'doc_id' => $doc->id]);

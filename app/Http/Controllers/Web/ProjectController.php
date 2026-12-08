@@ -108,20 +108,32 @@ class ProjectController extends Controller
         ];
 
         foreach ($allProjects as $proj) {
-            $isArchivedOrTrashed = ($proj->status === 'ARCHIVED');
+            $isArchivedOrTrashed = in_array(strtoupper((string) $proj->status), ['ARCHIVED', 'TRASHED'], true) || !empty($proj->trashed_at);
 
             $proj->is_archived_or_trashed = $isArchivedOrTrashed;
 
             if ($isArchivedOrTrashed) {
-                if (!empty($proj->badge_text)) {
+                if (!empty($proj->trashed_at) || strtoupper((string) $proj->status) === 'TRASHED') {
+                    $tDate = $proj->trashed_at ? $proj->trashed_at->timezone('Asia/Kolkata')->format('M j, Y') : ($proj->updated_at ? $proj->updated_at->format('M j, Y') : '');
+                    $proj->archive_badge = 'Trashed' . ($tDate ? ' on ' . $tDate : '');
+                } elseif (!empty($proj->archived_by) && !empty($proj->archived_at)) {
+                    $dt = $proj->archived_at->timezone('Asia/Kolkata');
+                    $dStr = $dt->year === now()->year ? $dt->format('M j') : $dt->format('M j, Y');
+                    $proj->archive_badge = 'Archived by ' . $proj->archived_by . ' on ' . $dStr;
+                } elseif (!empty($proj->badge_text)) {
                     $proj->archive_badge = $proj->badge_text;
                 } elseif (isset($exactArchiveBadges[$proj->id])) {
                     $proj->archive_badge = $exactArchiveBadges[$proj->id];
-                } elseif ($proj->id >= 213 || $proj->id < 35) {
-                    $dateStr = $proj->updated_at ? $proj->updated_at->format('M j') : 'Oct 29';
-                    $proj->archive_badge = 'Archived by Manjot S. on ' . $dateStr;
+                } elseif ($proj->archived_at) {
+                    $dt = $proj->archived_at->timezone('Asia/Kolkata');
+                    $dStr = $dt->year === now()->year ? $dt->format('M j') : $dt->format('M j, Y');
+                    $proj->archive_badge = 'Archived on ' . $dStr;
+                } elseif ($proj->updated_at) {
+                    $dt = $proj->updated_at->timezone('Asia/Kolkata');
+                    $dStr = $dt->year === now()->year ? $dt->format('M j') : $dt->format('M j, Y');
+                    $proj->archive_badge = 'Archived on ' . $dStr;
                 } else {
-                    $proj->archive_badge = $fallbackArchiveBadges[$proj->id % count($fallbackArchiveBadges)];
+                    $proj->archive_badge = 'Archived';
                 }
             } else {
                 $proj->archive_badge = '';
@@ -467,7 +479,14 @@ class ProjectController extends Controller
         $project = Project::findOrFail($id);
         $this->checkProjectAccess($project, $user);
 
-        $project->update(['status' => 'ARCHIVED']);
+        $parts = explode(' ', trim($user->name ?? 'Admin'));
+        $shortActor = $parts[0] . (isset($parts[1]) ? ' ' . strtoupper(substr($parts[1], 0, 1)) . '.' : '');
+
+        $project->update([
+            'status' => 'ARCHIVED',
+            'archived_at' => now(),
+            'archived_by' => $shortActor,
+        ]);
 
         if (request()->boolean('redirect_home')) {
             return redirect()->route('projects.directory')->with('success', 'Project "' . $project->name . '" archived.');
@@ -482,7 +501,12 @@ class ProjectController extends Controller
         $project = Project::findOrFail($id);
         $this->checkProjectAccess($project, $user);
 
-        $project->update(['status' => 'ACTIVE']);
+        $project->update([
+            'status' => 'ACTIVE',
+            'archived_at' => null,
+            'archived_by' => null,
+            'trashed_at' => null,
+        ]);
 
         return back()->with('success', 'Project "' . $project->name . '" restored to active.');
     }
@@ -498,7 +522,16 @@ class ProjectController extends Controller
         }
 
         $projectName = $project->name;
-        $project->delete();
+        if (request()->boolean('permanent')) {
+            $project->delete();
+            return redirect()->route('adminland.trash')->with('success', 'Project "' . $projectName . '" permanently deleted.');
+        }
+
+        // Move to trash (restorable from Adminland -> Trash, matching Basecamp 5)
+        $project->update([
+            'status' => 'TRASHED',
+            'trashed_at' => now(),
+        ]);
 
         return redirect()->route('projects.index')->with('success', 'Project "' . $projectName . '" moved to trash.');
     }
@@ -707,8 +740,9 @@ class ProjectController extends Controller
                 $timeStr = '12:21pm';
                 $dateKey = '2026-10-19';
             } else {
-                $timeStr = $d->created_at ? $d->created_at->format('g:ia') : '7:26am';
-                $dateKey = $d->created_at ? $d->created_at->format('Y-m-d') : '2026-10-29';
+                $dtIst = $d->created_at ? $d->created_at->copy()->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+                $timeStr = strtolower($dtIst->format('g:ia'));
+                $dateKey = $dtIst->format('Y-m-d');
             }
 
             return (object)[
@@ -833,16 +867,67 @@ class ProjectController extends Controller
                 ]);
             }
 
+            // Recent Discussion Comments for this project (so comments show in Latest Activity like Basecamp 5)
+            $recentDiscComments = DiscussionComment::with(['author', 'discussion'])
+                ->whereHas('discussion', fn($q) => $q->where('project_id', $project->id))
+                ->latest('created_at')
+                ->take(10)
+                ->get();
+            foreach ($recentDiscComments as $dc) {
+                $dtIst = ($dc->created_at ?? now())->copy()->timezone('Asia/Kolkata');
+                $aName = $dc->author->name ?? 'Team Member';
+                $aParts = explode(' ', trim($aName));
+                $aShort = $aParts[0] . (isset($aParts[1]) ? ' ' . strtoupper(substr($aParts[1], 0, 1)) . '.' : '');
+                $extraItems->push((object)[
+                    'id' => 'dc_' . $dc->id,
+                    'icon_type' => 'message',
+                    'author_name' => $aShort,
+                    'badge' => $badgeForUser($aName, $dc->author->avatar_url ?? null, null, null, $dc->author->email ?? null),
+                    'action' => 'commented on',
+                    'title' => $dc->discussion->title ?? 'Message',
+                    'url' => route('projects.discussions.show', [$project->id, $dc->discussion_id]),
+                    'snippet' => \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($dc->content ?? ''))), 180),
+                    'created_at' => $dtIst,
+                    'time_str' => strtolower($dtIst->format('g:ia')),
+                    'date_key' => $dtIst->format('Y-m-d'),
+                ]);
+            }
+
+            // Recent Documents & File Uploads for this project
+            $recentProjDocs = Document::with('author')
+                ->where('project_id', $project->id)
+                ->latest('created_at')
+                ->take(8)
+                ->get();
+            foreach ($recentProjDocs as $pDoc) {
+                $dtIst = ($pDoc->created_at ?? now())->copy()->timezone('Asia/Kolkata');
+                $aName = $pDoc->author->name ?? 'Team Member';
+                $aParts = explode(' ', trim($aName));
+                $aShort = $aParts[0] . (isset($aParts[1]) ? ' ' . strtoupper(substr($aParts[1], 0, 1)) . '.' : '');
+                $extraItems->push((object)[
+                    'id' => 'doc_' . $pDoc->id,
+                    'icon_type' => 'file',
+                    'author_name' => $aShort,
+                    'badge' => $badgeForUser($aName, $pDoc->author->avatar_url ?? null, null, null, $pDoc->author->email ?? null),
+                    'action' => !empty($pDoc->folder_name) ? ('uploaded a file to ' . $pDoc->folder_name . ':') : 'added a document:',
+                    'title' => $pDoc->title,
+                    'url' => route('projects.docs', ['id' => $project->id, 'doc_id' => $pDoc->id]),
+                    'snippet' => \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($pDoc->content ?? ''))), 140),
+                    'created_at' => $dtIst,
+                    'time_str' => strtolower($dtIst->format('g:ia')),
+                    'date_key' => $dtIst->format('Y-m-d'),
+                ]);
+            }
+
             // Recent Campfire chats for this project
             $recentProjChats = ChatMessage::with('sender')
                 ->where('project_id', $project->id)
                 ->where('type', 'project')
-                ->where('id', '>', 85436)
                 ->latest('created_at')
                 ->take(5)
                 ->get();
             foreach ($recentProjChats as $cm) {
-                $dt = $cm->created_at ?? now();
+                $dtIst = ($cm->created_at ?? now())->copy()->timezone('Asia/Kolkata');
                 $sName = $cm->sender->name ?? 'Manjot Singh';
                 $sParts = explode(' ', trim($sName));
                 $sShort = $sParts[0] . (isset($sParts[1]) ? ' ' . substr($sParts[1], 0, 1) . '.' : '');
@@ -850,14 +935,14 @@ class ProjectController extends Controller
                     'id' => 'chat_' . $cm->id,
                     'icon_type' => 'message',
                     'author_name' => $sShort,
-                    'badge' => $badgeForUser($sName, $cm->sender->avatar_url ?? null, $cm->sender->email ?? null),
+                    'badge' => $badgeForUser($sName, $cm->sender->avatar_url ?? null, null, null, $cm->sender->email ?? null),
                     'action' => 'said in Campfire:',
                     'title' => \Illuminate\Support\Str::limit($cm->content, 48),
                     'url' => route('projects.chat', $project->id),
                     'snippet' => '',
-                    'created_at' => $dt,
-                    'time_str' => strtolower($dt->format('g:ia')),
-                    'date_key' => $dt->format('Y-m-d'),
+                    'created_at' => $dtIst,
+                    'time_str' => strtolower($dtIst->format('g:ia')),
+                    'date_key' => $dtIst->format('Y-m-d'),
                 ]);
             }
 
@@ -880,22 +965,29 @@ class ProjectController extends Controller
         $activitiesByDay = $timelineItems->groupBy('date_key');
 
         $daysTimeline = collect();
+        $nowIst = now('Asia/Kolkata');
         foreach ($activitiesByDay as $dateStr => $items) {
-            $c = \Carbon\Carbon::parse($dateStr);
-            if ($c->isToday()) {
-                $label = 'TODAY, ' . strtoupper($c->format('l, F j'));
-                $activeText = '1 person active today';
-            } elseif ($c->isYesterday()) {
-                $label = 'YESTERDAY, ' . strtoupper($c->format('l, F j'));
-                $activeText = '1 person active';
-            } else {
-                $label = strtoupper($c->format('l, F j'));
-                $activeText = ($project->id == 26 && $dateStr === '2026-09-24') ? '2 people active' : '1 person active';
-            }
-
+            $c = \Carbon\Carbon::parse($dateStr, 'Asia/Kolkata');
             $dayBadges = $items->map(fn($it) => $it->badge)->unique('initials')->values();
             if ($project->id == 26 && $dateStr === '2026-09-24') {
                 $dayBadges->push((object)['initials' => 'E', 'bg' => 'bg-[#c25e3c]', 'avatar' => null]);
+            }
+            $activeCount = max(1, $dayBadges->count());
+            $personWord = $activeCount === 1 ? 'person' : 'people';
+
+            if ($c->isSameDay($nowIst)) {
+                $label = 'TODAY, ' . strtoupper($c->format('l, F j'));
+                $activeText = "{$activeCount} {$personWord} active today";
+            } elseif ($c->isSameDay($nowIst->copy()->subDay())) {
+                $label = 'YESTERDAY, ' . strtoupper($c->format('l, F j'));
+                $activeText = "{$activeCount} {$personWord} active";
+            } elseif ($c->year !== $nowIst->year) {
+                // Include year on prior-year dates (matching Basecamp 5)
+                $label = strtoupper($c->format('l, F j, Y'));
+                $activeText = "{$activeCount} {$personWord} active";
+            } else {
+                $label = strtoupper($c->format('l, F j'));
+                $activeText = "{$activeCount} {$personWord} active";
             }
 
             $daysTimeline->push((object)[
@@ -908,11 +1000,40 @@ class ProjectController extends Controller
             ]);
         }
 
+        $daysSinceLastActivity = 0;
+        if ($latestProjectActivity && !empty($latestProjectActivity->date_key)) {
+            $lastActDate = \Carbon\Carbon::parse($latestProjectActivity->date_key, 'Asia/Kolkata')->startOfDay();
+            $daysSinceLastActivity = max(0, (int) $lastActDate->diffInDays($nowIst->copy()->startOfDay()));
+        }
+
+        // Tools configuration, real Card Table counts, Doors & Email Forwards
+        $toolsConfig = $project->resolvedToolsConfig();
+        $cardTableTasks = Task::where('project_id', $project->id)
+            ->where('list_name', 'like', 'Card Table:%')
+            ->get();
+        $cardTableCounts = [
+            'triage' => $cardTableTasks->filter(fn($c) => stripos((string) $c->list_name, 'Triage') !== false)->count(),
+            'figuring' => $cardTableTasks->filter(fn($c) => stripos((string) $c->list_name, 'Figuring') !== false)->count(),
+            'in_progress' => $cardTableTasks->filter(fn($c) => stripos((string) $c->list_name, 'In progress') !== false)->count(),
+            'completed' => $cardTableTasks->filter(fn($c) => stripos((string) $c->list_name, 'Completed') !== false)->count(),
+            'done' => $cardTableTasks->filter(fn($c) => stripos((string) $c->list_name, 'Done') !== false)->count(),
+            'total' => $cardTableTasks->count(),
+        ];
+        $upcomingEvents = Task::where('project_id', $project->id)
+            ->whereNotNull('due_date')
+            ->where('status', '!=', 'DONE')
+            ->whereDate('due_date', '>=', $nowIst->toDateString())
+            ->orderBy('due_date', 'asc')
+            ->take(3)
+            ->get();
+        $doors = $project->doors()->latest()->get();
+        $emailForwards = $project->emailForwards()->latest()->take(5)->get();
+
         // On page 1, if today exists at index 0 but yesterday is missing, insert yesterday empty row
-        if ($paginatedActivities->currentPage() == 1 && $daysTimeline->isNotEmpty() && $daysTimeline->first()->date === now()->format('Y-m-d')) {
-            $yesterdayKey = now()->yesterday()->format('Y-m-d');
+        if ($paginatedActivities->currentPage() == 1 && $daysTimeline->isNotEmpty() && $daysTimeline->first()->date === $nowIst->format('Y-m-d')) {
+            $yesterdayKey = $nowIst->copy()->subDay()->format('Y-m-d');
             if (!$activitiesByDay->has($yesterdayKey)) {
-                $yesterdayLabel = 'YESTERDAY, ' . strtoupper(now()->yesterday()->format('l, F j'));
+                $yesterdayLabel = 'YESTERDAY, ' . strtoupper($nowIst->copy()->subDay()->format('l, F j'));
                 $daysTimeline->splice(1, 0, [(object)[
                     'label' => $yesterdayLabel,
                     'date' => $yesterdayKey,
@@ -939,7 +1060,13 @@ class ProjectController extends Controller
             'daysTimeline',
             'projectMemberBadges',
             'activityFilter',
-            'latestProjectActivity'
+            'latestProjectActivity',
+            'daysSinceLastActivity',
+            'toolsConfig',
+            'cardTableCounts',
+            'upcomingEvents',
+            'doors',
+            'emailForwards'
         ));
     }
 
@@ -1178,15 +1305,24 @@ class ProjectController extends Controller
             $this->seedProjectTemplateData($project, $tKey, $user);
         }
 
-        $cards = Task::with(['assignee', 'creator', 'comments.author'])
+        $toolsConfig = $project->resolvedToolsConfig();
+        $cardTableClientVisible = (bool) ($toolsConfig['card_table']['client_visible'] ?? false);
+        $boardParam = (string) request()->query('board', '');
+
+        $cardsQuery = Task::with(['assignee', 'creator', 'comments.author'])
             ->withCount('comments')
             ->where('project_id', $project->id)
-            ->where('list_name', 'like', 'Card Table:%')
-            ->orderBy('position', 'asc')
+            ->where('list_name', 'like', 'Card Table:%');
+
+        if ($boardParam !== '' && $boardParam !== '2' && (int) $project->id !== 5) {
+            $cardsQuery->where('board_name', $boardParam);
+        }
+
+        $cards = $cardsQuery->orderBy('position', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
-        return view('projects.kanban', compact('project', 'user', 'userRole', 'cards'));
+        return view('projects.kanban', compact('project', 'user', 'userRole', 'cards', 'cardTableClientVisible', 'boardParam'));
     }
 
     private function ensureCardTableCards($project)
@@ -1694,18 +1830,69 @@ class ProjectController extends Controller
         $this->checkProjectAccess($project, $user);
 
         $validated = $request->validate([
-            'title' => 'required|string|max:255',
+            'title' => 'nullable|string|max:255',
             'content' => 'nullable|string',
+            'folder_name' => 'nullable|string|max:255',
+            'file' => 'nullable|file|max:51200',
         ]);
+
+        $filePath = null;
+        $fileSize = null;
+        $mimeType = null;
+        $title = trim((string) ($validated['title'] ?? ''));
+
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+            $origName = $file->getClientOriginalName() ?: 'uploaded_file';
+            if ($title === '') {
+                $title = $origName;
+            }
+            $fileSize = $file->getSize();
+            $mimeType = $file->getClientMimeType();
+            $safeName = time() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $origName);
+            $destDir = public_path('uploads/docs');
+            if (!is_dir($destDir)) {
+                @mkdir($destDir, 0755, true);
+            }
+            $file->move($destDir, $safeName);
+            $filePath = '/uploads/docs/' . rawurlencode($safeName);
+        }
+
+        if ($title === '') {
+            $title = 'Untitled Document';
+        }
 
         Document::create([
             'project_id' => $project->id,
-            'title' => $validated['title'],
+            'title' => $title,
             'content' => $validated['content'] ?? '',
+            'folder_name' => $validated['folder_name'] ?? null,
+            'file_path' => $filePath,
+            'file_size' => $fileSize,
+            'mime_type' => $mimeType,
             'author_id' => $user->id,
         ]);
 
-        return back()->with('success', 'Document created!');
+        return back()->with('success', $filePath ? 'File uploaded!' : 'Document created!');
+    }
+
+    public function bulkDocs(Request $request, $id)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        $ids = array_map('intval', (array) $request->input('doc_ids', []));
+        $action = (string) $request->input('action', 'delete');
+        if (!empty($ids)) {
+            if ($action === 'delete') {
+                Document::where('project_id', $project->id)->whereIn('id', $ids)->delete();
+            } elseif ($action === 'move' && $request->filled('folder_name')) {
+                Document::where('project_id', $project->id)->whereIn('id', $ids)
+                    ->update(['folder_name' => trim((string) $request->input('folder_name'))]);
+            }
+        }
+        return back()->with('success', 'Selected documents updated.');
     }
 
     private function ensureProjectCampfireHistory(Project $project): void
@@ -2008,7 +2195,7 @@ class ProjectController extends Controller
         $checkinPeople = [
             ['key' => 'ajath', 'name' => 'Ajath Infotech', 'initials' => 'AI', 'bg' => '#26a69a', 'avatar' => null, 'out' => false],
             ['key' => 'gaurav', 'name' => 'Gaurav Khulbey', 'initials' => 'GK', 'bg' => '#ab47bc', 'avatar' => null, 'out' => false],
-            ['key' => 'manjot', 'name' => 'Manjot Singh', 'initials' => 'MS', 'bg' => '#1976d2', 'avatar' => '/uploads/avatars/22369668.png', 'out' => true],
+            ['key' => 'manjot', 'name' => 'Manjot Singh', 'initials' => 'MS', 'bg' => '#1976d2', 'avatar' => '/uploads/avatars/22369668.png', 'out' => false],
             ['key' => 'pawandeep', 'name' => 'Pawandeep Kaur', 'initials' => 'PK', 'bg' => '#00897b', 'avatar' => null, 'out' => false],
             ['key' => 'prashant', 'name' => 'Prashant', 'initials' => 'P', 'bg' => '#5c6bc0', 'avatar' => '/uploads/avatars/22369670.png', 'out' => false],
             ['key' => 'rajesh', 'name' => 'Rajesh Kumar', 'initials' => 'RK', 'bg' => '#ab47bc', 'avatar' => null, 'out' => false],
@@ -2689,6 +2876,156 @@ class ProjectController extends Controller
         return redirect()
             ->route('projects.people', $project->id)
             ->with('status', 'Changes saved! Invitation email sent.');
+    }
+
+    public function updateToolsConfig(Request $request, $id)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        $tool = (string) $request->input('tool', '');
+        $cfg = is_array($project->tools_config) ? $project->tools_config : [];
+        if ($tool !== '') {
+            $entry = is_array($cfg[$tool] ?? null) ? $cfg[$tool] : [];
+            if ($request->has('enabled')) {
+                $entry['enabled'] = $request->boolean('enabled');
+            }
+            if ($request->filled('title')) {
+                $entry['title'] = trim((string) $request->input('title'));
+            }
+            if ($request->has('client_visible')) {
+                $entry['client_visible'] = $request->boolean('client_visible');
+            }
+            $cfg[$tool] = $entry;
+            $project->tools_config = $cfg;
+            $project->save();
+        }
+
+        if ($request->expectsJson() || $request->wantsJson()) {
+            return response()->json(['success' => true, 'tools_config' => $project->resolvedToolsConfig()]);
+        }
+        return back()->with('success', 'Project tools updated.');
+    }
+
+    public function toggleToolVisibility(Request $request, $id)
+    {
+        return $this->updateToolsConfig($request, $id);
+    }
+
+    public function storeDoor(Request $request, $id)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:160',
+            'url' => 'required|url|max:2048',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $host = parse_url($validated['url'], PHP_URL_HOST) ?: null;
+        \App\Models\ProjectDoor::create([
+            'project_id' => $project->id,
+            'title' => $validated['title'],
+            'url' => $validated['url'],
+            'service_name' => $host,
+            'description' => $validated['description'] ?? null,
+            'created_by' => $user->id,
+        ]);
+
+        return back()->with('success', 'External link added to project.');
+    }
+
+    public function destroyDoor($id, $doorId)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        \App\Models\ProjectDoor::where('project_id', $project->id)->where('id', $doorId)->delete();
+        return back()->with('success', 'External link removed.');
+    }
+
+    public function emailForwards($id)
+    {
+        $user = Auth::user();
+        $project = Project::with('members')->findOrFail($id);
+        $userRole = $this->checkProjectAccess($project, $user);
+        $forwards = \App\Models\EmailForward::with('forwarder')
+            ->where('project_id', $project->id)
+            ->latest()
+            ->get();
+
+        return view('projects.email_forwards', compact('project', 'user', 'userRole', 'forwards'));
+    }
+
+    public function storeEmailForward(Request $request, $id)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        $validated = $request->validate([
+            'subject' => 'required|string|max:255',
+            'from_name' => 'nullable|string|max:120',
+            'from_email' => 'nullable|email|max:180',
+            'body' => 'nullable|string',
+        ]);
+
+        \App\Models\EmailForward::create([
+            'project_id' => $project->id,
+            'subject' => $validated['subject'],
+            'from_name' => $validated['from_name'] ?? $user->name,
+            'from_email' => $validated['from_email'] ?? $user->email,
+            'body' => $validated['body'] ?? '',
+            'forwarded_by' => $user->id,
+        ]);
+
+        return back()->with('success', 'Forwarded email added.');
+    }
+
+    public function updateHillPosition(Request $request, $id, $taskId)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        $pos = max(0, min(100, (int) $request->input('hill_position', 50)));
+        Task::where('project_id', $project->id)->where('id', $taskId)->update(['hill_position' => $pos]);
+
+        return response()->json(['success' => true, 'hill_position' => $pos]);
+    }
+
+    public function manageTaskList(Request $request, $id)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        $action = (string) $request->input('action', '');
+        $listName = trim((string) $request->input('list_name', ''));
+        if ($listName === '') {
+            return back()->with('error', 'List name is required.');
+        }
+
+        if ($action === 'rename' && $request->filled('new_name')) {
+            $newName = trim((string) $request->input('new_name'));
+            Task::where('project_id', $project->id)->where('list_name', $listName)->update(['list_name' => $newName]);
+            return back()->with('success', "Renamed list to {$newName}.");
+        }
+        if ($action === 'track_hill') {
+            $current = Task::where('project_id', $project->id)->where('list_name', $listName)->whereNotNull('hill_position')->exists();
+            Task::where('project_id', $project->id)->where('list_name', $listName)->update(['hill_position' => $current ? null : 25]);
+            return back()->with('success', $current ? 'Hill Chart disabled for list.' : 'Hill Chart tracking enabled for list!');
+        }
+        if ($action === 'delete') {
+            Task::where('project_id', $project->id)->where('list_name', $listName)->delete();
+            return back()->with('success', "Deleted list {$listName}.");
+        }
+
+        return back();
     }
 }
 

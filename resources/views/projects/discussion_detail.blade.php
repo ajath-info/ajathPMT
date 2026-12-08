@@ -390,7 +390,7 @@
                                         <template x-if="!sub.avatar">
                                             <span class="w-full h-full text-white font-bold text-[12px] flex items-center justify-center" :class="sub.bg" x-text="sub.initials"></span>
                                         </template>
-                                        <span x-show="sub.isOoo && localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
+                                        <span x-show="sub.isOoo && localStorage.getItem('bc_ooo_active') === '1'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
                                             <span class="text-[6px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
                                         </span>
                                     </span>
@@ -723,7 +723,7 @@
                         <img src="{{ $currentUserAvatar }}"
                              alt="{{ $user->name }}"
                              class="w-full h-full object-cover">
-                        <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
+                        <span x-show="localStorage.getItem('bc_ooo_active') === '1'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
                             <span class="text-[7.5px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
                         </span>
                     </span>
@@ -869,7 +869,7 @@
                             <template x-if="!sub.avatar">
                                 <span class="w-full h-full text-white font-bold text-[11px] flex items-center justify-center select-none" :class="sub.bg" x-text="sub.initials"></span>
                             </template>
-                            <span x-show="sub.isOoo && localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
+                            <span x-show="sub.isOoo && localStorage.getItem('bc_ooo_active') === '1'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
                                 <span class="text-[6px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
                             </span>
                         </span>

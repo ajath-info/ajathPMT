@@ -14,6 +14,16 @@ class Document extends Model
         'title',
         'content',
         'author_id',
+        'basecamp_id',
+        'folder_name',
+        'file_path',
+        'file_size',
+        'mime_type',
+        'is_client_visible',
+    ];
+
+    protected $casts = [
+        'is_client_visible' => 'boolean',
     ];
 
     public function project()

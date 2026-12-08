@@ -121,12 +121,23 @@
                 {{-- Development Template Card --}}
                 <template x-for="pt in projectTemplates" :key="pt.id">
                     <div x-show="!filterQuery || pt.name.toLowerCase().includes(filterQuery.toLowerCase())"
+                         x-data="{ menuOpen: false }"
                          @click="activeTemplateName = pt.name; viewMode = 'detail'"
-                         class="min-h-[126px] rounded-[8px] border border-[#93c5fd] bg-white hover:shadow-sm p-3.5 flex flex-col justify-between transition-all cursor-pointer">
+                         class="min-h-[126px] rounded-[8px] border border-[#93c5fd] bg-white hover:shadow-sm p-3.5 flex flex-col justify-between transition-all cursor-pointer relative">
                         <div class="flex items-start justify-between gap-2">
                             <span class="text-[13.5px] font-bold text-[#2563eb] leading-snug" x-text="pt.name"></span>
-                            <span class="text-[#7c7872] hover:text-[#1d1c1b] text-[12px] font-bold leading-none px-1">&bull;&bull;&bull;</span>
+                            <div class="relative" @click.stop @click.outside="menuOpen = false">
+                                <button type="button" @click="menuOpen = !menuOpen" class="text-[#7c7872] hover:text-[#1d1c1b] text-[12px] font-bold leading-none px-1.5 py-0.5 rounded hover:bg-[#f2f0ec] cursor-pointer">&bull;&bull;&bull;</button>
+                                <div x-show="menuOpen" x-cloak class="absolute right-0 top-6 z-30 w-44 bg-white border border-[#d8d4cc] rounded-[8px] shadow-lg py-1 text-[12.5px]">
+                                    <button type="button" @click="activeTemplateName = pt.name; viewMode = 'detail'; menuOpen = false" class="w-full text-left px-3 py-1.5 hover:bg-[#f6f4f0] cursor-pointer">Open template</button>
+                                    <a href="{{ route('projects.create', ['template' => 'development']) }}" class="block px-3 py-1.5 hover:bg-[#f6f4f0]">Start project from this</a>
+                                    <button type="button" @click="const n = prompt('Rename template:', pt.name); if (n && n.trim()) { pt.name = n.trim(); } menuOpen = false" class="w-full text-left px-3 py-1.5 hover:bg-[#f6f4f0] cursor-pointer">Rename</button>
+                                    <button type="button" @click="projectTemplates.push({ id: Date.now(), name: pt.name + ' (Copy)' }); menuOpen = false" class="w-full text-left px-3 py-1.5 hover:bg-[#f6f4f0] cursor-pointer">Duplicate</button>
+                                    <button type="button" x-show="pt.id !== 16875791" @click="projectTemplates = projectTemplates.filter(x => x.id !== pt.id); menuOpen = false" class="w-full text-left px-3 py-1.5 hover:bg-[#fef2f2] text-[#c84b31] cursor-pointer">Delete</button>
+                                </div>
+                            </div>
                         </div>
+                        <a href="{{ route('projects.create', ['template' => 'development']) }}" @click.stop class="text-[11.5px] text-[#6d6a65] hover:text-[#1b6ac9] underline self-start">Use template →</a>
                     </div>
                 </template>
             </div>

@@ -16,6 +16,8 @@ use App\Models\Discussion;
 use App\Models\DiscussionComment;
 use App\Models\Document;
 use App\Models\ChatMessage;
+use App\Models\Checkin;
+use Carbon\Carbon;
 
 class BasecampImporterService
 {
@@ -174,23 +176,35 @@ class BasecampImporterService
 
         foreach ($allProjects as $pData) {
             $isArchived = $pData['_is_archived'] ?? false;
-            $slug = Str::slug($pData['name']) . '-' . Str::random(4);
+            $bcId = (string) $pData['id'];
+            $existingProj = Project::where('organization_id', $organizationId)
+                ->where(fn($q) => $q->where('basecamp_id', $bcId)->orWhere('name', $pData['name']))
+                ->first();
 
-            $proj = Project::updateOrCreate(
-                [
+            if ($existingProj) {
+                $existingProj->basecamp_id = $bcId;
+                $existingProj->status = $isArchived ? 'ARCHIVED' : 'ACTIVE';
+                if (!empty($pData['description'])) {
+                    $existingProj->description = $pData['description'];
+                }
+                if ($isArchived && !$existingProj->archived_at) {
+                    $existingProj->archived_at = !empty($pData['updated_at']) ? Carbon::parse($pData['updated_at']) : now();
+                }
+                $existingProj->save();
+                $proj = $existingProj;
+            } else {
+                $proj = Project::create([
                     'organization_id' => $organizationId,
-                    'basecamp_id' => (string)$pData['id'],
-                ],
-                [
+                    'basecamp_id' => $bcId,
                     'name' => $pData['name'],
-                    'slug' => $slug,
+                    'slug' => Str::slug($pData['name']) . '-' . Str::random(4),
                     'description' => $pData['description'] ?? null,
-                    'client_subtitle' => ($pData['bookmarked'] ?? false) ? 'Starred' : null,
-                    'is_pinned' => (bool)($pData['bookmarked'] ?? false),
+                    'is_pinned' => (bool) ($pData['bookmarked'] ?? false),
                     'status' => $isArchived ? 'ARCHIVED' : 'ACTIVE',
+                    'archived_at' => $isArchived && !empty($pData['updated_at']) ? Carbon::parse($pData['updated_at']) : null,
                     'created_by' => $currentUserId,
-                ]
-            );
+                ]);
+            }
 
             ProjectMember::firstOrCreate([
                 'project_id' => $proj->id,
@@ -205,37 +219,54 @@ class BasecampImporterService
                     $toolName = $tool['name'] ?? '';
                     $toolUrl = $tool['url'] ?? '';
 
-                    // A. Message Board
+                    // A. Message Board (idempotent, preserves original timestamps & authors)
                     if ($toolName === 'message_board' && $toolUrl) {
                         $messagesRes = Http::withHeaders($headers)->get("{$toolUrl}/messages.json");
                         if ($messagesRes->successful()) {
                             foreach ($messagesRes->json() as $msg) {
                                 $authorId = $userMap[$msg['creator']['id'] ?? 0] ?? $currentUserId;
-                                $disc = Discussion::updateOrCreate(
-                                    [
-                                        'project_id' => $proj->id,
-                                        'basecamp_id' => (string)$msg['id'],
-                                    ],
-                                    [
-                                        'title' => $msg['subject'] ?? 'Untitled Message',
-                                        'category' => $msg['category']['name'] ?? 'General',
-                                        'content' => strip_tags($msg['content'] ?? ''),
-                                        'author_id' => $authorId,
-                                    ]
-                                );
+                                $disc = Discussion::firstOrNew([
+                                    'project_id' => $proj->id,
+                                    'basecamp_id' => (string) $msg['id'],
+                                ]);
+                                $disc->title = $msg['subject'] ?? 'Untitled Message';
+                                $disc->category = $msg['category']['name'] ?? 'General';
+                                $disc->board_name = $tool['title'] ?? 'Message Board';
+                                $disc->content = strip_tags($msg['content'] ?? '');
+                                $disc->author_id = $authorId;
+                                $disc->is_client_visible = (bool) ($msg['visible_to_clients'] ?? false);
+                                if (!empty($msg['created_at'])) {
+                                    $disc->created_at = Carbon::parse($msg['created_at']);
+                                }
+                                if (!empty($msg['updated_at'])) {
+                                    $disc->updated_at = Carbon::parse($msg['updated_at']);
+                                }
+                                $disc->timestamps = false;
+                                $disc->save();
                                 $stats['discussions_imported']++;
 
-                                // Fetch Comments for message
                                 if (!empty($msg['comments_url'])) {
                                     $comments = Http::withHeaders($headers)->get($msg['comments_url'])->json() ?? [];
                                     foreach ($comments as $c) {
-                                        DiscussionComment::firstOrCreate(
-                                            [
+                                        $cContent = trim(strip_tags($c['content'] ?? ''));
+                                        $cAuthor = $userMap[$c['creator']['id'] ?? 0] ?? $currentUserId;
+                                        $exists = DiscussionComment::where('discussion_id', $disc->id)
+                                            ->where('author_id', $cAuthor)
+                                            ->where('content', $cContent)
+                                            ->exists();
+                                        if (!$exists && $cContent !== '') {
+                                            $dc = new DiscussionComment([
                                                 'discussion_id' => $disc->id,
-                                                'content' => strip_tags($c['content'] ?? ''),
-                                                'author_id' => $userMap[$c['creator']['id'] ?? 0] ?? $currentUserId,
-                                            ]
-                                        );
+                                                'content' => $cContent,
+                                                'author_id' => $cAuthor,
+                                            ]);
+                                            if (!empty($c['created_at'])) {
+                                                $dc->created_at = Carbon::parse($c['created_at']);
+                                                $dc->updated_at = $dc->created_at;
+                                                $dc->timestamps = false;
+                                            }
+                                            $dc->save();
+                                        }
                                     }
                                 }
                             }
@@ -252,15 +283,14 @@ class BasecampImporterService
                                     $todosRes = Http::withHeaders($headers)->get($todosUrl);
                                     if ($todosRes->successful()) {
                                         foreach ($todosRes->json() as $td) {
-                                            $assigneeId = null;
-                                            if (!empty($td['assignees'][0]['id'])) {
-                                                $assigneeId = $userMap[$td['assignees'][0]['id']] ?? null;
-                                            }
+                                            $assigneeId = !empty($td['assignees'][0]['id'])
+                                                ? ($userMap[$td['assignees'][0]['id']] ?? null)
+                                                : null;
 
-                                            $taskRecord = Task::updateOrCreate(
+                                            Task::updateOrCreate(
                                                 [
                                                     'project_id' => $proj->id,
-                                                    'basecamp_id' => (string)$td['id'],
+                                                    'basecamp_id' => (string) $td['id'],
                                                 ],
                                                 [
                                                     'list_name' => $tlist['title'] ?? ($tlist['name'] ?? 'To-dos'),
@@ -281,39 +311,107 @@ class BasecampImporterService
                         }
                     }
 
-                    // C. Docs & Files (Vault)
+                    // C. Docs & Files (Vault documents + uploads)
                     if ($toolName === 'vault' && $toolUrl) {
                         $docsRes = Http::withHeaders($headers)->get("{$toolUrl}/documents.json");
                         if ($docsRes->successful()) {
                             foreach ($docsRes->json() as $doc) {
-                                Document::updateOrCreate(
-                                    [
-                                        'project_id' => $proj->id,
-                                        'basecamp_id' => (string)$doc['id'],
-                                    ],
-                                    [
-                                        'title' => $doc['title'] ?? 'Untitled Document',
-                                        'content' => strip_tags($doc['content'] ?? ''),
-                                        'author_id' => $userMap[$doc['creator']['id'] ?? 0] ?? $currentUserId,
-                                    ]
-                                );
+                                $d = Document::firstOrNew([
+                                    'project_id' => $proj->id,
+                                    'basecamp_id' => (string) $doc['id'],
+                                ]);
+                                $d->title = $doc['title'] ?? 'Untitled Document';
+                                $d->content = strip_tags($doc['content'] ?? '');
+                                $d->author_id = $userMap[$doc['creator']['id'] ?? 0] ?? $currentUserId;
+                                if (!empty($doc['created_at'])) {
+                                    $d->created_at = Carbon::parse($doc['created_at']);
+                                    $d->updated_at = Carbon::parse($doc['updated_at'] ?? $doc['created_at']);
+                                    $d->timestamps = false;
+                                }
+                                $d->save();
+                                $stats['docs_imported']++;
+                            }
+                        }
+                        $uploadsRes = Http::withHeaders($headers)->get("{$toolUrl}/uploads.json");
+                        if ($uploadsRes->successful()) {
+                            foreach ($uploadsRes->json() as $up) {
+                                $d = Document::firstOrNew([
+                                    'project_id' => $proj->id,
+                                    'basecamp_id' => (string) $up['id'],
+                                ]);
+                                $d->title = $up['filename'] ?? ($up['title'] ?? 'Upload');
+                                $d->folder_name = trim((string) ($up['parent']['title'] ?? '')) ?: null;
+                                $d->file_size = isset($up['byte_size']) ? (int) $up['byte_size'] : null;
+                                $d->mime_type = $up['content_type'] ?? null;
+                                $d->content = strip_tags($up['description'] ?? '');
+                                $d->author_id = $userMap[$up['creator']['id'] ?? 0] ?? $currentUserId;
+                                if (!empty($up['created_at'])) {
+                                    $d->created_at = Carbon::parse($up['created_at']);
+                                    $d->updated_at = Carbon::parse($up['updated_at'] ?? $up['created_at']);
+                                    $d->timestamps = false;
+                                }
+                                $d->save();
                                 $stats['docs_imported']++;
                             }
                         }
                     }
 
-                    // D. Campfire (Chat)
+                    // D. Campfire / Chat (idempotent by basecamp_id, preserves timestamps)
                     if ($toolName === 'chat' && $toolUrl) {
                         $linesRes = Http::withHeaders($headers)->get("{$toolUrl}/lines.json");
                         if ($linesRes->successful()) {
                             foreach ($linesRes->json() as $line) {
-                                ChatMessage::create([
+                                $lineBcId = (string) ($line['id'] ?? '');
+                                if ($lineBcId !== '' && ChatMessage::where('project_id', $proj->id)->where('basecamp_id', $lineBcId)->exists()) {
+                                    continue;
+                                }
+                                $content = trim(strip_tags($line['content'] ?? ''));
+                                $attName = $line['attachments'][0]['filename'] ?? null;
+                                $attSize = isset($line['attachments'][0]['byte_size']) ? (int) $line['attachments'][0]['byte_size'] : null;
+                                if ($content === '' && $attName) {
+                                    $content = '[Attachment: ' . $attName . ']';
+                                }
+                                if ($content === '') continue;
+
+                                $cm = new ChatMessage([
                                     'project_id' => $proj->id,
                                     'organization_id' => $organizationId,
+                                    'basecamp_id' => $lineBcId ?: null,
                                     'sender_id' => $userMap[$line['creator']['id'] ?? 0] ?? $currentUserId,
-                                    'content' => strip_tags($line['content'] ?? ''),
+                                    'content' => $content,
+                                    'attachment_name' => $attName,
+                                    'attachment_size' => $attSize,
                                     'type' => 'project',
                                 ]);
+                                if (!empty($line['created_at'])) {
+                                    $cm->created_at = Carbon::parse($line['created_at']);
+                                    $cm->updated_at = $cm->created_at;
+                                    $cm->timestamps = false;
+                                }
+                                $cm->save();
+                            }
+                        }
+                    }
+
+                    // E. Automatic Check-ins (Questionnaire)
+                    if ($toolName === 'questionnaire' && $toolUrl) {
+                        $qRes = Http::withHeaders($headers)->get("{$toolUrl}/questions.json");
+                        if ($qRes->successful()) {
+                            foreach ($qRes->json() as $qItem) {
+                                $qBcId = (string) ($qItem['id'] ?? '');
+                                $ch = Checkin::firstOrNew([
+                                    'project_id' => $proj->id,
+                                    'basecamp_id' => $qBcId,
+                                ]);
+                                $ch->question = trim((string) ($qItem['title'] ?? ''));
+                                $ch->frequency = $qItem['schedule']['frequency'] ?? 'weekly';
+                                $ch->is_paused = (bool) ($qItem['paused'] ?? false);
+                                if (!empty($qItem['created_at'])) {
+                                    $ch->created_at = Carbon::parse($qItem['created_at']);
+                                    $ch->updated_at = $ch->created_at;
+                                    $ch->timestamps = false;
+                                }
+                                $ch->save();
                             }
                         }
                     }

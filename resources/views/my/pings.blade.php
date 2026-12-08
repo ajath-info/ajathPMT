@@ -246,35 +246,46 @@
     </div>
 @else
     <!-- All Pings Directory & Recent Threads -->
-    <div class="max-w-[920px] mx-auto pt-3 pb-16 px-2 sm:px-4">
+    <div class="max-w-[920px] mx-auto pt-3 pb-16 px-2 sm:px-4" x-data="{ peopleQuery: '{{ addslashes($search) }}', showAllPeople: false }">
         <div class="bg-white rounded-t-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] overflow-hidden p-6 sm:p-8 space-y-8">
-            <div class="flex items-center justify-between border-b border-[#ece9e2] pb-4">
-                <h1 class="text-[24px] font-extrabold text-[#1d2d35] tracking-[-0.025em]">Pings</h1>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#ece9e2] pb-4">
+                <div>
+                    <h1 class="text-[24px] font-extrabold text-[#1d2d35] tracking-[-0.025em]">Pings</h1>
+                    <p class="text-[13px] text-[#6d6a65] mt-0.5">Private 1-on-1 conversations with anyone on your account ({{ $people->count() }} people)</p>
+                </div>
                 <form action="{{ route('my.pings') }}" method="GET" class="flex items-center gap-2">
-                    <input type="text" name="q" value="{{ $search }}" placeholder="Filter pings or people..."
-                           class="px-3 py-1 bg-white border border-[#d8d4cc] rounded-md text-[13px] text-[#1d2d35] focus:outline-none focus:border-[#1b6ac9] w-48 sm:w-64">
+                    <input type="text" name="q" x-model="peopleQuery" value="{{ $search }}" placeholder="Type a name to start a Ping..."
+                           class="px-3 py-1.5 bg-white border border-[#d8d4cc] rounded-md text-[13px] text-[#1d2d35] focus:outline-none focus:border-[#1b6ac9] w-56 sm:w-72">
                 </form>
             </div>
 
             <div>
-                <h2 class="text-[15px] font-bold text-[#1d2d35] mb-3">Ping someone</h2>
-                <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                    @foreach($people->take(24) as $p)
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-[15px] font-bold text-[#1d2d35]">Ping someone</h2>
+                    @if($people->count() > 18)
+                        <button type="button" @click="showAllPeople = !showAllPeople" class="text-[12.5px] font-semibold text-[#1b6ac9] hover:underline cursor-pointer" x-text="showAllPeople ? 'Show fewer' : 'Show all {{ $people->count() }} people'"></button>
+                    @endif
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                    @foreach($people as $idx => $p)
                         @php
-                            $words = explode(' ', trim($p->name));
+                            $words = preg_split('/\s+/', trim($p->name));
                             $inits = count($words) >= 2
                                 ? strtoupper(substr($words[0], 0, 1) . substr(end($words), 0, 1))
                                 : strtoupper(substr($p->name, 0, 2));
+                            $pAvatar = ($p->avatar_url && !str_contains($p->avatar_url, 'dicebear')) ? $p->avatar_url : null;
                         @endphp
-                        <a href="{{ route('my.pings.show', $p->id) }}" class="flex items-center gap-2.5 p-2.5 rounded-lg border border-[#e5e2dc] hover:border-[#1b6ac9] hover:bg-[#fbfaf8] transition-all group">
-                            @if($p->avatar_url)
-                                <img src="{{ $p->avatar_url }}" class="w-8 h-8 rounded-full object-cover shrink-0">
+                        <a href="{{ route('my.pings.show', $p->id) }}"
+                           x-show="(peopleQuery.trim() !== '' && '{{ strtolower(addslashes($p->name . ' ' . ($p->email ?? '') . ' ' . ($p->job_title ?? ''))) }}'.includes(peopleQuery.trim().toLowerCase())) || (peopleQuery.trim() === '' && (showAllPeople || {{ $idx }} < 18))"
+                           class="flex items-center gap-2.5 p-2.5 rounded-lg border border-[#e5e2dc] hover:border-[#1b6ac9] hover:bg-[#fbfaf8] transition-all group">
+                            @if($pAvatar)
+                                <img src="{{ $pAvatar }}" loading="lazy" class="w-8 h-8 rounded-full object-cover shrink-0">
                             @else
                                 <span class="w-8 h-8 rounded-full bg-[#00897b] text-white font-bold text-xs flex items-center justify-center shrink-0">{{ $inits }}</span>
                             @endif
                             <div class="min-w-0">
                                 <div class="text-[13px] font-bold text-[#1d2d35] group-hover:text-[#1b6ac9] truncate">{{ $p->name }}</div>
-                                <div class="text-[11px] text-[#6d6a65] truncate">{{ $p->job_title ?: 'Team Member' }}</div>
+                                <div class="text-[11px] text-[#6d6a65] truncate">{{ $p->job_title ?: ($p->email ?? 'Team Member') }}</div>
                             </div>
                         </a>
                     @endforeach
@@ -282,33 +293,44 @@
             </div>
 
             <div class="space-y-3">
-                <h2 class="text-[15px] font-bold text-[#1d2d35]">Recent Pings</h2>
+                <h2 class="text-[15px] font-bold text-[#1d2d35]">Recent Pings ({{ $recentPings->count() }})</h2>
                 <div class="divide-y divide-[#f0ede8]">
-                    @foreach($recentPings as $rp)
+                    @forelse($recentPings as $thread)
                         @php
-                            $otherUser = ($rp->sender_id == $user->id && $rp->recipient) ? $rp->recipient : ($rp->sender ?: $rp->recipient);
-                            $otherId = $otherUser?->id ?? 45;
-                            $pairLabel = ($rp->sender?->name ?? 'User') . ($rp->recipient ? (' + ' . $rp->recipient->name) : '');
+                            $partner = $thread->partner;
+                            $rp = $thread->latest;
+                            $otherId = $partner->id;
+                            $partnerAvatar = ($partner->avatar_url && !str_contains($partner->avatar_url, 'dicebear')) ? $partner->avatar_url : null;
+                            $pWords = preg_split('/\s+/', trim($partner->name));
+                            $pInits = count($pWords) >= 2 ? strtoupper(substr($pWords[0], 0, 1) . substr(end($pWords), 0, 1)) : strtoupper(substr($partner->name, 0, 2));
+                            $senderPrefix = ((int) $rp->sender_id === (int) $user->id) ? 'You: ' : '';
+                            $dt = $rp->created_at ? $rp->created_at->timezone('Asia/Kolkata') : null;
+                            $dtLabel = $dt ? ($dt->isToday() ? $dt->format('g:ia') : ($dt->year < now()->year ? $dt->format('M j, Y') : $dt->format('M j · g:ia'))) : '';
                         @endphp
                         <a href="{{ route('my.pings.show', $otherId) }}" class="py-3 px-2 hover:bg-[#fbfaf8] rounded-lg flex items-start justify-between gap-4 transition-colors block">
                             <div class="flex items-start gap-3 min-w-0">
-                                @if($rp->sender?->avatar_url)
-                                    <img src="{{ $rp->sender->avatar_url }}" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
+                                @if($partnerAvatar)
+                                    <img src="{{ $partnerAvatar }}" loading="lazy" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
                                 @else
                                     <span class="w-9 h-9 rounded-full bg-[#00897b] text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                                        {{ strtoupper(substr($rp->sender?->name ?? 'U', 0, 2)) }}
+                                        {{ $pInits }}
                                     </span>
                                 @endif
                                 <div class="min-w-0">
-                                    <div class="text-[14px] font-bold text-[#1d2d35] hover:text-[#1b6ac9]">{{ $pairLabel }}</div>
-                                    <p class="text-[13px] text-[#283c46] line-clamp-1 break-all">{{ $rp->content }}</p>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[14px] font-bold text-[#1d2d35] hover:text-[#1b6ac9]">{{ $partner->name }}</span>
+                                        <span class="px-1.5 py-0.5 rounded-full bg-[#f2f0ec] text-[#6d6a65] text-[11px] font-semibold">{{ $thread->count }} {{ Str::plural('msg', $thread->count) }}</span>
+                                    </div>
+                                    <p class="text-[13px] text-[#283c46] line-clamp-1 break-all mt-0.5"><span class="text-[#6d6a65]">{{ $senderPrefix }}</span>{{ $rp->content }}</p>
                                 </div>
                             </div>
                             <span class="text-[12px] text-[#6d6a65] whitespace-nowrap shrink-0">
-                                {{ $rp->created_at ? $rp->created_at->format('M j, Y') : '' }}
+                                {{ $dtLabel }}
                             </span>
                         </a>
-                    @endforeach
+                    @empty
+                        <p class="py-6 text-center text-[13.5px] text-[#6d6a65]">No recent Pings yet. Click any person above to start one.</p>
+                    @endforelse
                 </div>
             </div>
         </div>

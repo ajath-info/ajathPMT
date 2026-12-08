@@ -12,7 +12,9 @@ use App\Models\Task;
 use App\Models\Project;
 use App\Models\Discussion;
 use App\Models\DiscussionComment;
+use App\Models\Document;
 use App\Models\ChatMessage;
+use App\Models\Boost;
 use App\Models\Organization;
 use App\Models\OrganizationMember;
 
@@ -184,82 +186,53 @@ class MyStuffController extends Controller
     public function boosts(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id');
+        $orgId = session('active_org_id', 1);
 
-        $receivedBoosts = [
-            [
-                'from_name' => 'Claire Watson',
-                'from_avatar' => 'https://api.dicebear.com/7.x/initials/svg?seed=SN&backgroundColor=9333ea',
-                'emoji' => '🚀',
-                'text' => 'Rocket Boost!',
-                'context' => 'on your deployment of Basecamp multi-tenant architecture and database optimization',
-                'project' => 'Ajath Infotech Pvt Ltd HQ',
-                'time' => '2 hours ago',
-            ],
-            [
-                'from_name' => 'Marcus Rivera',
-                'from_avatar' => 'https://api.dicebear.com/7.x/initials/svg?seed=PK&backgroundColor=14b8a6',
-                'emoji' => '👏',
-                'text' => 'Applause!',
-                'context' => 'on resolving all 14 sprint blocker to-dos ahead of schedule',
-                'project' => 'Dubbly - Video Enhancement',
-                'time' => 'Yesterday at 4:15 PM',
-            ],
-            [
-                'from_name' => 'Edward Smith',
-                'from_avatar' => 'https://api.dicebear.com/7.x/initials/svg?seed=E&backgroundColor=f97316',
-                'emoji' => '❤️',
-                'text' => 'Loved it!',
-                'context' => 'on milestone sign-off for Ride My Cars fleet live GPS tracking',
-                'project' => 'Ride My Cars (Edward)',
-                'time' => '2 days ago',
-            ],
-            [
-                'from_name' => 'Deepak Tiwari',
-                'from_avatar' => 'https://api.dicebear.com/7.x/initials/svg?seed=DT&backgroundColor=059669',
-                'emoji' => '🎉',
-                'text' => 'Celebration!',
-                'context' => 'on launching the Budfit beta build to TestFlight',
-                'project' => 'Budfit',
-                'time' => '3 days ago',
-            ],
-            [
-                'from_name' => 'Priya Sharma',
-                'from_avatar' => 'https://api.dicebear.com/7.x/initials/svg?seed=PI&backgroundColor=ec4899',
-                'emoji' => '⚡',
-                'text' => 'High Voltage!',
-                'context' => 'on completing the UI design tokens and responsive card theme picker',
-                'project' => 'Ajath Management - 2026',
-                'time' => '4 days ago',
-            ],
-        ];
+        $dbBoosts = Boost::with('user')
+            ->latest('created_at')
+            ->take(40)
+            ->get();
 
-        $givenBoosts = [
-            [
-                'to_name' => 'Rohit Verma',
-                'emoji' => '🚀',
-                'text' => 'Rocket Boost',
-                'context' => 'for fixing the real-time websocket Campfire connection',
-                'time' => 'Yesterday',
-            ],
-            [
-                'to_name' => 'Gaurav Kumar',
-                'emoji' => '👏',
-                'text' => 'Great job',
-                'context' => 'on the Flutter push notifications module',
-                'time' => '3 days ago',
-            ],
-        ];
+        $dailyScrumDisc = Discussion::where('title', 'like', '%Daily Scrum%21/1/2026%')->first()
+            ?? Discussion::where('project_id', 5)->where('title', 'like', '%Daily Scrum%')->latest()->first();
+        $finalBuildDisc = Discussion::where('title', 'like', '%Final Build%')->first();
+
+        $dailyScrumUrl = $dailyScrumDisc
+            ? route('projects.discussions.show', [$dailyScrumDisc->project_id, $dailyScrumDisc->id])
+            : route('projects.discussions', 5);
+        $finalBuildUrl = $finalBuildDisc
+            ? route('projects.discussions.show', [$finalBuildDisc->project_id, $finalBuildDisc->id])
+            : route('projects.discussions', 4);
 
         $teamMembers = User::whereHas('organizationMembers', fn($q) => $q->where('organization_id', $orgId))
             ->where('id', '!=', $user->id)
+            ->orderBy('name')
             ->get();
 
-        return view('my.boosts', compact('user', 'receivedBoosts', 'givenBoosts', 'teamMembers'));
+        return view('my.boosts', compact('user', 'dbBoosts', 'dailyScrumUrl', 'finalBuildUrl', 'teamMembers'));
     }
 
     public function giveBoost(Request $request)
     {
+        $user = Auth::user();
+        $emoji = trim((string) $request->input('emoji', '🚀'));
+        $content = trim((string) $request->input('content', $request->input('text', 'Great work!')));
+        $boostableType = trim((string) $request->input('boostable_type', 'general'));
+        $boostableId = (int) $request->input('boostable_id', 0);
+        $projectId = $request->filled('project_id') ? (int) $request->input('project_id') : null;
+
+        $boost = Boost::create([
+            'user_id' => $user->id,
+            'project_id' => $projectId,
+            'boostable_type' => $boostableType,
+            'boostable_id' => $boostableId,
+            'content' => trim($emoji . ' ' . $content),
+        ]);
+
+        if ($request->wantsJson() || $request->expectsJson()) {
+            return response()->json(['success' => true, 'boost' => $boost]);
+        }
+
         return back()->with('success', 'Boost sent! Your teammate has been notified with cheer! 🚀');
     }
 
@@ -309,6 +282,16 @@ class MyStuffController extends Controller
         if ($request->has('theme')) {
             session(['user_pref_theme_' . $user->id => $request->input('theme')]);
         }
+        if ($request->has('email_monday_tasks')) {
+            session(['user_pref_monday_tasks_' . $user->id => $request->boolean('email_monday_tasks')]);
+        }
+        if ($request->has('daily_summary_email')) {
+            session(['user_pref_daily_summary_' . $user->id => $request->boolean('daily_summary_email')]);
+        }
+
+        if ($request->wantsJson() || $request->expectsJson()) {
+            return response()->json(['success' => true]);
+        }
 
         return back()->with('success', 'Account & settings updated successfully.');
     }
@@ -325,7 +308,8 @@ class MyStuffController extends Controller
             ->first();
         $isFullAccess = $membership && in_array($membership->role, ['OWNER', 'ADMIN']);
 
-        $tasks = Task::with('project')
+        $tasks = Task::with(['project', 'assignee'])
+            ->withCount('comments')
             ->whereHas('project', function ($q) use ($orgId, $isFullAccess, $user) {
                 $q->where('status', 'ACTIVE');
                 if ($orgId) {
@@ -340,15 +324,35 @@ class MyStuffController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        $openTasks = $tasks->where('status', '!=', 'DONE');
-        $completedTasks = $tasks->where('status', 'DONE');
+        $assignedByMe = Task::with(['project', 'assignee'])
+            ->withCount('comments')
+            ->whereHas('project', function ($q) use ($orgId, $isFullAccess, $user) {
+                $q->where('status', 'ACTIVE');
+                if ($orgId) {
+                    $q->where('organization_id', $orgId);
+                }
+                if (!$isFullAccess) {
+                    $q->whereHas('members', fn($sq) => $sq->where('user_id', $user->id));
+                }
+            })
+            ->where('created_by', $user->id)
+            ->where('assigned_to', '!=', $user->id)
+            ->where('status', '!=', 'DONE')
+            ->orderBy('due_date', 'asc')
+            ->take(60)
+            ->get();
+
+        $openTasks = $tasks->where('status', '!=', 'DONE')->values();
+        $completedTasks = $tasks->where('status', 'DONE')->values();
         $projects = Project::where('organization_id', $orgId)
             ->where('status', 'ACTIVE')
             ->when(!$isFullAccess, fn($q) => $q->whereHas('members', fn($sq) => $sq->where('user_id', $user->id)))
             ->orderBy('name')
             ->get();
 
-        return view('my.tasks', compact('user', 'targetUser', 'tasks', 'openTasks', 'completedTasks', 'projects'));
+        $mondayEmailEnabled = (bool) session('user_pref_monday_tasks_' . $user->id, true);
+
+        return view('my.tasks', compact('user', 'targetUser', 'tasks', 'openTasks', 'completedTasks', 'assignedByMe', 'projects', 'mondayEmailEnabled'));
     }
 
     public function events(Request $request)
@@ -429,8 +433,11 @@ class MyStuffController extends Controller
         $orgId = session('active_org_id', 1);
 
         $activityFilter = $request->input('filter');
-        $filterUserId = $request->query('user_id');
-        $targetUser = $filterUserId ? User::find($filterUserId) : null;
+        $filterUserId = $request->query('user_id') ?: $request->query('person_id');
+        $filterProjectId = $request->query('project_id');
+        $viewStyle = $request->query('view', 'timeline') === 'wrapup' ? 'wrapup' : 'timeline';
+        $targetUser = $request->query('user_id') ? User::find($request->query('user_id')) : null;
+        $dailySummaryEnabled = (bool) session('user_pref_daily_summary_' . $user->id, false);
 
         $membership = OrganizationMember::where('organization_id', $orgId ?: 1)
             ->where('user_id', $user->id)
@@ -452,6 +459,9 @@ class MyStuffController extends Controller
 
         if ($filterUserId && Discussion::where('author_id', $filterUserId)->exists()) {
             $activityQuery->where('author_id', $filterUserId);
+        }
+        if ($filterProjectId) {
+            $activityQuery->where('project_id', (int) $filterProjectId);
         }
 
         if ($activityFilter) {
@@ -721,7 +731,7 @@ class MyStuffController extends Controller
                 $label = 'YESTERDAY, ' . strtoupper($c->format('l, F j'));
                 $activeText = $pNoun . ' active';
             } else {
-                $label = strtoupper($c->format('l, F j'));
+                $label = strtoupper($c->year < now()->year ? $c->format('l, F j, Y') : $c->format('l, F j'));
                 $activeText = $pNoun . ' active';
             }
 
@@ -754,13 +764,135 @@ class MyStuffController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $allPeople = User::whereHas('organizationMembers', function ($q) use ($orgId) {
+                $q->where('organization_id', $orgId)
+                  ->where(function ($sub) {
+                      $sub->whereNull('is_active')->orWhere('is_active', true);
+                  });
+            })
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        // Build real personal activity timeline for /my/activity (logged-in user)
+        $myRawItems = collect();
+        $myDiscussions = Discussion::with('project')
+            ->where('author_id', $user->id)
+            ->whereHas('project', fn($q) => $q->where('organization_id', $orgId))
+            ->latest('created_at')
+            ->take(20)
+            ->get();
+        foreach ($myDiscussions as $md) {
+            $dt = $md->created_at ? $md->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+            $myRawItems->push((object)[
+                'icon_type' => 'discussion',
+                'action' => 'posted a message:',
+                'title' => $md->title,
+                'project_id' => $md->project_id,
+                'project_name' => $md->project->name ?? 'Project',
+                'url' => route('projects.discussions.show', [$md->project_id, $md->id]),
+                'snippet' => Str::limit(trim(strip_tags((string) $md->content)), 180),
+                'time_str' => strtolower($dt->format('g:ia')),
+                'date_key' => $dt->format('Y-m-d'),
+                'sort_key' => $dt->toDateTimeString(),
+            ]);
+        }
+
+        $myComments = DiscussionComment::with(['discussion.project'])
+            ->where('author_id', $user->id)
+            ->whereHas('discussion.project', fn($q) => $q->where('organization_id', $orgId))
+            ->latest('created_at')
+            ->take(20)
+            ->get();
+        foreach ($myComments as $mc) {
+            if (!$mc->discussion) continue;
+            $dt = $mc->created_at ? $mc->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+            $myRawItems->push((object)[
+                'icon_type' => 'comment',
+                'action' => 'commented on',
+                'title' => $mc->discussion->title,
+                'project_id' => $mc->discussion->project_id,
+                'project_name' => $mc->discussion->project->name ?? 'Project',
+                'url' => route('projects.discussions.show', [$mc->discussion->project_id, $mc->discussion->id]),
+                'snippet' => Str::limit(trim(strip_tags((string) $mc->content)), 180),
+                'time_str' => strtolower($dt->format('g:ia')),
+                'date_key' => $dt->format('Y-m-d'),
+                'sort_key' => $dt->toDateTimeString(),
+            ]);
+        }
+
+        $myProjectsCreated = Project::where('organization_id', $orgId)
+            ->where('created_by', $user->id)
+            ->latest('created_at')
+            ->take(10)
+            ->get();
+        foreach ($myProjectsCreated as $mp) {
+            $dt = $mp->created_at ? $mp->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+            $myRawItems->push((object)[
+                'icon_type' => 'project',
+                'action' => 'created this project:',
+                'title' => $mp->name,
+                'project_id' => $mp->id,
+                'project_name' => $mp->name,
+                'url' => route('projects.show', $mp->id),
+                'snippet' => Str::limit((string) ($mp->description ?? ''), 150),
+                'time_str' => strtolower($dt->format('g:ia')),
+                'date_key' => $dt->format('Y-m-d'),
+                'sort_key' => $dt->toDateTimeString(),
+            ]);
+        }
+
+        $myTasksTouched = Task::with('project')
+            ->whereHas('project', fn($q) => $q->where('organization_id', $orgId))
+            ->where(fn($q) => $q->where('created_by', $user->id)->orWhere('completed_by', $user->id))
+            ->latest('updated_at')
+            ->take(15)
+            ->get();
+        foreach ($myTasksTouched as $mt) {
+            $dt = ($mt->updated_at ?? $mt->created_at)?->timezone('Asia/Kolkata') ?? now('Asia/Kolkata');
+            $myRawItems->push((object)[
+                'icon_type' => 'task',
+                'action' => $mt->status === 'DONE' ? 'completed a to-do:' : 'added a to-do:',
+                'title' => $mt->title,
+                'project_id' => $mt->project_id,
+                'project_name' => $mt->project->name ?? 'Project',
+                'url' => route('projects.tasks.show', [$mt->project_id, $mt->id]),
+                'snippet' => '',
+                'time_str' => strtolower($dt->format('g:ia')),
+                'date_key' => $dt->format('Y-m-d'),
+                'sort_key' => $dt->toDateTimeString(),
+            ]);
+        }
+
+        $myDaysTimeline = collect();
+        foreach ($myRawItems->sortByDesc('sort_key')->groupBy('date_key') as $dKey => $dItems) {
+            $c = \Carbon\Carbon::parse($dKey, 'Asia/Kolkata');
+            if ($c->isToday()) {
+                $lbl = 'TODAY, ' . strtoupper($c->format('l, F j'));
+            } elseif ($c->isYesterday()) {
+                $lbl = 'YESTERDAY, ' . strtoupper($c->format('l, F j'));
+            } else {
+                $lbl = strtoupper($c->year < now('Asia/Kolkata')->year ? $c->format('l, F j, Y') : $c->format('l, F j'));
+            }
+            $myDaysTimeline->push((object)[
+                'label' => $lbl,
+                'date' => $dKey,
+                'items' => $dItems->values(),
+            ]);
+        }
+
         return view('my.activity', compact(
             'user',
             'targetUser',
             'paginatedActivities',
             'daysTimeline',
+            'myDaysTimeline',
             'activityFilter',
-            'allProjects'
+            'filterProjectId',
+            'filterUserId',
+            'viewStyle',
+            'dailySummaryEnabled',
+            'allProjects',
+            'allPeople'
         ));
     }
 
@@ -804,29 +936,62 @@ class MyStuffController extends Controller
     public function pings(Request $request)
     {
         $user = Auth::user();
+        $orgId = session('active_org_id', 1);
         $search = trim($request->query('q', ''));
 
-        $peopleQuery = User::where('id', '!=', $user->id)->orderBy('name');
+        $peopleQuery = User::where('id', '!=', $user->id)
+            ->whereHas('organizationMembers', function ($q) use ($orgId) {
+                $q->where('organization_id', $orgId)
+                  ->where(function ($sub) {
+                      $sub->whereNull('is_active')->orWhere('is_active', true);
+                  });
+            })
+            ->orderBy('name');
         if ($search !== '') {
-            $peopleQuery->where('name', 'LIKE', '%' . $search . '%');
+            $peopleQuery->where(function ($q) use ($search) {
+                $q->where('name', 'LIKE', '%' . $search . '%')
+                  ->orWhere('email', 'LIKE', '%' . $search . '%');
+            });
         }
-        $people = $peopleQuery->limit(60)->get();
+        $people = $peopleQuery->get();
+        if ($people->isEmpty() && $search === '') {
+            $people = User::where('id', '!=', $user->id)->orderBy('name')->get();
+        }
 
-        // Recent direct ping threads — always scoped to the signed-in user's own
-        // conversations (search previously matched private Pings between other people,
-        // and an empty inbox fell back to listing everyone's latest Pings)
-        $recentPings = ChatMessage::with(['sender', 'recipient'])
+        // Group direct ping messages into 1 conversation thread per partner
+        $rawPings = ChatMessage::with(['sender', 'recipient'])
             ->where('type', 'direct')
             ->where(function ($q) use ($user) {
                 $q->where('sender_id', $user->id)
                   ->orWhere('recipient_id', $user->id);
             })
             ->when($search !== '', function ($q) use ($search) {
-                $q->where('content', 'LIKE', '%' . $search . '%');
+                $q->where(function ($sq) use ($search) {
+                    $sq->where('content', 'LIKE', '%' . $search . '%')
+                       ->orWhereHas('sender', fn($uq) => $uq->where('name', 'LIKE', '%' . $search . '%'))
+                       ->orWhereHas('recipient', fn($uq) => $uq->where('name', 'LIKE', '%' . $search . '%'));
+                });
             })
             ->orderByDesc('created_at')
-            ->limit(80)
+            ->limit(300)
             ->get();
+
+        $groupedThreads = [];
+        foreach ($rawPings as $msg) {
+            $other = ((int) $msg->sender_id === (int) $user->id) ? $msg->recipient : $msg->sender;
+            if (!$other) continue;
+            $otherId = (int) $other->id;
+            if (!isset($groupedThreads[$otherId])) {
+                $groupedThreads[$otherId] = (object)[
+                    'partner' => $other,
+                    'latest' => $msg,
+                    'count' => 1,
+                ];
+            } else {
+                $groupedThreads[$otherId]->count++;
+            }
+        }
+        $recentPings = collect(array_values($groupedThreads));
 
         $targetUser = null;
         $messages = collect();
@@ -840,7 +1005,7 @@ class MyStuffController extends Controller
         $targetUser = User::findOrFail($userId);
         $search = trim($request->query('q', ''));
 
-        $people = User::where('id', '!=', $user->id)->orderBy('name')->limit(40)->get();
+        $people = User::where('id', '!=', $user->id)->orderBy('name')->get();
 
         $messages = ChatMessage::with(['sender', 'recipient'])
             ->where('type', 'direct')

@@ -16,6 +16,9 @@ class ChatMessage extends Model
         'recipient_id',
         'content',
         'type',
+        'basecamp_id',
+        'attachment_name',
+        'attachment_size',
     ];
 
     public function project()

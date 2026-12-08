@@ -4,14 +4,27 @@
 
 @section('content')
 @php
-    $isProject5 = ((int) $project->id === 5);
+    $boardParam = (string) ($boardParam ?? request()->query('board', ''));
+    $isProject5EmptyBoard = ((int) $project->id === 5 && $boardParam === '1');
+    $isProject5 = ((int) $project->id === 5 && !$isProject5EmptyBoard);
 
     $groupedCards = $cards->groupBy(function ($card) use ($isProject5) {
         $col = trim(str_replace('Card Table:', '', $card->list_name ?? ''));
         return $col !== '' ? $col : ($isProject5 ? 'New' : 'Triage');
     });
 
-    if ($isProject5) {
+    if ($isProject5EmptyBoard) {
+        $initialBoard = [
+            'triageCountBase' => 0,
+            'notNowCountBase' => 0,
+            'doneCountBase' => 0,
+            'columns' => [
+                ['key' => 'Figuring it out', 'bar' => 'bg-[#9b72f2]', 'box' => 'bg-[#f6f4fb]', 'innerBorder' => 'border-[#ebe6f6]', 'innerBg' => 'bg-white/60', 'extraCount' => 0],
+                ['key' => 'In progress', 'bar' => 'bg-[#f59e0b]', 'box' => 'bg-[#fef7ec]', 'innerBorder' => 'border-[#faecd6]', 'innerBg' => 'bg-[#fdf3e1]/60', 'extraCount' => 0],
+            ],
+            'cards' => [],
+        ];
+    } elseif ($isProject5) {
         $initialBoard = [
             'triageCountBase' => 0,
             'notNowCountBase' => 0,
@@ -374,7 +387,7 @@
         $initialBoard = [
             'triageCountBase' => 0,
             'notNowCountBase' => 0,
-            'doneCountBase' => ($project->id == 26) ? 4 : 0,
+            'doneCountBase' => 0,
             'columns' => [
                 [
                     'key' => 'Figuring it out',
@@ -618,12 +631,31 @@
     <div class="relative bg-white rounded-t-[10px] rounded-b-[4px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.05)] min-h-[calc(100vh-96px)] overflow-visible">
 
         @if(!$isProject5)
-        <!-- Vertical Right Private Ribbon (Matches media_1793335433474_91005528.jpg) -->
-        <div class="hidden xl:flex absolute top-2 -right-[25px] z-20 py-3 px-1 rounded-r-[6px] items-center gap-1.5 text-[11px] font-medium select-none shadow-xs bg-[#d8ecfa] text-[#1d2d35] border border-[#b6daf4]" style="writing-mode: vertical-rl;">
-            <svg class="w-3 h-3 rotate-90 shrink-0 text-[#1d2d35]" fill="currentColor" viewBox="0 0 20 20">
+        <!-- Interactive Vertical Right Client Visibility Ribbon (Persists to DB) -->
+        <div x-data="{
+                 clientVisible: {{ !empty($cardTableClientVisible) ? 'true' : 'false' }},
+                 savingVis: false,
+                 toggleVis() {
+                     this.savingVis = true;
+                     const next = !this.clientVisible;
+                     fetch('{{ route('projects.tools.visibility', $project->id) }}', {
+                         method: 'POST',
+                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+                         body: JSON.stringify({ tool: 'card_table', client_visible: next })
+                     }).then(() => {
+                         this.clientVisible = next;
+                     }).finally(() => { this.savingVis = false; });
+                 }
+             }"
+             :class="clientVisible ? 'bg-[#dcfce7] border-[#86efac] text-[#14532d]' : 'bg-[#d8ecfa] border-[#b6daf4] text-[#1d2d35]'"
+             class="hidden xl:flex absolute top-2 -right-[25px] z-20 py-3 px-1 rounded-r-[6px] items-center gap-1.5 text-[11px] font-medium select-none shadow-xs border transition-colors" style="writing-mode: vertical-rl;">
+            <svg class="w-3 h-3 rotate-90 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
             </svg>
-            <span>This card table is private to our team. <u class="cursor-pointer font-semibold">Change</u></span>
+            <span>
+                <span x-text="clientVisible ? 'Visible to clients.' : 'This card table is private to our team.'">This card table is private to our team.</span>
+                <button type="button" @click="toggleVis()" :disabled="savingVis" class="underline cursor-pointer font-semibold hover:opacity-80">Change</button>
+            </span>
         </div>
         @endif
 

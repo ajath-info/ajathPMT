@@ -46,6 +46,9 @@ window.bcAllProjectsDirectory = function () {
                     projects: this.visibleProjects(g)
                 }))
                 .filter((g) => g.projects.length > 0);
+        },
+        visibleCount() {
+            return this.filteredGroups().reduce((sum, g) => sum + g.projects.length, 0);
         }
     };
 };
@@ -92,10 +95,14 @@ html.bc-theme-dark .bc-archive-badge {
     <!-- Continuous White Paper Sheet -->
     <div class="bg-white rounded-t-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] min-h-[calc(100vh-88px)] px-8 sm:px-10 pt-8 pb-16">
 
-        <!-- Heading: "All Projects" -->
-        <h1 class="text-[28px] sm:text-[32px] font-black text-[#1d2d35] tracking-[-0.025em] leading-tight">
-            All Projects
-        </h1>
+        <!-- Heading: "All Projects" + Live Active/Total Count (Matches Basecamp 5) -->
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h1 class="text-[28px] sm:text-[32px] font-black text-[#1d2d35] tracking-[-0.025em] leading-tight">
+                All Projects
+            </h1>
+            <span class="text-[13.5px] font-semibold text-[#6d6a65]"
+                  x-text="showArchived ? (visibleCount() + ' projects (active & archived)') : (visibleCount() + ' active ' + (visibleCount() === 1 ? 'project' : 'projects'))"></span>
+        </div>
 
         <!-- Filter & Toggle Bar: "Find a project..." + "[Off] Show Archived and Trashed" -->
         <div class="mt-2.5 pb-4 border-b border-[#ece9e2] flex flex-wrap items-center gap-3">

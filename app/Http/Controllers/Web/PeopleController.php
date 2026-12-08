@@ -51,23 +51,21 @@ class PeopleController extends Controller
 
         $userRole = $currentMembership->role;
 
-        $employees = OrganizationMember::with(['user.projects' => function ($q) use ($org) {
+        $allMembers = OrganizationMember::with(['user.projects' => function ($q) use ($org) {
             $q->where('organization_id', $org->id);
         }])
             ->where('organization_id', $org->id)
-            ->whereIn('role', ['OWNER', 'ADMIN', 'MEMBER'])
             ->get();
 
-        $clients = OrganizationMember::with(['user.projects' => function ($q) use ($org) {
-            $q->where('organization_id', $org->id);
-        }])
-            ->where('organization_id', $org->id)
-            ->where('role', 'CLIENT')
-            ->get();
+        $activeMembers = $allMembers->filter(fn($m) => $m->user && ($m->is_active === null || (bool) $m->is_active));
+        $inactiveMembers = $allMembers->filter(fn($m) => $m->user && $m->is_active === false);
+
+        $employees = $activeMembers->filter(fn($m) => in_array($m->role, ['OWNER', 'ADMIN', 'MEMBER'], true) && !$m->is_outside_collaborator)->values();
+        $clients = $activeMembers->filter(fn($m) => $m->role === 'CLIENT' || (bool) $m->is_outside_collaborator)->values();
 
         $allProjects = Project::where('organization_id', $org->id)->get();
 
-        return view('people.index', compact('org', 'user', 'userRole', 'employees', 'clients', 'allProjects'));
+        return view('people.index', compact('org', 'user', 'userRole', 'employees', 'clients', 'activeMembers', 'inactiveMembers', 'allProjects'));
     }
 
     public function createEnrollment(Request $request)

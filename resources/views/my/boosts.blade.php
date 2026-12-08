@@ -12,7 +12,7 @@
 <div x-data="{
         freqModal: false,
         boostFreq: 'Notifying you of new boosts every 3 hours',
-        oooActive: localStorage.getItem('bc_ooo_active') !== '0'
+        oooActive: localStorage.getItem('bc_ooo_active') === '1'
     }"
     class="max-w-[920px] mx-auto pb-20 font-sans text-[#1d2d35]">
 
@@ -60,9 +60,40 @@
         <div class="px-8 sm:px-14 pt-8 pb-20">
 
             <!-- Heading: You have 🚀 Boosts! -->
-            <h1 class="text-[28px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em] leading-[1.15] mb-7">
-                You have 🚀 Boosts!
-            </h1>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-7">
+                <h1 class="text-[28px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em] leading-[1.15]">
+                    You have 🚀 Boosts!
+                </h1>
+            </div>
+
+            @if(isset($dbBoosts) && $dbBoosts->isNotEmpty())
+                <div class="mb-10 space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 h-[8px] overflow-hidden">
+                            <svg class="w-full h-[8px] text-[#d97706]" preserveAspectRatio="none" viewBox="0 0 400 8" fill="none">
+                                <path d="M0 4 Q 5 0, 10 4 T 20 4 T 30 4 T 40 4 T 50 4 T 60 4 T 70 4 T 80 4 T 90 4 T 100 4 T 110 4 T 120 4 T 130 4 T 140 4 T 150 4 T 160 4 T 170 4 T 180 4 T 190 4 T 200 4 T 210 4 T 220 4 T 230 4 T 240 4 T 250 4 T 260 4 T 270 4 T 280 4 T 290 4 T 300 4 T 310 4 T 320 4 T 330 4 T 340 4 T 350 4 T 360 4 T 370 4 T 380 4 T 390 4 T 400 4" stroke="currentColor" stroke-width="1.35" fill="none"/>
+                            </svg>
+                        </div>
+                        <span class="text-[13px] font-normal text-[#e0823d] whitespace-nowrap">Recent Boosts</span>
+                        <div class="flex-1 h-[8px] overflow-hidden">
+                            <svg class="w-full h-[8px] text-[#d97706]" preserveAspectRatio="none" viewBox="0 0 400 8" fill="none">
+                                <path d="M0 4 Q 5 0, 10 4 T 20 4 T 30 4 T 40 4 T 50 4 T 60 4 T 70 4 T 80 4 T 90 4 T 100 4 T 110 4 T 120 4 T 130 4 T 140 4 T 150 4 T 160 4 T 170 4 T 180 4 T 190 4 T 200 4 T 210 4 T 220 4 T 230 4 T 240 4 T 250 4 T 260 4 T 270 4 T 280 4 T 290 4 T 300 4 T 310 4 T 320 4 T 330 4 T 340 4 T 350 4 T 360 4 T 370 4 T 380 4 T 390 4 T 400 4" stroke="currentColor" stroke-width="1.35" fill="none"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        @foreach($dbBoosts as $b)
+                            <div class="rounded-[10px] border border-[#dcd8d0] bg-[#f9f8f6] p-4 flex items-start justify-between gap-3">
+                                <div>
+                                    <div class="text-[13px] font-bold text-[#1d2d35]">{{ $b->user->name ?? 'Team Member' }}</div>
+                                    <div class="text-[13.5px] text-[#1d2d35] mt-1">{{ $b->content }}</div>
+                                    <div class="text-[11.5px] text-[#6d6a65] mt-1">{{ $b->created_at?->timezone('Asia/Kolkata')->format('M j, Y · g:ia') }}</div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             <!-- =================================================================== -->
             <!-- BOOST GROUP 1: Boosted Wednesday, January 21                        -->
@@ -103,7 +134,7 @@
                             </span>
                         </div>
 
-                        <a href="{{ url('/projects/4/discussions/13829') }}"
+                        <a href="{{ $dailyScrumUrl ?? route('projects.discussions', 5) }}"
                            class="block text-[13px] font-bold text-[#1d2d35] hover:underline leading-[1.3]">
                             🏳️ Daily Scrum &ndash; MoM - 21/1/2026
                         </a>
@@ -162,7 +193,7 @@
                             </span>
                         </div>
 
-                        <a href="{{ url('/projects/4/discussions/13829') }}"
+                        <a href="{{ $finalBuildUrl ?? route('projects.discussions', 4) }}"
                            class="block text-[13px] font-bold text-[#1d2d35] hover:underline leading-[1.3]">
                             Re: Final Build | Release Note
                         </a>

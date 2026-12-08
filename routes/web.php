@@ -7,6 +7,8 @@ use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\PeopleController;
 use App\Http\Controllers\Web\AdminlandController;
 use App\Http\Controllers\Web\MyStuffController;
+use App\Http\Controllers\Web\ReportsController;
+use App\Http\Controllers\Web\EverythingController;
 
 // Public auth routes
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -40,18 +42,40 @@ Route::get('/join/{user}', [PeopleController::class, 'showJoinForm'])->name('peo
 Route::post('/join/{user}', [PeopleController::class, 'completeJoin'])->name('people.join.submit');
 Route::get('/join/{user}/decline', [PeopleController::class, 'declineJoin'])->name('people.join.decline');
 
-// Document preview / download fallback route so /uploads/docs/* never 404s
-Route::get('/uploads/docs/{filename}', function (string $filename) {
+// Safe static asset fallback routes for shared hosting docroots (repo root vs /public)
+Route::get('/js/{filename}', function (string $filename) {
+    $clean = basename(rawurldecode($filename));
+    foreach ([public_path('js/' . $clean), base_path('js/' . $clean)] as $path) {
+        if (is_file($path)) {
+            return response()->file($path, ['Content-Type' => 'application/javascript; charset=UTF-8']);
+        }
+    }
+    abort(404);
+})->where('filename', '[A-Za-z0-9._-]+');
+
+Route::get('/uploads/{folder}/{filename}', function (string $folder, string $filename) {
+    $allowedFolders = ['docs', 'campfire', 'avatars', 'logos', 'attachments'];
+    if (!in_array($folder, $allowedFolders, true)) {
+        abort(404);
+    }
     $decoded = rawurldecode($filename);
+    if ($decoded === '' || str_contains($decoded, '..') || str_contains($decoded, '\\') || str_contains($decoded, "\0")) {
+        abort(404);
+    }
     $candidates = [
-        base_path('uploads/docs/' . $decoded),
-        public_path('uploads/docs/' . $decoded),
-        base_path('uploads/docs/1791962446.pdf'),
-        public_path('uploads/docs/1791962446.pdf'),
+        public_path('uploads/' . $folder . '/' . $decoded),
+        base_path('uploads/' . $folder . '/' . $decoded),
     ];
     foreach ($candidates as $path) {
-        if (is_file($path)) {
-            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $real = realpath($path);
+        $pubRoot = realpath(public_path('uploads/' . $folder));
+        $baseRoot = realpath(base_path('uploads/' . $folder));
+        $inSafeDir = $real && (
+            ($pubRoot && str_starts_with($real, $pubRoot . DIRECTORY_SEPARATOR)) ||
+            ($baseRoot && str_starts_with($real, $baseRoot . DIRECTORY_SEPARATOR))
+        );
+        if ($inSafeDir && is_file($real)) {
+            $ext = strtolower(pathinfo($real, PATHINFO_EXTENSION));
             $mimeMap = [
                 'pdf' => 'application/pdf',
                 'png' => 'image/png',
@@ -59,21 +83,24 @@ Route::get('/uploads/docs/{filename}', function (string $filename) {
                 'jpeg' => 'image/jpeg',
                 'gif' => 'image/gif',
                 'webp' => 'image/webp',
+                'svg' => 'image/svg+xml',
                 'amr' => 'audio/amr',
                 'm4a' => 'audio/mp4',
                 'mp3' => 'audio/mpeg',
                 'wav' => 'audio/wav',
                 'mp4' => 'video/mp4',
                 'webm' => 'video/webm',
+                'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ];
-            $mime = $mimeMap[$ext] ?? 'application/octet-stream';
-            return response()->file($path, [
-                'Content-Type' => $mime,
+            return response()->file($real, [
+                'Content-Type' => $mimeMap[$ext] ?? 'application/octet-stream',
+                'Cache-Control' => 'public, max-age=604800',
             ]);
         }
     }
     abort(404);
-})->where('filename', '.*');
+})->where('filename', '[^/]+');
 
 // Protected routes (Session Auth)
 Route::middleware(['auth'])->group(function () {
@@ -99,8 +126,15 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/projects/{id}/update', [ProjectController::class, 'update']);
 
     // Project Tools
+    Route::post('/projects/{id}/tools', [ProjectController::class, 'updateToolsConfig'])->name('projects.tools.update');
+    Route::post('/projects/{id}/tools/visibility', [ProjectController::class, 'toggleToolVisibility'])->name('projects.tools.visibility');
+    Route::post('/projects/{id}/doors', [ProjectController::class, 'storeDoor'])->name('projects.doors.store');
+    Route::delete('/projects/{id}/doors/{doorId}', [ProjectController::class, 'destroyDoor'])->name('projects.doors.destroy');
+
     Route::get('/projects/{id}/tasks', [ProjectController::class, 'tasks'])->name('projects.tasks');
     Route::post('/projects/{id}/tasks', [ProjectController::class, 'storeTask'])->name('projects.tasks.store');
+    Route::post('/projects/{id}/tasks/list/manage', [ProjectController::class, 'manageTaskList'])->name('projects.tasks.list.manage');
+    Route::post('/projects/{id}/tasks/{taskId}/hill', [ProjectController::class, 'updateHillPosition'])->name('projects.tasks.hill');
     Route::get('/projects/{id}/tasks/{taskId}', [ProjectController::class, 'showTask'])->name('projects.tasks.show');
     Route::match(['put', 'patch', 'post'], '/projects/{id}/tasks/{taskId}', [ProjectController::class, 'updateTask'])->name('projects.tasks.update');
     Route::post('/projects/{id}/tasks/{taskId}/comments', [ProjectController::class, 'storeTaskComment'])->name('projects.tasks.comments.store');
@@ -116,12 +150,14 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/projects/{id}/docs', [ProjectController::class, 'docs'])->name('projects.docs');
     Route::post('/projects/{id}/docs', [ProjectController::class, 'storeDoc'])->name('projects.docs.store');
+    Route::post('/projects/{id}/docs/bulk', [ProjectController::class, 'bulkDocs'])->name('projects.docs.bulk');
 
     Route::get('/projects/{id}/chat', [ProjectController::class, 'chat'])->name('projects.chat');
     Route::get('/projects/{id}/campfire', [ProjectController::class, 'chat'])->name('projects.campfire');
     Route::post('/projects/{id}/chat', [ProjectController::class, 'storeChat'])->name('projects.chat.store');
     Route::delete('/projects/{id}/chat/{messageId}', [ProjectController::class, 'destroyChat'])->name('projects.chat.destroy');
-    Route::get('/projects/{id}/email-forwards', [ProjectController::class, 'discussions'])->name('projects.email-forwards');
+    Route::get('/projects/{id}/email-forwards', [ProjectController::class, 'emailForwards'])->name('projects.email-forwards');
+    Route::post('/projects/{id}/email-forwards', [ProjectController::class, 'storeEmailForward'])->name('projects.email-forwards.store');
 
     Route::get('/projects/{id}/schedule', [ProjectController::class, 'schedule'])->name('projects.schedule');
     Route::get('/projects/{id}/calendar', [ProjectController::class, 'schedule'])->name('projects.calendar');
@@ -188,6 +224,33 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/identity/login_option', [MyStuffController::class, 'loginOption'])->name('my.login_option');
     Route::get('/my/security', [MyStuffController::class, 'loginOption']);
 
+    // Basecamp 5 Global Hubs: Reports, Everything, and Search
+    Route::get('/reports', [ReportsController::class, 'index'])->name('reports.index');
+    Route::get('/lineup', [ReportsController::class, 'lineup']);
+    Route::get('/reports/lineup', [ReportsController::class, 'lineup'])->name('reports.lineup');
+    Route::post('/reports/lineup/{projectId}', [ReportsController::class, 'updateLineupDates'])->name('reports.lineup.update');
+    Route::get('/reports/gauges', [ReportsController::class, 'gauges'])->name('reports.gauges');
+    Route::get('/reports/hill_chart', [ReportsController::class, 'hillChart'])->name('reports.hill_chart');
+    Route::get('/reports/upcoming', [ReportsController::class, 'upcoming'])->name('reports.upcoming');
+    Route::get('/reports/overdue', [ReportsController::class, 'overdue'])->name('reports.overdue');
+    Route::get('/reports/unassigned', [ReportsController::class, 'unassigned'])->name('reports.unassigned');
+    Route::post('/reports/unassigned/{taskId}/assign', [ReportsController::class, 'assignUnassigned'])->name('reports.unassigned.assign');
+    Route::get('/reports/todos_progress', [ReportsController::class, 'todosProgress'])->name('reports.todos_progress');
+    Route::get('/reports/assignments', [ReportsController::class, 'assignments'])->name('reports.assignments');
+    Route::get('/reports/activity', [ReportsController::class, 'activity'])->name('reports.activity');
+    Route::get('/daylight', [ReportsController::class, 'daylight']);
+    Route::get('/reports/daylight', [ReportsController::class, 'daylight'])->name('reports.daylight');
+
+    Route::get('/everything', [EverythingController::class, 'index'])->name('everything.index');
+    Route::get('/everything/messages', [EverythingController::class, 'messages'])->name('everything.messages');
+    Route::get('/everything/files', [EverythingController::class, 'files'])->name('everything.files');
+    Route::get('/everything/tasks', [EverythingController::class, 'tasks'])->name('everything.tasks');
+    Route::get('/everything/comments', [EverythingController::class, 'comments'])->name('everything.comments');
+    Route::get('/everything/checkins', [EverythingController::class, 'checkins'])->name('everything.checkins');
+    Route::get('/everything/forwards', [EverythingController::class, 'forwards'])->name('everything.forwards');
+
+    Route::get('/search', [EverythingController::class, 'search'])->name('search.index');
+
     // Adminland & Basecamp Import/Export
     Route::get('/adminland', [AdminlandController::class, 'index'])->name('adminland.index');
     Route::get('/account', [AdminlandController::class, 'index']);
@@ -197,11 +260,21 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/account/user_groups', [AdminlandController::class, 'userGroups'])->name('adminland.groups');
     Route::get('/account/user_groups/new', [AdminlandController::class, 'createUserGroup'])->name('adminland.groups.create');
     Route::get('/account/companies', [AdminlandController::class, 'companies'])->name('adminland.companies');
+    Route::post('/account/companies', [AdminlandController::class, 'storeCompany'])->name('adminland.companies.store');
+    Route::put('/account/companies', [AdminlandController::class, 'updateCompany'])->name('adminland.companies.update');
+    Route::delete('/account/companies', [AdminlandController::class, 'destroyCompany'])->name('adminland.companies.destroy');
+    Route::post('/account/rename', [AdminlandController::class, 'renameAccount'])->name('adminland.rename');
+    Route::get('/account/trash', [AdminlandController::class, 'trash'])->name('adminland.trash');
+    Route::post('/account/trash/{projectId}/restore', [AdminlandController::class, 'restoreTrash'])->name('adminland.trash.restore');
+    Route::get('/account/storage', [AdminlandController::class, 'storage'])->name('adminland.storage');
+    Route::get('/account/public_items', [AdminlandController::class, 'publicItems'])->name('adminland.public_items');
+    Route::get('/account/two_factor', [AdminlandController::class, 'twoFactor'])->name('adminland.two_factor');
+    Route::post('/account/two_factor', [AdminlandController::class, 'updateTwoFactor'])->name('adminland.two_factor.update');
     Route::get('/account/custom_tool_names', [AdminlandController::class, 'customToolNames'])->name('adminland.tools');
     Route::get('/account/categories', [AdminlandController::class, 'categories'])->name('adminland.categories');
     Route::get('/account/voice_notes', [AdminlandController::class, 'voiceNotes'])->name('adminland.voice_notes');
     Route::get('/account/person_merges', [AdminlandController::class, 'personMerges'])->name('adminland.person_merges');
-    Route::get('/account/todos/mass_reassignments/new', [MyStuffController::class, 'tasks'])->name('adminland.mass_reassignments');
+    Route::get('/account/todos/mass_reassignments/new', [ReportsController::class, 'assignments'])->name('adminland.mass_reassignments');
     Route::get('/account/retention', [AdminlandController::class, 'retention'])->name('adminland.retention');
     Route::get('/templates', [AdminlandController::class, 'templates'])->name('templates.index');
     Route::get('/templates/new', [AdminlandController::class, 'templates'])->name('templates.create');
@@ -213,6 +286,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/adminland/import', [AdminlandController::class, 'importView'])->name('adminland.import');
     Route::post('/adminland/import/zip', [AdminlandController::class, 'importZip'])->name('adminland.import.zip');
     Route::post('/adminland/import/api', [AdminlandController::class, 'importApi'])->name('adminland.import.api');
+    Route::post('/adminland/import/sync-delta', [AdminlandController::class, 'syncBasecampDelta'])->name('adminland.sync.delta');
     Route::post('/adminland/export', [AdminlandController::class, 'export'])->name('adminland.export');
 
     // Ajath BillBook Invoicing & GST Billing Integration (https://invoice.ajath.com)

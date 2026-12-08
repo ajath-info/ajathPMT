@@ -32,7 +32,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             try { return localStorage.getItem('bc_proj_notify_' + projectId) || 'all'; } catch (e) { return 'all'; }
         })(),
         oooActive: (function () {
-            try { return localStorage.getItem('bc_ooo_active') !== '0'; } catch (e) { return true; }
+            try { return localStorage.getItem('bc_ooo_active') === '1'; } catch (e) { return false; }
         })(),
         setNotifyMode(mode) {
             this.notifyMode = mode;
@@ -1054,27 +1054,10 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 <span>active recently, latest {{ $lTimeText }} -</span>
                 <a href="#latest-activity" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">View activity</a>
             </div>
-            @elseif($project->id == 4)
-            <div class="flex items-center gap-1.5 text-[13.5px] text-[#1d2d35] mt-2.5">
-                <span class="w-[22px] h-[22px] rounded-full bg-[#d946ef] text-white font-bold text-[9.5px] flex items-center justify-center select-none cursor-pointer">GK</span>
-                <span>active recently, latest 5 hours ago -</span>
-                <a href="#latest-activity" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">View activity</a>
-            </div>
-            @elseif($project->id == 26 || $project->id == 5)
+            @else
             <div class="flex items-center gap-1.5 text-[13.5px] text-[#1d2d35] mt-2">
                 <span>No one active in the last 5 days -</span>
                 <a href="#latest-activity" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">View past activity</a>
-            </div>
-            @elseif($discussions->isNotEmpty())
-            @php
-                $latestAuthor = $discussions->first()->author->name ?? 'Team Member';
-                $laParts = preg_split('/\s+/', trim($latestAuthor));
-                $laIn = strtoupper(substr($laParts[0] ?? 'T', 0, 1) . (isset($laParts[1]) ? substr($laParts[1], 0, 1) : ''));
-            @endphp
-            <div class="flex items-center gap-1.5 text-[13.5px] text-[#1d2d35] mt-2.5">
-                <span class="w-[22px] h-[22px] rounded-full bg-[#0d9488] text-white font-bold text-[9.5px] flex items-center justify-center select-none cursor-pointer">{{ $laIn }}</span>
-                <span>active recently, latest {{ $discussions->first()->created_at ? $discussions->first()->created_at->diffForHumans() : 'recently' }} -</span>
-                <a href="#latest-activity" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">View activity</a>
             </div>
             @endif
         </div>
@@ -1088,8 +1071,17 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             <div data-tool-id="message_board" class="bc-tool-card flex flex-col group cursor-grab active:cursor-grabbing select-none">
                 <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
                     <a href="{{ route('projects.discussions', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
-                        Message Board
+                        {{ $toolsConfig['message_board']['title'] ?? 'Message Board' }}
                     </a>
+                    @if(!empty($toolsConfig['message_board']['boards']) && count($toolsConfig['message_board']['boards']) > 1)
+                        <div class="flex items-center gap-1 ml-1">
+                            @foreach($toolsConfig['message_board']['boards'] as $bIdx => $bLabel)
+                                <a href="{{ route('projects.discussions', ['id' => $project->id, 'board' => $bLabel]) }}"
+                                   class="px-1.5 py-0.5 text-[10px] rounded bg-[#f4f2ee] hover:bg-[#e8e5df] text-[#4a4640] font-semibold"
+                                   title="{{ $bLabel }}">{{ $bIdx + 1 }}</a>
+                            @endforeach
+                        </div>
+                    @endif
                     <a href="{{ route('projects.discussions', ['id' => $project->id, 'new' => 1]) }}" class="px-2.5 py-0.5 text-[11.5px] font-normal text-[#1d2d35] bg-white hover:bg-slate-50 border border-[#d8d4cc] rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
                         Add a message
                     </a>
@@ -1102,7 +1094,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                             <div class="flex items-center gap-2">
                                 <span class="relative w-[28px] h-[28px] rounded-full overflow-hidden flex-shrink-0">
                                     <img src="/uploads/avatars/22369668.png" alt="Manjot Singh" class="w-full h-full object-cover">
-                                    <span class="absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center">
+                                    <span x-show="oooActive" x-cloak class="absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center">
                                         <span class="text-[5.5px] font-black text-[#1d1c1b] leading-none">OUT</span>
                                     </span>
                                 </span>
@@ -1134,7 +1126,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                                     @if($pRow['type'] === 'manjot')
                                         <span class="relative w-[24px] h-[24px] rounded-full overflow-hidden flex-shrink-0">
                                             <img src="/uploads/avatars/22369668.png" alt="Manjot Singh" class="w-full h-full object-cover">
-                                            <span class="absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center">
+                                            <span x-show="oooActive" x-cloak class="absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center">
                                                 <span class="text-[5px] font-black text-[#1d1c1b] leading-none">OUT</span>
                                             </span>
                                         </span>
@@ -1301,7 +1293,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             <div data-tool-id="campfire" class="bc-tool-card flex flex-col group cursor-grab active:cursor-grabbing select-none">
                 <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
                     <a href="{{ route('projects.chat', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
-                        Campfire
+                        {{ $toolsConfig['campfire']['title'] ?? 'Campfire' }}
                     </a>
                 </div>
 
@@ -1662,33 +1654,53 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                        }
                    }"
                    class="bc-tool-card-box h-[316px] rounded-[8px] border border-[#e5e2dc] group-hover:border-[#7e7a73] bg-white p-4 block transition-colors">
-                    <p class="text-[13px] font-bold text-[#1d2d35] text-center mb-2">October 2026</p>
+                    @php
+                        $calNow = now('Asia/Kolkata');
+                        $calStart = $calNow->copy()->startOfMonth();
+                        $calDaysInMonth = $calStart->daysInMonth;
+                        $calStartDow = ($calStart->dayOfWeekIso - 1); // 0 = Mon .. 6 = Sun
+                        $calPrevMonthDays = $calStart->copy()->subDay()->day;
+                        $calCells = [];
+                        for ($i = $calStartDow - 1; $i >= 0; $i--) {
+                            $calCells[] = ['d' => $calPrevMonthDays - $i, 'muted' => true];
+                        }
+                        for ($d = 1; $d <= $calDaysInMonth; $d++) {
+                            $calCells[] = ['d' => $d, 'today' => ($d === (int) $calNow->day)];
+                        }
+                        $nextDay = 1;
+                        while (count($calCells) % 7 !== 0) {
+                            $calCells[] = ['d' => $nextDay++, 'muted' => true];
+                        }
+                    @endphp
+                    <p class="text-[13px] font-bold text-[#1d2d35] text-center mb-2">{{ $calNow->format('F Y') }}</p>
 
                     <div class="grid grid-cols-7 text-center text-[9.5px] text-[#6d6a65] pb-1">
                         <span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span>
                     </div>
 
                     <div class="grid grid-cols-7 text-center text-[11px] font-bold text-[#1d2d35] border-t border-l border-[#f0ede8]">
-                        @php
-                            $calCells = [
-                                ['d' => 28, 'muted' => true], ['d' => 29, 'muted' => true], ['d' => 30, 'muted' => true], ['d' => 1], ['d' => 2], ['d' => 3], ['d' => 4],
-                                ['d' => 5], ['d' => 6], ['d' => 7], ['d' => 8], ['d' => 9], ['d' => 10], ['d' => 11],
-                                ['d' => 12], ['d' => 13], ['d' => 14], ['d' => 15], ['d' => 16], ['d' => 17], ['d' => 18],
-                                ['d' => 19], ['d' => 20], ['d' => 21], ['d' => 22], ['d' => 23], ['d' => 24], ['d' => 25],
-                                ['d' => 26], ['d' => 27], ['d' => 28], ['d' => 29, 'today' => true], ['d' => 30], ['d' => 31], ['d' => 1, 'muted' => true],
-                            ];
-                        @endphp
                         @foreach($calCells as $c)
-                            <span class="py-1.5 border-r border-b border-[#f0ede8] {{ !empty($c['muted']) ? 'text-[#d8d4cc] font-normal' : '' }} {{ !empty($c['today']) ? 'bg-[#f7f2e7]' : '' }}">
+                            <span class="py-1 border-r border-b border-[#f0ede8] {{ !empty($c['muted']) ? 'text-[#d8d4cc] font-normal' : '' }} {{ !empty($c['today']) ? 'bg-[#1b6ac9] text-white rounded-[3px]' : '' }}">
                                 {{ $c['d'] }}
                             </span>
                         @endforeach
                     </div>
 
-                    <div x-show="localEvents.length === 0" class="text-[12px] text-[#6d6a65] text-center mt-3.5 font-normal">
+                    @if(isset($upcomingEvents) && $upcomingEvents->isNotEmpty())
+                    <div class="mt-2 space-y-1">
+                        @foreach($upcomingEvents->take(2) as $uEv)
+                            <div class="text-[11px] text-[#1d2d35] truncate flex items-center gap-1.5">
+                                <span class="w-1.5 h-1.5 rounded-full bg-[#1b6ac9] flex-shrink-0"></span>
+                                <span class="font-bold truncate">{{ $uEv->title }}</span>
+                                <span class="text-[#6d6a65] flex-shrink-0">{{ $uEv->due_date ? $uEv->due_date->format('M j') : '' }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                    @else
+                    <div x-show="localEvents.length === 0" class="text-[12px] text-[#6d6a65] text-center mt-2.5 font-normal">
                         No upcoming events
                     </div>
-                    <div x-show="localEvents.length > 0" x-cloak class="mt-2.5 space-y-1">
+                    <div x-show="localEvents.length > 0" x-cloak class="mt-2 space-y-1">
                         <template x-for="ev in localEvents.slice(0, 2)" :key="ev.id">
                             <div class="text-[11.5px] text-[#1d2d35] truncate flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full bg-[#1b6ac9] flex-shrink-0"></span>
@@ -1697,6 +1709,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                             </div>
                         </template>
                     </div>
+                    @endif
                 </a>
                 @endif
             </div>
@@ -1827,20 +1840,18 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             </div>
 
             @if($project->id == 5)
-            <!-- 7. Empty Card Table (Row 3, Col 1 for Project 5 — Matches media_1793345788794_f1b3ef7f.png) -->
+            <!-- 7. Empty Card Table #1 (Board 1 — distinct from Sales Pipeline Board 2) -->
             <div data-tool-id="card_table_empty" class="bc-tool-card flex flex-col group cursor-grab active:cursor-grabbing select-none">
                 <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
-                    <a href="{{ route('projects.kanban', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
+                    <a href="{{ route('projects.kanban', ['id' => $project->id, 'board' => '1']) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
                         Card Table
                     </a>
                 </div>
 
-                <a href="{{ route('projects.kanban', $project->id) }}" class="bc-tool-card-box h-[316px] rounded-[8px] border border-[#e5e2dc] group-hover:border-[#7e7a73] bg-white p-4 relative flex items-center justify-center overflow-hidden transition-colors">
+                <a href="{{ route('projects.kanban', ['id' => $project->id, 'board' => '1']) }}" class="bc-tool-card-box h-[316px] rounded-[8px] border border-[#e5e2dc] group-hover:border-[#7e7a73] bg-white p-4 relative flex items-center justify-center overflow-hidden transition-colors">
                     <svg class="w-60 h-64 text-[#eceae4]" viewBox="0 0 240 250" fill="none">
-                        <!-- Top Triage Bar Illustration -->
                         <rect x="8" y="8" width="224" height="32" rx="14" fill="#f5f4f0"/>
                         <path d="M22 25 L30 16 L28 26 L38 17 L36 26 L46 17 L44 26 L54 18 L52 26 L62 18 L60 26 L70 18 L68 26 L78 18" stroke="#eceae4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-                        <!-- 6 Vertical Columns Illustration -->
                         @foreach([8, 46, 84, 122, 160, 198] as $cIdx => $cx)
                             <rect x="{{ $cx }}" y="48" width="32" height="194" rx="14" fill="#f5f4f0"/>
                             <path d="M{{ $cx + 16 }} 64 L{{ $cx + 22 }} 72 L{{ $cx + 14 }} 70 L{{ $cx + 22 }} 80 L{{ $cx + 14 }} 78 L{{ $cx + 22 }} 88 L{{ $cx + 14 }} 86 L{{ $cx + 22 }} 96 L{{ $cx + 14 }} 94 L{{ $cx + 22 }} 104 L{{ $cx + 14 }} 102 L{{ $cx + 22 }} 112" stroke="#eceae4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1852,15 +1863,15 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 </a>
             </div>
 
-            <!-- 8. Populated 9-Column Lead Pipeline Card Table (Row 3, Col 2 for Project 5 — Matches media_1793345788794_f1b3ef7f.png) -->
+            <!-- 8. Populated Lead Pipeline Card Table #2 (Board 2) -->
             <div data-tool-id="card_table" class="bc-tool-card flex flex-col group cursor-grab active:cursor-grabbing select-none">
                 <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
-                    <a href="{{ route('projects.kanban', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
+                    <a href="{{ route('projects.kanban', ['id' => $project->id, 'board' => '2']) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
                         Card Table
                     </a>
                 </div>
 
-                <a href="{{ route('projects.kanban', $project->id) }}" class="bc-tool-card-box h-[316px] rounded-[8px] border border-[#e5e2dc] bg-white overflow-hidden flex flex-col hover:border-[#d8d4cc] transition-colors">
+                <a href="{{ route('projects.kanban', ['id' => $project->id, 'board' => '2']) }}" class="bc-tool-card-box h-[316px] rounded-[8px] border border-[#e5e2dc] bg-white overflow-hidden flex flex-col hover:border-[#d8d4cc] transition-colors">
                     <div class="px-3.5 py-2.5 bg-[#f5f3ef] border-b border-[#e5e2dc] text-[10px] font-bold tracking-[0.04em] text-[#1d2d35] uppercase">
                         TRIAGE <span class="text-[#8c8881] font-normal">(0)</span>
                     </div>
@@ -1972,54 +1983,58 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 </div>
             </div>
             @else
-            <!-- 7. Card Table + Inline ADD A TOOL Card (3rd Row — Matches media_1793346464790_eb5055ca.jpg 1:1) -->
+            @php
+                $cardTableEnabled = !empty($toolsConfig['card_table']['enabled']) || (($cardTableCounts['total'] ?? 0) > 0);
+            @endphp
+            <!-- 7. Card Table (Only displayed when enabled on this project or has real Card Table cards — NO phantom counts) -->
             <div data-tool-id="card_table"
                  x-data="{
-                    hasCardTable: {{ $project->id == 26 ? 'true' : "localStorage.getItem('bc_added_card_table_" . $project->id . "') !== '0'" }}
+                    hasCardTable: {{ $cardTableEnabled ? 'true' : 'false' }}
                  }"
                  x-show="hasCardTable"
+                 @if(!$cardTableEnabled) x-cloak @endif
                  @bc-add-card-table.window="hasCardTable = true"
                  class="bc-tool-card flex flex-col group cursor-grab active:cursor-grabbing select-none">
                 <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
                     <a href="{{ route('projects.kanban', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
-                        Card Table
+                        {{ $toolsConfig['card_table']['title'] ?? 'Card Table' }}
                     </a>
                 </div>
 
                 <a href="{{ route('projects.kanban', $project->id) }}" class="bc-tool-card-box h-[316px] rounded-[8px] border border-[#e5e2dc] bg-white overflow-hidden flex flex-col hover:border-[#d8d4cc] transition-colors">
                     <div class="px-3.5 py-2.5 bg-[#f5f3ef] border-b border-[#e5e2dc] text-[10px] font-bold tracking-[0.04em] text-[#1d2d35] uppercase">
-                        TRIAGE <span class="text-[#8c8881] font-normal">({{ $project->id == 26 ? 11 : max(11, $project->tasks->where('status', '!=', 'DONE')->count()) }})</span>
+                        TRIAGE <span class="text-[#8c8881] font-normal">({{ $cardTableCounts['triage'] ?? 0 }})</span>
                     </div>
                     <div class="flex-1 grid grid-cols-4 gap-[2px] bg-white px-0.5 pb-0.5 pt-0.5">
-                        <!-- Figuring it out (0) -->
+                        <!-- Figuring it out -->
                         <div class="flex flex-col">
                             <div class="h-[3px] bg-[#9b72f2] rounded-t-sm"></div>
                             <div class="flex-1 bg-[#f6f4fb] flex flex-col items-center pt-2">
-                                <span class="text-[10px] text-[#8c8881] mb-1">(0)</span>
+                                <span class="text-[10px] text-[#8c8881] mb-1">({{ $cardTableCounts['figuring'] ?? 0 }})</span>
                                 <span class="text-[9.5px] font-bold text-[#1d2d35] tracking-[0.04em] uppercase" style="writing-mode: vertical-rl;">FIGURING IT OUT</span>
                             </div>
                         </div>
-                        <!-- In progress (0) -->
+                        <!-- In progress -->
                         <div class="flex flex-col">
                             <div class="h-[3px] bg-[#f59e0b] rounded-t-sm"></div>
                             <div class="flex-1 bg-[#fef7ec] flex flex-col items-center pt-2">
-                                <span class="text-[10px] text-[#8c8881] mb-1">(0)</span>
+                                <span class="text-[10px] text-[#8c8881] mb-1">({{ $cardTableCounts['in_progress'] ?? 0 }})</span>
                                 <span class="text-[9.5px] font-bold text-[#1d2d35] tracking-[0.04em] uppercase" style="writing-mode: vertical-rl;">IN PROGRESS</span>
                             </div>
                         </div>
-                        <!-- Completed (0) -->
+                        <!-- Completed -->
                         <div class="flex flex-col">
                             <div class="h-[3px] bg-[#9ca3af] rounded-t-sm"></div>
                             <div class="flex-1 bg-[#f6f6f6] flex flex-col items-center pt-2">
-                                <span class="text-[10px] text-[#8c8881] mb-1">(0)</span>
+                                <span class="text-[10px] text-[#8c8881] mb-1">({{ $cardTableCounts['completed'] ?? 0 }})</span>
                                 <span class="text-[9.5px] font-bold text-[#1d2d35] tracking-[0.04em] uppercase" style="writing-mode: vertical-rl;">COMPLETED</span>
                             </div>
                         </div>
-                        <!-- Done (4) -->
+                        <!-- Done -->
                         <div class="flex flex-col">
                             <div class="h-[3px] bg-[#22c55e] rounded-t-sm"></div>
                             <div class="flex-1 bg-[#eff9f1] flex flex-col items-center pt-2">
-                                <span class="text-[10px] text-[#8c8881] mb-1">({{ $project->id == 26 ? 4 : max(4, $project->tasks->where('status', 'DONE')->count()) }})</span>
+                                <span class="text-[10px] text-[#8c8881] mb-1">({{ $cardTableCounts['done'] ?? 0 }})</span>
                                 <span class="text-[9.5px] font-bold text-[#1d2d35] tracking-[0.04em] uppercase" style="writing-mode: vertical-rl;">DONE</span>
                             </div>
                         </div>
@@ -2027,8 +2042,77 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 </a>
             </div>
 
-            <!-- Inline Dashed [ + ] / ADD A TOOL Card next to Card Table (Matches media_1793346464790_eb5055ca.jpg 1:1) -->
-            <div id="project-tools-add-slot" class="flex flex-col pt-[30px] relative" x-data="{ toolOpen: false }">
+            <!-- Email Forwards Card (if enabled or has forwards) -->
+            @if(!empty($toolsConfig['email_forwards']['enabled']) || (isset($emailForwards) && $emailForwards->isNotEmpty()))
+            <div data-tool-id="email_forwards" class="bc-tool-card flex flex-col group select-none">
+                <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
+                    <a href="{{ route('projects.email-forwards', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
+                        Email Forwards
+                    </a>
+                </div>
+                <a href="{{ route('projects.email-forwards', $project->id) }}" class="bc-tool-card-box h-[316px] rounded-[8px] border border-[#e5e2dc] group-hover:border-[#7e7a73] bg-white p-4 block overflow-hidden transition-colors">
+                    @if(isset($emailForwards) && $emailForwards->isNotEmpty())
+                        <div class="divide-y divide-[#f0ede8]">
+                            @foreach($emailForwards->take(5) as $ef)
+                                <div class="py-2">
+                                    <div class="text-[13px] font-bold text-[#1d2d35] truncate">{{ $ef->subject }}</div>
+                                    <div class="text-[11.5px] text-[#6d6a65] truncate">From {{ $ef->from_name ?: $ef->from_email }} · {{ $ef->created_at->timezone('Asia/Kolkata')->format('M j') }}</div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <div class="h-full flex flex-col items-center justify-center text-center text-[13px] text-[#6d6a65] px-4">
+                            <p class="font-semibold text-[#1d2d35] mb-1">Forward emails into this project</p>
+                            <p class="text-[12px]">Keep client emails &amp; approvals organized alongside your project.</p>
+                        </div>
+                    @endif
+                </a>
+            </div>
+            @endif
+
+            <!-- External Links / Doors Cards -->
+            @foreach($doors ?? [] as $door)
+            <div data-tool-id="door_{{ $door->id }}" class="bc-tool-card flex flex-col group select-none">
+                <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
+                    <a href="{{ $door->url }}" target="_blank" rel="noopener noreferrer" class="bc-tool-card-title text-[17px] font-bold text-[#1b6ac9] hover:underline tracking-[-0.015em] inline-flex items-center gap-1">
+                        <span>{{ $door->title }}</span>
+                        <span class="text-[12px]">↗</span>
+                    </a>
+                    <form action="{{ route('projects.doors.destroy', [$project->id, $door->id]) }}" method="POST" onsubmit="return confirm('Remove this external link?')">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="text-[11px] text-[#8c8881] hover:text-[#dc2626] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">Remove</button>
+                    </form>
+                </div>
+                <a href="{{ $door->url }}" target="_blank" rel="noopener noreferrer" class="bc-tool-card-box h-[316px] rounded-[8px] border border-[#e5e2dc] group-hover:border-[#1b6ac9] bg-[#fbfaf8] p-5 flex flex-col items-center justify-center text-center transition-colors">
+                    <span class="w-12 h-12 rounded-2xl bg-[#e6effa] text-[#1b6ac9] flex items-center justify-center text-[20px] font-black mb-3">🔗</span>
+                    <div class="text-[15px] font-bold text-[#1d2d35]">{{ $door->service_name ?: $door->title }}</div>
+                    @if($door->description)
+                        <p class="text-[12.5px] text-[#6d6a65] mt-1 line-clamp-2">{{ $door->description }}</p>
+                    @endif
+                    <span class="mt-3 text-[11.5px] text-[#1b6ac9] underline truncate max-w-full">{{ parse_url($door->url, PHP_URL_HOST) ?: $door->url }}</span>
+                </a>
+            </div>
+            @endforeach
+
+            <!-- Inline Dashed [ + ] / ADD A TOOL Card (Persists to DB + Supports Email Forwards & External Links/Doors) -->
+            <div id="project-tools-add-slot" class="flex flex-col pt-[30px] relative" x-data="{
+                toolOpen: false,
+                doorModal: false,
+                enableTool(toolKey) {
+                    fetch('{{ route('projects.tools.update', $project->id) }}', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+                        body: JSON.stringify({ tool: toolKey, enabled: true })
+                    }).then(() => {
+                        if (toolKey === 'card_table') {
+                            window.dispatchEvent(new CustomEvent('bc-add-card-table'));
+                            this.toolOpen = false;
+                        } else {
+                            window.location.reload();
+                        }
+                    });
+                }
+            }">
                 <button type="button"
                         x-show="!toolOpen"
                         @click="toolOpen = true"
@@ -2042,13 +2126,38 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                      class="h-[316px] rounded-[8px] border border-[#e5e2dc] bg-white overflow-y-auto px-5 py-4 shadow-xs">
                     <div class="text-[11px] font-bold tracking-[0.04em] text-[#a62c21] uppercase mb-3">ADD A TOOL</div>
                     <div class="space-y-3">
+                        <button type="button" @click="enableTool('card_table')" class="w-full text-left flex items-center gap-3 group/tool cursor-pointer">
+                            <span class="w-[36px] h-[36px] rounded-full bg-[#1d2d35] text-white flex items-center justify-center flex-shrink-0">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="16" rx="1.5"/><rect x="13" y="4" width="7" height="16" rx="1.5"/></svg>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Card Table</div>
+                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Track work with cards and columns</div>
+                            </div>
+                        </button>
+                        <button type="button" @click="enableTool('email_forwards')" class="w-full text-left flex items-center gap-3 group/tool cursor-pointer">
+                            <span class="w-[36px] h-[36px] rounded-full bg-[#1d2d35] text-white flex items-center justify-center flex-shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M22 6l-10 7L2 6"/></svg>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Email Forwards</div>
+                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Forward emails right into this project</div>
+                            </div>
+                        </button>
+                        <button type="button" @click="doorModal = true; toolOpen = false" class="w-full text-left flex items-center gap-3 group/tool cursor-pointer">
+                            <span class="w-[36px] h-[36px] rounded-full bg-[#1b6ac9] text-white flex items-center justify-center flex-shrink-0 text-[15px]">🔗</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">External Link (Door)</div>
+                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Link Figma, GitHub, Google Drive, Notion, etc.</div>
+                            </div>
+                        </button>
                         <a href="{{ route('projects.discussions', $project->id) }}" class="flex items-center gap-3 group/tool">
                             <span class="w-[36px] h-[36px] rounded-full bg-[#1d2d35] text-white flex items-center justify-center flex-shrink-0">
                                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M4 4h16v12H5.17L4 17.17V4z"/></svg>
                             </span>
                             <div class="min-w-0 flex-1">
                                 <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Message Board</div>
-                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Post announcements, pitch ideas, progress updates, etc.</div>
+                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Post announcements, pitch ideas, progress updates</div>
                             </div>
                         </a>
                         <a href="{{ route('projects.tasks', $project->id) }}" class="flex items-center gap-3 group/tool">
@@ -2065,8 +2174,8 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
                             </span>
                             <div class="min-w-0 flex-1">
-                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Docs, Files &amp; Images</div>
-                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Store docs, files, PDFs, images, etc.</div>
+                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Docs &amp; Files</div>
+                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Store docs, files, PDFs, images</div>
                             </div>
                         </a>
                         <a href="{{ route('projects.schedule', $project->id) }}" class="flex items-center gap-3 group/tool">
@@ -2074,31 +2183,10 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                                 <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10z"/></svg>
                             </span>
                             <div class="min-w-0 flex-1">
-                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Calendar</div>
-                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Add events, milestones, deadlines, etc.</div>
+                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Schedule</div>
+                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Add events, milestones, deadlines</div>
                             </div>
                         </a>
-                        <a href="{{ route('projects.chat', $project->id) }}" class="flex items-center gap-3 group/tool">
-                            <span class="w-[36px] h-[36px] rounded-full bg-[#1d2d35] text-white flex items-center justify-center flex-shrink-0">
-                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Chat</div>
-                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Add a chat room to the project</div>
-                            </div>
-                        </a>
-                        <button type="button"
-                                @click="localStorage.setItem('bc_added_card_table_{{ $project->id }}', '1'); window.dispatchEvent(new CustomEvent('bc-add-card-table')); toolOpen = false"
-                                class="w-full text-left flex items-center gap-3 group/tool cursor-pointer">
-                            <span class="w-[36px] h-[36px] rounded-full bg-[#1d2d35] text-white flex items-center justify-center flex-shrink-0">
-                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="16" rx="1.5"/><rect x="13" y="4" width="7" height="16" rx="1.5"/></svg>
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <div class="text-[13.5px] font-bold text-[#1d2d35] group-hover/tool:text-[#1b6ac9] leading-tight">Card Table</div>
-                                <div class="text-[11.5px] text-[#6d6a65] leading-snug">Track work with cards and columns</div>
-                            </div>
-                            <span class="w-5 h-4 rounded-[3px] border border-dashed border-[#6d6a65] flex-shrink-0"></span>
-                        </button>
                         <a href="{{ route('projects.checkins', $project->id) }}" class="flex items-center gap-3 group/tool">
                             <span class="w-[36px] h-[36px] rounded-full bg-[#1d2d35] text-white flex items-center justify-center flex-shrink-0 font-bold text-[15px]">?</span>
                             <div class="min-w-0 flex-1">
@@ -2106,6 +2194,32 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                                 <div class="text-[11.5px] text-[#6d6a65] leading-snug">Automatically ask recurring questions</div>
                             </div>
                         </a>
+                    </div>
+                </div>
+
+                <!-- Add External Link (Door) Modal -->
+                <div x-show="doorModal" x-cloak @click.self="doorModal = false" class="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+                    <div class="w-full max-w-[440px] bg-white rounded-[10px] border border-[#e5e2dc] shadow-2xl p-6 text-left">
+                        <h3 class="text-[19px] font-extrabold text-[#1d2d35] mb-3">Link an External Service (Door)</h3>
+                        <form action="{{ route('projects.doors.store', $project->id) }}" method="POST" class="space-y-3">
+                            @csrf
+                            <div>
+                                <label class="block text-[13px] font-bold text-[#1d2d35] mb-1">Title *</label>
+                                <input type="text" name="title" required placeholder="e.g., Figma Designs, GitHub Repo, Drive Folder" class="w-full px-3 py-2 border border-[#d6d2c9] rounded-[6px] text-[13.5px]">
+                            </div>
+                            <div>
+                                <label class="block text-[13px] font-bold text-[#1d2d35] mb-1">URL *</label>
+                                <input type="url" name="url" required placeholder="https://..." class="w-full px-3 py-2 border border-[#d6d2c9] rounded-[6px] text-[13.5px]">
+                            </div>
+                            <div>
+                                <label class="block text-[13px] font-bold text-[#1d2d35] mb-1">Description (optional)</label>
+                                <input type="text" name="description" placeholder="Short note about what's at this link" class="w-full px-3 py-2 border border-[#d6d2c9] rounded-[6px] text-[13.5px]">
+                            </div>
+                            <div class="flex items-center justify-end gap-2 pt-2">
+                                <button type="button" @click="doorModal = false" class="px-4 py-1.5 rounded-[6px] border border-[#d6d2c9] text-[13px] cursor-pointer">Cancel</button>
+                                <button type="submit" class="px-4 py-1.5 rounded-[6px] bg-[#199849] text-white font-bold text-[13px] cursor-pointer">Add Link</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div>
@@ -2151,8 +2265,8 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
 
             <!-- Timeline Days Container -->
             <div class="space-y-6">
-                @if($project->id == 26)
-                    <p x-show="!activitySearch.trim()" class="text-[13px] text-[#6d6a65] font-normal">No activity for 6 days</p>
+                @if(($daysSinceLastActivity ?? 0) >= 2)
+                    <p x-show="!activitySearch.trim()" class="text-[13px] text-[#6d6a65] font-normal">No activity for {{ $daysSinceLastActivity }} days</p>
                 @endif
                 @forelse($daysTimeline as $day)
                     @php
@@ -2329,11 +2443,13 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 <button type="button" @click="gaugeHelpModal = false" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] cursor-pointer text-[18px] leading-none">&times;</button>
             </div>
             <div class="p-6 space-y-4">
-                <video controls autoplay playsinline
-                       src="/uploads/docs/sample_video_preview.mp4"
-                       poster="/uploads/docs/inaug_mov_0141.jpg"
-                       class="w-full rounded-[8px] border border-[#e5e2dc] bg-black max-h-[340px] object-contain">
-                </video>
+                <template x-if="gaugeHelpModal">
+                    <video controls preload="none" playsinline
+                           src="/uploads/docs/sample_video_preview.mp4"
+                           poster="/uploads/docs/inaug_mov_0141.jpg"
+                           class="w-full rounded-[8px] border border-[#e5e2dc] bg-black max-h-[340px] object-contain">
+                    </video>
+                </template>
                 <p class="text-[14px] text-[#4a5560] leading-relaxed">
                     When <strong class="text-[#1d2d35]">Indicate progress</strong> is turned <strong class="text-[#2da562]">On</strong>, a visual gauge appears at the top of your project so you can move the needle and post high-level status updates (<span class="font-semibold text-[#199849]">On track</span>, <span class="font-semibold text-[#d97706]">Some risk</span>, or <span class="font-semibold text-[#dc2626]">Concerned</span>) for everyone on the project.
                 </p>

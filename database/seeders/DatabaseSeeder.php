@@ -165,7 +165,7 @@ class DatabaseSeeder extends Seeder
                     'name' => $ud['name'],
                     'password' => Hash::make('password123'),
                     'job_title' => $ud['job_title'],
-                    'avatar_url' => 'https://api.dicebear.com/7.x/initials/svg?seed=' . urlencode($ud['initials']) . '&backgroundColor=' . substr($ud['avatar_color'], 3),
+                    'avatar_url' => null,
                     'timezone' => 'Asia/Kolkata',
                 ]
             );

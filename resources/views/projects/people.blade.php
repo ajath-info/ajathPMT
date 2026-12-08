@@ -52,7 +52,7 @@ html.bc-theme-dark .bc-client-switch-on {
         pendingInvites: [],
         welcomeMessage: 'Hi there. We\'ll be using Basecamp to share ideas, gather feedback, and track progress during this project.',
         sendingInvites: false,
-        oooActive: localStorage.getItem('bc_ooo_active') !== '0',
+        oooActive: localStorage.getItem('bc_ooo_active') === '1',
         platformUsers: {{ Js::from($platformUsers) }},
         members: ({{ Js::from($projectMembers) }} || []).map(m => Object.assign({ notifications: true, isPending: Boolean(m.isPending || m.roleBadge === 'Pending') }, m)),
         companies: {{ Js::from($companiesList) }},

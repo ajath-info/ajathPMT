@@ -3,6 +3,29 @@
 @section('title', 'Home')
 
 @section('content')
+<style>
+.bc-card-theme-white  { background-color: #ffffff; border-color: #ebe8e2; }
+.bc-card-theme-yellow { background-color: #fef9c3; border-color: #fde047; }
+.bc-card-theme-orange { background-color: #ffedd5; border-color: #fdba74; }
+.bc-card-theme-coral  { background-color: #fee2e2; border-color: #fca5a5; }
+.bc-card-theme-pink   { background-color: #fce7f3; border-color: #f9a8d4; }
+.bc-card-theme-purple { background-color: #f3e8ff; border-color: #d8b4fe; }
+.bc-card-theme-blue   { background-color: #dbeafe; border-color: #93c5fd; }
+.bc-card-theme-green  { background-color: #dcfce7; border-color: #86efac; }
+.bc-card-theme-sand   { background-color: #f5efe6; border-color: #e2d5c1; }
+.bc-card-theme-gray   { background-color: #f1f5f9; border-color: #cbd5e1; }
+
+html.bc-theme-dark .bc-card-theme-white  { background-color: #202428 !important; border-color: #32383e !important; }
+html.bc-theme-dark .bc-card-theme-yellow { background-color: #38321b !important; border-color: #5c5024 !important; }
+html.bc-theme-dark .bc-card-theme-orange { background-color: #3a2719 !important; border-color: #633d21 !important; }
+html.bc-theme-dark .bc-card-theme-coral  { background-color: #3a2023 !important; border-color: #663036 !important; }
+html.bc-theme-dark .bc-card-theme-pink   { background-color: #382032 !important; border-color: #5e3153 !important; }
+html.bc-theme-dark .bc-card-theme-purple { background-color: #2e223d !important; border-color: #4f3a6b !important; }
+html.bc-theme-dark .bc-card-theme-blue   { background-color: #1d2b3e !important; border-color: #2e4869 !important; }
+html.bc-theme-dark .bc-card-theme-green  { background-color: #1b3124 !important; border-color: #2d543d !important; }
+html.bc-theme-dark .bc-card-theme-sand   { background-color: #2e2922 !important; border-color: #4a4236 !important; }
+html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important; border-color: #3c424a !important; }
+</style>
 <div x-data="{ 
     createModal: false, 
     inviteModal: false,
@@ -30,6 +53,33 @@
                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 'Accept': 'application/json'
             }
+        });
+    },
+    colorMenuProjectId: null,
+    cardColorClasses: {
+        white:  'bc-card-theme-white',
+        yellow: 'bc-card-theme-yellow',
+        orange: 'bc-card-theme-orange',
+        coral:  'bc-card-theme-coral',
+        pink:   'bc-card-theme-pink',
+        purple: 'bc-card-theme-purple',
+        blue:   'bc-card-theme-blue',
+        green:  'bc-card-theme-green',
+        sand:   'bc-card-theme-sand',
+        gray:   'bc-card-theme-gray'
+    },
+    cardColors: {},
+    setProjectColor(projectId, theme) {
+        this.cardColors[projectId] = theme;
+        this.colorMenuProjectId = null;
+        fetch('/projects/' + projectId + '/color', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ color_theme: theme })
         });
     },
     toggleExpandedHome() {
@@ -259,10 +309,50 @@
                     </template>
 
                     @forelse($projects as $idx => $proj)
+                    @php
+                        $initColor = $proj->color_theme ?: 'white';
+                        $colorSwatchMap = [
+                            'white'  => '#ffffff',
+                            'yellow' => '#fef08a',
+                            'orange' => '#fed7aa',
+                            'coral'  => '#fecaca',
+                            'pink'   => '#fbcfe8',
+                            'purple' => '#e9d5ff',
+                            'blue'   => '#bfdbfe',
+                            'green'  => '#bbf7d0',
+                            'sand'   => '#e7dcc8',
+                            'gray'   => '#e2e8f0',
+                        ];
+                    @endphp
                     <div data-flip-card
                          @if($idx >= ($initialProjectCount ?? 22)) x-show="showAllProjects" x-cloak @endif
-                         class="bg-white rounded-[10px] p-3.5 border border-[#ebe8e2] shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:shadow-md transition-shadow flex flex-col justify-between min-h-[128px] group cursor-pointer"
-                         onclick="if(!event.target.closest('button') && !event.target.closest('[data-user-badge]')) window.location.href='{{ route('projects.show', $proj->id) }}'">
+                         :class="cardColorClasses[cardColors[{{ $proj->id }}] || '{{ $initColor }}'] || 'bc-card-theme-white'"
+                         class="relative rounded-[10px] p-3.5 border shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:shadow-md transition-all flex flex-col justify-between min-h-[128px] group cursor-pointer"
+                         onclick="if(!event.target.closest('button') && !event.target.closest('[data-user-badge]') && !event.target.closest('[data-color-picker]')) window.location.href='{{ route('projects.show', $proj->id) }}'">
+                        
+                        <!-- Basecamp 5 Corner Color Picker Triangle -->
+                        <div data-color-picker class="absolute bottom-0 right-0 z-10">
+                            <button type="button"
+                                    @click.stop="colorMenuProjectId = (colorMenuProjectId === {{ $proj->id }} ? null : {{ $proj->id }})"
+                                    class="w-6 h-6 flex items-end justify-end p-1 opacity-50 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                                    title="Choose a color">
+                                <span class="w-0 h-0 border-b-[10px] border-b-[#94a3b8]/80 border-l-[10px] border-l-transparent rounded-br-[3px] block"></span>
+                            </button>
+                            <div x-show="colorMenuProjectId === {{ $proj->id }}"
+                                 x-cloak
+                                 @click.outside="if (colorMenuProjectId === {{ $proj->id }}) colorMenuProjectId = null"
+                                 @click.stop
+                                 class="absolute bottom-6 right-1 bg-white rounded-[8px] border border-[#dcd8d0] shadow-lg p-2 flex items-center gap-1.5 z-30">
+                                @foreach($colorSwatchMap as $cKey => $cHex)
+                                    <button type="button"
+                                            @click.stop="setProjectColor({{ $proj->id }}, '{{ $cKey }}')"
+                                            style="background-color: {{ $cHex }};"
+                                            :class="(cardColors[{{ $proj->id }}] || '{{ $initColor }}') === '{{ $cKey }}' ? 'ring-2 ring-[#1b6ac9] ring-offset-1' : ''"
+                                            class="w-4 h-4 rounded-full border border-[#cbd5e1] hover:scale-110 transition-transform cursor-pointer"
+                                            title="{{ ucfirst($cKey) }}"></button>
+                                @endforeach
+                            </div>
+                        </div>
                         
                         <!-- Top: Title & Star Icon -->
                         <div>
@@ -304,25 +394,34 @@
                                             @if(!empty($b->avatar))
                                                 <img src="{{ $b->avatar }}" alt="{{ $b->name }}" class="w-full h-full object-cover">
                                                 @if(($b->id ?? 0) == 1 || stripos($b->name ?? '', 'Manjot') !== false)
-                                                    <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
+                                                    <span x-show="localStorage.getItem('bc_ooo_active') === '1'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
                                                         <span class="text-[5.5px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
                                                     </span>
                                                 @endif
                                             @else
-                                                {{ $b->initials }}
+                                                {{ mb_substr($b->initials, 0, 2) }}
                                             @endif
                                         </button>
                                     @endforeach
                                 @else
+                                    @php $dashPal = ['bg-[#00897b]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#db2777]', 'bg-[#ea580c]']; @endphp
                                     @foreach($proj->members->take(6) as $m)
-                                        @if($m->avatar_url)
-                                            <img src="{{ $m->avatar_url }}" 
-                                                 class="w-[22px] h-[22px] rounded-full border border-white object-cover shadow-2xs" 
-                                                 title="{{ $m->name }}"
-                                                 onerror="this.onerror=null; this.src='https://api.dicebear.com/7.x/initials/svg?seed={{ urlencode($m->name) }}';">
+                                        @php
+                                            $mSafeAvatar = ($m->avatar_url && !str_contains($m->avatar_url, 'dicebear') && !str_contains($m->avatar_url, 'pravatar')) ? $m->avatar_url : null;
+                                            $mCleanName = trim(preg_replace('/\s*\([^)]*\)/', '', (string) $m->name));
+                                            $mWords = preg_split('/\s+/', $mCleanName);
+                                            $mInit = count($mWords) >= 2
+                                                ? strtoupper(substr($mWords[0], 0, 1) . substr(end($mWords), 0, 1))
+                                                : strtoupper(substr($mCleanName ?: 'U', 0, 2));
+                                        @endphp
+                                        @if($mSafeAvatar)
+                                            <img src="{{ $mSafeAvatar }}"
+                                                 loading="lazy"
+                                                 class="w-[22px] h-[22px] rounded-full border border-white object-cover shadow-2xs"
+                                                 title="{{ $m->name }}">
                                         @else
-                                            <span class="w-[22px] h-[22px] rounded-full bg-slate-600 border border-white text-[9px] font-bold text-white flex items-center justify-center shadow-2xs" title="{{ $m->name }}">
-                                                {{ strtoupper(substr($m->name, 0, 2)) }}
+                                            <span class="w-[22px] h-[22px] rounded-full {{ $dashPal[$m->id % count($dashPal)] }} border border-white text-[9px] font-bold text-white flex items-center justify-center shadow-2xs select-none" title="{{ $m->name }}">
+                                                {{ $mInit }}
                                             </span>
                                         @endif
                                     @endforeach
@@ -410,7 +509,7 @@
                                 @if(!empty($act->badge->avatar))
                                     <img src="{{ $act->badge->avatar }}" alt="{{ $act->badge->name }}" class="w-full h-full object-cover">
                                     @if(($act->badge->id ?? 0) == 1 || stripos($act->badge->name ?? '', 'Manjot') !== false)
-                                        <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
+                                        <span x-show="localStorage.getItem('bc_ooo_active') === '1'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
                                             <span class="text-[4.8px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
                                         </span>
                                     @endif
@@ -464,7 +563,7 @@
                                 @if(!empty($p->avatar))
                                     <img src="{{ $p->avatar }}" alt="{{ $p->name }}" class="w-full h-full object-cover">
                                     @if(($p->id ?? 0) == 1 || stripos($p->name ?? '', 'Manjot') !== false)
-                                        <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
+                                        <span x-show="localStorage.getItem('bc_ooo_active') === '1'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
                                             <span class="text-[6px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
                                         </span>
                                     @endif

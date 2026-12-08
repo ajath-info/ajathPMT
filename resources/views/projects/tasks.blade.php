@@ -82,7 +82,7 @@ window.bcTodoForm = function () {
         people: [
             { id: 60, name: 'Shachish Sneh', initials: 'SS', bg: '#00a884', avatar: '/uploads/avatars/25036340.png', ooo: null },
             { id: 62, name: 'Shiv Narayan', initials: 'SN', bg: '#9333ea', avatar: null, ooo: null },
-            { id: 1, name: 'Manjot Singh', initials: 'MS', bg: '#1d4ed8', avatar: '/uploads/avatars/22369668.png', ooo: 'OUT (back on Nov 06)' },
+            { id: 1, name: 'Manjot Singh', initials: 'MS', bg: '#1d4ed8', avatar: '/uploads/avatars/22369668.png', ooo: null },
             { id: 4, name: 'Gaurav Khulbey', initials: 'GK', bg: '#e879f9', avatar: null, ooo: null },
             { id: 2, name: 'Pawandeep Kaur', initials: 'PK', bg: '#00897b', avatar: null, ooo: null },
             { id: 3, name: 'Prashant', initials: 'P', bg: '#0284c7', avatar: '/uploads/avatars/22369670.png', ooo: null },
@@ -737,17 +737,39 @@ window.bcTodoForm = function () {
                             $totalCount = $group->count();
                             $isListAllDone = $totalCount > 0 && $openTasks->isEmpty();
                             $defaultExpandedCompleted = $completedTasks->count() <= 15 ? 'true' : 'false';
+                            $hillTrackedTasks = $group->filter(fn($t) => $t->hill_position !== null)->values();
+                            $isHillTracked = $hillTrackedTasks->isNotEmpty();
+                            $listHillPos = $isHillTracked ? (int) round($hillTrackedTasks->avg('hill_position')) : 25;
+                            $firstTaskInList = $group->first();
                         @endphp
                         <div x-show="(!{{ $isListAllDone ? 'true' : 'false' }} || showCompletedLists) && matchesFilter('{{ addslashes(strtolower($listName)) }}')"
+                             x-data="{
+                                 listMenuOpen: false,
+                                 renamingList: false,
+                                 renameListVal: '{{ addslashes($listName) }}',
+                                 hillPos: {{ $listHillPos }},
+                                 hillSaving: false,
+                                 saveHill() {
+                                     @if($firstTaskInList)
+                                     this.hillSaving = true;
+                                     fetch('{{ route('projects.tasks.hill', [$project->id, $firstTaskInList->id]) }}', {
+                                         method: 'POST',
+                                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+                                         body: JSON.stringify({ hill_position: this.hillPos })
+                                     }).finally(() => { this.hillSaving = false; });
+                                     @endif
+                                 }
+                             }"
                              class="relative">
-                            <!-- List Title Row (Matches media_1793289930913_bd8e7a73.jpg) -->
-                            <div class="flex flex-wrap items-center gap-2 relative">
+                            <!-- List Title Row -->
+                            <div class="flex flex-wrap items-center gap-2 relative group/list">
                                 <span class="w-[15px] h-[15px] rounded-full bg-[#2ea44f] flex-shrink-0 inline-block"></span>
                                 <button type="button"
                                         @click="openList('{{ addslashes($listName) }}')"
                                         class="text-[16.5px] font-extrabold text-[#1d2d35] hover:underline text-left cursor-pointer">
                                     {{ $listName }}
                                 </button>
+                                <span class="text-[12px] text-[#8c8881]">({{ $completedTasks->count() }}/{{ $totalCount }})</span>
                                 @if($listName === 'Dependency Checklist')
                                     <span class="bc-client-badge inline-flex items-center gap-1 px-2 py-[1px] rounded-full text-[11px] font-medium">
                                         <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
@@ -756,50 +778,135 @@ window.bcTodoForm = function () {
                                         <span>The client sees this</span>
                                     </span>
                                 @endif
+
+                                <!-- Per-list ••• Menu -->
+                                <div class="relative ml-auto" @click.outside="listMenuOpen = false">
+                                    <button type="button"
+                                            @click="listMenuOpen = !listMenuOpen"
+                                            class="px-1.5 py-0.5 rounded text-[#8c8881] hover:text-[#1d2d35] hover:bg-[#f2f0ec] text-[12px] font-bold tracking-widest cursor-pointer"
+                                            title="List options">•••</button>
+                                    <div x-show="listMenuOpen" x-cloak class="absolute right-0 top-6 z-30 w-52 bg-white border border-[#d8d4cc] rounded-[8px] shadow-lg py-1.5 text-[13px]">
+                                        <button type="button" @click="renamingList = true; listMenuOpen = false" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f6f4f0] text-[#1d2d35] cursor-pointer">Rename this list</button>
+                                        <form action="{{ route('projects.tasks.list.manage', $project->id) }}" method="POST">
+                                            @csrf
+                                            <input type="hidden" name="list_name" value="{{ $listName }}">
+                                            <input type="hidden" name="action" value="track_hill">
+                                            <button type="submit" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f6f4f0] text-[#1d2d35] cursor-pointer">
+                                                {{ $isHillTracked ? 'Stop tracking on Hill Chart' : 'Track this on the Hill Chart' }}
+                                            </button>
+                                        </form>
+                                        <form action="{{ route('projects.tasks.list.manage', $project->id) }}" method="POST" onsubmit="return confirm('Delete all to-dos in this list?')">
+                                            @csrf
+                                            <input type="hidden" name="list_name" value="{{ $listName }}">
+                                            <input type="hidden" name="action" value="delete">
+                                            <button type="submit" class="w-full text-left px-3.5 py-1.5 hover:bg-[#fef2f2] text-[#c84b31] cursor-pointer">Delete list</button>
+                                        </form>
+                                    </div>
+                                </div>
                             </div>
+
+                            <!-- Inline Rename List Form -->
+                            <form x-show="renamingList" x-cloak action="{{ route('projects.tasks.list.manage', $project->id) }}" method="POST" class="mt-2 flex items-center gap-2">
+                                @csrf
+                                <input type="hidden" name="list_name" value="{{ $listName }}">
+                                <input type="hidden" name="action" value="rename">
+                                <input type="text" name="new_name" x-model="renameListVal" required class="px-2.5 py-1 rounded-[5px] border border-[#1b6ac9] text-[13.5px] text-[#1d2d35] bg-white w-64">
+                                <button type="submit" class="px-3 py-1 rounded-[5px] bg-[#199849] text-white text-[12.5px] font-bold cursor-pointer">Save</button>
+                                <button type="button" @click="renamingList = false" class="px-2.5 py-1 text-[12.5px] text-[#6d6a65] cursor-pointer">Cancel</button>
+                            </form>
+
+                            <!-- Interactive Hill Chart Widget (when tracked) -->
+                            @if($isHillTracked)
+                                <div class="mt-2.5 mb-2 p-3 rounded-[8px] border border-[#e5e2dc] bg-[#fbfaf8] max-w-[460px]">
+                                    <div class="flex items-center justify-between text-[11.5px] text-[#6d6a65] mb-1">
+                                        <span class="font-bold text-[#1d2d35]">⛰️ Hill Chart</span>
+                                        <span x-text="hillPos < 50 ? 'Figuring things out (' + hillPos + '%)' : (hillPos === 100 ? 'Done (100%)' : 'Making it happen (' + hillPos + '%)')"></span>
+                                    </div>
+                                    <svg viewBox="0 0 220 56" class="w-full h-[50px]">
+                                        <path d="M 10 48 C 55 48, 70 8, 110 8 C 150 8, 165 48, 210 48" fill="none" stroke="#c7c3bc" stroke-width="2"/>
+                                        <line x1="110" y1="6" x2="110" y2="50" stroke="#e5e2dc" stroke-dasharray="3 3"/>
+                                        <circle :cx="10 + (hillPos * 2)" :cy="48 - (40 * Math.exp(-Math.pow((hillPos - 50) / 26, 2)))" r="5.5" fill="#2ea44f" stroke="#ffffff" stroke-width="2"/>
+                                    </svg>
+                                    <div class="flex items-center gap-2 mt-1">
+                                        <span class="text-[10.5px] text-[#8c8881]">Uphill</span>
+                                        <input type="range" min="0" max="100" x-model.number="hillPos" @change="saveHill()" class="flex-1 accent-[#2ea44f] cursor-pointer">
+                                        <span class="text-[10.5px] text-[#8c8881]">Done</span>
+                                    </div>
+                                </div>
+                            @endif
 
                             <!-- Open To-dos (if any) -->
                             @if($openTasks->isNotEmpty())
                                 <div class="mt-2 space-y-2">
                                     @foreach($openTasks as $task)
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <form action="{{ route('projects.tasks.toggle', [$project->id, $task->id]) }}" method="POST" class="inline-flex">
+                                        @php
+                                            $notesSnippet = trim(strip_tags((string) ($task->description ?? '')));
+                                        @endphp
+                                        <div x-data="{ editingDue: false, taskMenu: false }" class="group/todo">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <form action="{{ route('projects.tasks.toggle', [$project->id, $task->id]) }}" method="POST" class="inline-flex">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="w-[16px] h-[16px] rounded-[3px] border border-[#8c969e] bg-transparent hover:border-[#2ea44f] flex-shrink-0 cursor-pointer" title="Mark complete"></button>
+                                                </form>
+                                                <a href="{{ route('projects.tasks.show', [$project->id, $task->id]) }}" class="text-[15.5px] text-[#1d2d35] hover:underline">
+                                                    {{ $task->title }}
+                                                </a>
+                                                @if(($task->comments_count ?? 0) > 0)
+                                                    <a href="{{ route('projects.tasks.show', [$project->id, $task->id]) }}"
+                                                       class="w-[18px] h-[18px] rounded-full bg-[#388bfd] text-white text-[11px] font-bold inline-flex items-center justify-center leading-none flex-shrink-0">
+                                                        {{ $task->comments_count }}
+                                                    </a>
+                                                @endif
+                                                @if($task->assignee || $task->due_date)
+                                                    <button type="button"
+                                                            @click="editingDue = !editingDue"
+                                                            title="Click to edit due date"
+                                                            class="inline-flex items-center gap-1 bg-[#f2f0ec] hover:bg-[#e7e4dc] rounded-[5px] px-1.5 py-[1px] text-[12px] text-[#6d6a65] cursor-pointer">
+                                                        @if($task->assignee)
+                                                            <span>{{ $task->assignee->name }}</span>
+                                                        @endif
+                                                        @if($task->due_date)
+                                                            @php $isOverdue = \Carbon\Carbon::parse($task->due_date)->isPast() && !\Carbon\Carbon::parse($task->due_date)->isToday(); @endphp
+                                                            <svg class="w-3 h-3 {{ $isOverdue ? 'text-[#c84b31]' : 'text-[#6d6a65]' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <rect x="3" y="4" width="18" height="18" rx="2" stroke-width="1.8"/>
+                                                                <path d="M16 2v4M8 2v4M3 10h18" stroke-width="1.8"/>
+                                                            </svg>
+                                                            <span class="{{ $isOverdue ? 'text-[#c84b31] font-semibold' : '' }}">{{ \Carbon\Carbon::parse($task->due_date)->format('M j, Y') }}</span>
+                                                        @endif
+                                                    </button>
+                                                @endif
+                                                @if($notesSnippet !== '')
+                                                    <a href="{{ route('projects.tasks.show', [$project->id, $task->id]) }}"
+                                                       class="inline-flex items-center gap-1 bg-[#f2f0ec] rounded-[5px] px-1.5 py-[2px] text-[11.5px] text-[#6d6a65] hover:text-[#1d2d35] max-w-[240px]"
+                                                       title="{{ $notesSnippet }}">
+                                                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                                        </svg>
+                                                        <span class="truncate">{{ \Illuminate\Support\Str::limit($notesSnippet, 36) }}</span>
+                                                    </a>
+                                                @endif
+                                                <div class="relative opacity-0 group-hover/todo:opacity-100 focus-within:opacity-100 transition-opacity" @click.outside="taskMenu = false">
+                                                    <button type="button" @click="taskMenu = !taskMenu" class="px-1.5 py-0.5 text-[#8c8881] hover:text-[#1d2d35] text-[11px] font-bold cursor-pointer" title="To-do actions">•••</button>
+                                                    <div x-show="taskMenu" x-cloak class="absolute left-0 top-6 z-30 w-40 bg-white border border-[#d8d4cc] rounded-[8px] shadow-lg py-1 text-[12.5px]">
+                                                        <a href="{{ route('projects.tasks.show', [$project->id, $task->id]) }}" class="block px-3 py-1.5 hover:bg-[#f6f4f0] text-[#1d2d35]">Open / Edit</a>
+                                                        <button type="button" @click="editingDue = !editingDue; taskMenu = false" class="w-full text-left px-3 py-1.5 hover:bg-[#f6f4f0] text-[#1d2d35] cursor-pointer">Set due date</button>
+                                                        <form action="{{ route('projects.tasks.delete', [$project->id, $task->id]) }}" method="POST" onsubmit="return confirm('Move this to-do to the trash?')">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="w-full text-left px-3 py-1.5 hover:bg-[#fef2f2] text-[#c84b31] cursor-pointer">Delete</button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <form x-show="editingDue" x-cloak action="{{ route('projects.tasks.update', [$project->id, $task->id]) }}" method="POST" class="mt-1.5 ml-6 flex items-center gap-2">
                                                 @csrf
                                                 @method('PATCH')
-                                                <button type="submit" class="w-[16px] h-[16px] rounded-[3px] border border-[#8c969e] bg-transparent hover:border-[#2ea44f] flex-shrink-0 cursor-pointer"></button>
+                                                <input type="hidden" name="title" value="{{ $task->title }}">
+                                                <input type="date" name="due_date" value="{{ $task->due_date ? \Carbon\Carbon::parse($task->due_date)->format('Y-m-d') : '' }}" class="px-2 py-0.5 rounded border border-[#1b6ac9] text-[12px] bg-white text-[#1d2d35]">
+                                                <button type="submit" class="px-2.5 py-0.5 rounded bg-[#199849] text-white text-[12px] font-semibold cursor-pointer">Save</button>
+                                                <button type="button" @click="editingDue = false" class="text-[12px] text-[#6d6a65] cursor-pointer">Cancel</button>
                                             </form>
-                                            <a href="{{ route('projects.tasks.show', [$project->id, $task->id]) }}" class="text-[15.5px] text-[#1d2d35] hover:underline">
-                                                {{ $task->title }}
-                                            </a>
-                                            @if(($task->comments_count ?? 0) > 0)
-                                                <a href="{{ route('projects.tasks.show', [$project->id, $task->id]) }}"
-                                                   class="w-[18px] h-[18px] rounded-full bg-[#388bfd] text-white text-[11px] font-bold inline-flex items-center justify-center leading-none flex-shrink-0">
-                                                    {{ $task->comments_count }}
-                                                </a>
-                                            @endif
-                                            @if($task->assignee || $task->due_date)
-                                                <span class="inline-flex items-center gap-1 bg-[#f2f0ec] rounded-[5px] px-1.5 py-[1px] text-[12px] text-[#6d6a65]">
-                                                    @if($task->assignee)
-                                                        <span>{{ $task->assignee->name }}</span>
-                                                    @endif
-                                                    @if($task->due_date)
-                                                        <svg class="w-3 h-3 text-[#6d6a65]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <rect x="3" y="4" width="18" height="18" rx="2" stroke-width="1.8"/>
-                                                            <path d="M16 2v4M8 2v4M3 10h18" stroke-width="1.8"/>
-                                                        </svg>
-                                                        <span>{{ \Carbon\Carbon::parse($task->due_date)->format('M j, Y') }}</span>
-                                                    @endif
-                                                </span>
-                                            @endif
-                                            @if(!empty($task->description))
-                                                <a href="{{ route('projects.tasks.show', [$project->id, $task->id]) }}"
-                                                   class="inline-flex items-center justify-center bg-[#f2f0ec] rounded-[5px] px-1.5 py-[2px] text-[#6d6a65] hover:text-[#1d2d35]"
-                                                   title="Has notes">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                                    </svg>
-                                                </a>
-                                            @endif
                                         </div>
                                     @endforeach
                                 </div>

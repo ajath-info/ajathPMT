@@ -14,6 +14,13 @@ class Checkin extends Model
         'question',
         'frequency',
         'time',
+        'basecamp_id',
+        'is_paused',
+        'asked_of',
+    ];
+
+    protected $casts = [
+        'is_paused' => 'boolean',
     ];
 
     public function project()

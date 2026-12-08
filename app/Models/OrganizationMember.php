@@ -16,10 +16,15 @@ class OrganizationMember extends Model
         'department',
         'client_company',
         'joined_at',
+        'is_active',
+        'is_outside_collaborator',
+        'auth_badge',
     ];
 
     protected $casts = [
         'joined_at' => 'datetime',
+        'is_active' => 'boolean',
+        'is_outside_collaborator' => 'boolean',
     ];
 
     public function organization()

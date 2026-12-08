@@ -158,11 +158,13 @@ class DashboardController extends Controller
                 $cleanAvatar = ($avatar && !str_contains($avatar, 'dicebear') && !str_contains($avatar, 'avatar_1_')) ? $avatar : '/uploads/avatars/22369668.png';
                 return (object)['id' => 1, 'isSelf' => true, 'firstName' => 'Manjot', 'initials' => 'M', 'bg' => 'bg-[#1d4ed8]', 'text' => 'text-white', 'name' => 'Manjot Singh', 'roleBadge' => 'Owner', 'jobTitle' => 'Global VP & Partner at Ajath Infotech Pvt Ltd', 'avatar' => $cleanAvatar, 'docsUrl' => '/projects/4/docs'];
             }
-            $parts = explode(' ', $name);
-            $in = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
+            $cleanName = trim(preg_replace('/\s*\([^)]*\)/', '', $name));
+            $parts = preg_split('/\s+/', $cleanName !== '' ? $cleanName : $name);
+            $in = strtoupper(substr($parts[0] ?? 'M', 0, 1) . (isset($parts[1]) ? substr(end($parts), 0, 1) : ''));
             $colors = ['bg-[#0d9488]', 'bg-[#2563eb]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#db2777]', 'bg-[#ea580c]', 'bg-[#059669]'];
             $bg = $colors[abs(crc32($name)) % count($colors)];
-            return (object)['id' => 45, 'firstName' => $parts[0] ?: 'Member', 'initials' => $in ?: 'TM', 'bg' => $bg, 'text' => 'text-white', 'name' => $name, 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => $avatar, 'docsUrl' => '/projects/4/docs'];
+            $safeAvatar = ($avatar && !str_contains((string) $avatar, 'dicebear') && !str_contains((string) $avatar, 'pravatar')) ? $avatar : null;
+            return (object)['id' => 45, 'firstName' => $parts[0] ?: 'Member', 'initials' => $in ?: 'TM', 'bg' => $bg, 'text' => 'text-white', 'name' => $name, 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => $safeAvatar, 'docsUrl' => '/projects/4/docs'];
         };
 
         // Project member avatars map matching Basecamp screenshot

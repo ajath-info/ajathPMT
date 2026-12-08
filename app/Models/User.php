@@ -19,6 +19,7 @@ class User extends Authenticatable
         'job_title',
         'bio',
         'timezone',
+        'basecamp_id',
     ];
 
     protected $hidden = [

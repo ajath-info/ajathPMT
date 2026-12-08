@@ -12,6 +12,7 @@ class Task extends Model
     protected $fillable = [
         'project_id',
         'list_name',
+        'board_name',
         'title',
         'description',
         'status',
@@ -21,6 +22,14 @@ class Task extends Model
         'created_by',
         'completed_by',
         'position',
+        'hill_position',
+        'is_client_visible',
+        'basecamp_id',
+    ];
+
+    protected $casts = [
+        'due_date' => 'date',
+        'is_client_visible' => 'boolean',
     ];
 
     public function project()

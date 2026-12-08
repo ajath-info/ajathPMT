@@ -654,7 +654,7 @@
                         'badge_type' => 'message',
                         'title' => 'Re: ' . $rc->discussion->title,
                         'snippet' => \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', trim($rc->content)), 100),
-                        'meta' => ($rc->created_at ? $rc->created_at->timezone('Asia/Kolkata')->format('g:ia') : 'Just now') . ' · ' . $cAuthor . ' · ' . ($rc->discussion->project->name ?? 'Project'),
+                        'meta' => ($rc->created_at ? ($rc->created_at->timezone('Asia/Kolkata')->isToday() ? $rc->created_at->timezone('Asia/Kolkata')->format('g:ia') : $rc->created_at->timezone('Asia/Kolkata')->format('M j · g:ia')) : 'Just now') . ' · ' . $cAuthor . ' · ' . ($rc->discussion->project->name ?? 'Project'),
                         'url' => route('projects.discussions.show', [$rc->discussion->project_id, $rc->discussion->id]),
                         'unread' => true,
                     ];
@@ -681,7 +681,7 @@
                         'badge_type' => 'message',
                         'title' => $rd->title,
                         'snippet' => \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', trim($rd->content)), 100),
-                        'meta' => ($rd->created_at ? $rd->created_at->timezone('Asia/Kolkata')->format('g:ia') : 'Just now') . ' · ' . $dAuthor . ' · ' . ($rd->project->name ?? 'Trading Bot'),
+                        'meta' => ($rd->created_at ? ($rd->created_at->timezone('Asia/Kolkata')->isToday() ? $rd->created_at->timezone('Asia/Kolkata')->format('g:ia') : $rd->created_at->timezone('Asia/Kolkata')->format('M j · g:ia')) : 'Just now') . ' · ' . $dAuthor . ' · ' . ($rd->project->name ?? 'Project'),
                         'url' => route('projects.discussions.show', [$rd->project_id, $rd->id]),
                         'unread' => true,
                     ];
@@ -1019,7 +1019,7 @@
 }" 
 @open-user-profile.window="openUserProfile($event.detail)"
 @open-ping-doc.window="openPingDoc($event.detail)"
-@keydown.window="if (!['INPUT', 'TEXTAREA'].includes($event.target.tagName) && !$event.target.isContentEditable && (($event.shiftKey && ($event.key === 'J' || $event.key === 'j' || $event.code === 'KeyJ')) || $event.key === '/')) { $event.preventDefault(); navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus()); } if ($event.key === 'Escape') { navDropdown = false; pingsModal = false; profileModal = false; pingDocModal = false; }"
+@keydown.window="if (!['INPUT', 'TEXTAREA'].includes($event.target.tagName) && !$event.target.isContentEditable && ((($event.ctrlKey || $event.metaKey || $event.shiftKey) && ($event.key === 'J' || $event.key === 'j' || $event.code === 'KeyJ')) || $event.key === '/')) { $event.preventDefault(); navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus()); } if ($event.key === 'Escape') { navDropdown = false; pingsModal = false; profileModal = false; pingDocModal = false; }"
 class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 selection:text-slate-900">
 
     <!-- Top Basecamp Header -->
@@ -1037,8 +1037,8 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     @endif
                 </div>
 
-                <!-- Center: Basecamp Logo & Switcher Dropdown (Matches Basecamp Screenshot) -->
-                <div class="relative flex items-center justify-center flex-1">
+                <!-- Center: Basecamp Logo & Switcher Dropdown + Persistent Basecamp 5 Search Bar (Ctrl+J) -->
+                <div class="relative flex items-center justify-center flex-1 gap-2.5">
                     <button @click="navDropdown = !navDropdown; navSelectedIndex = -1; if(navDropdown) $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())" 
                             class="flex items-center gap-2 px-3 py-1 rounded-full border transition-all group cursor-pointer focus:outline-none"
                             :class="navDropdown ? 'border-[#1d70b8] bg-white text-[#1d2d35] shadow-2xs' : 'border-transparent hover:bg-slate-200/50 text-[#1d2d35]'">
@@ -1051,6 +1051,21 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         </span>
                         <span class="font-bold text-[19px] tracking-[-0.02em] text-[#1d2d35]">Basecamp</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-[#1d2d35] stroke-[2.2] transition-transform" :class="navDropdown ? 'rotate-180 text-blue-600' : ''"></i>
+                    </button>
+
+                    <!-- Persistent Basecamp 5 Top Search Pill (CTRL+J) -->
+                    <button type="button"
+                            @click="navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())"
+                            class="hidden md:inline-flex items-center justify-between gap-3 w-[235px] lg:w-[270px] h-[32px] px-3 rounded-full bg-white hover:bg-[#f7f5f2] border border-[#dcd8d0] text-[12.5px] text-[#6d6a65] transition-colors cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                            title="Search or jump anywhere (Ctrl+J or Shift+J)">
+                        <span class="inline-flex items-center gap-1.5 truncate">
+                            <svg class="w-3.5 h-3.5 text-[#8c8881] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="7"/>
+                                <path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
+                            </svg>
+                            <span class="truncate">Go, jump, or search...</span>
+                        </span>
+                        <kbd class="px-1.5 py-0.5 text-[9.5px] font-bold font-sans bg-[#f4f2ee] text-[#6d6a65] border border-[#d6d2c9] rounded-[4px] leading-none shrink-0">CTRL+J</kbd>
                     </button>
 
                     <!-- Basecamp Jump & Navigation Dropdown Menu (Matches Basecamp Screenshot media_1793274344519_1e749251.jpg) -->
@@ -1078,7 +1093,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             </a>
 
                             <!-- Reports -->
-                            <a href="{{ route('my.tasks') }}" class="h-[76px] bg-[#f5f5f5] hover:bg-[#ebebeb] rounded-[10px] px-2 flex flex-col items-center justify-center gap-1.5 transition-colors group cursor-pointer text-center">
+                            <a href="{{ route('reports.index') }}" class="h-[76px] bg-[#f5f5f5] hover:bg-[#ebebeb] rounded-[10px] px-2 flex flex-col items-center justify-center gap-1.5 transition-colors group cursor-pointer text-center">
                                 <svg class="w-[24px] h-[24px] text-[#1d2d35]" viewBox="0 0 24 24" fill="currentColor">
                                     <path d="M11 2.05V13h10.95A10.001 10.001 0 0112 22C6.477 22 2 17.523 2 12c0-5.185 3.947-9.449 9-9.95zm2 0A10.003 10.003 0 0121.95 11H13V2.05z"/>
                                 </svg>
@@ -1086,7 +1101,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             </a>
 
                             <!-- Everything -->
-                            <a href="{{ route('projects.index') }}" class="h-[76px] bg-[#f5f5f5] hover:bg-[#ebebeb] rounded-[10px] px-2 flex flex-col items-center justify-center gap-1.5 transition-colors group cursor-pointer text-center">
+                            <a href="{{ route('everything.index') }}" class="h-[76px] bg-[#f5f5f5] hover:bg-[#ebebeb] rounded-[10px] px-2 flex flex-col items-center justify-center gap-1.5 transition-colors group cursor-pointer text-center">
                                 <svg class="w-[24px] h-[24px] text-[#1d2d35]" viewBox="0 0 24 24" fill="currentColor">
                                     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
                                 </svg>
@@ -1101,16 +1116,16 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                    @input="navSelectedIndex = 0"
                                    @keydown.arrow-down.prevent="navSelectedIndex = Math.min(navSelectedIndex + 1, 25)"
                                    @keydown.arrow-up.prevent="navSelectedIndex = Math.max(navSelectedIndex - 1, 0)"
-                                   @keydown.enter.prevent="if ($event.shiftKey && navSearchQuery.trim() !== '') { window.location.href = '{{ route('projects.index') }}?q=' + encodeURIComponent(navSearchQuery.trim()); return; } const activeEl = $el.closest('[x-show]').querySelector('[data-nav-active=true]'); if (activeEl && activeEl.href) window.location.href = activeEl.href;"
+                                   @keydown.enter.prevent="if ($event.shiftKey && navSearchQuery.trim() !== '') { window.location.href = '{{ route('search.index') }}?q=' + encodeURIComponent(navSearchQuery.trim()) + (includeArchivedSearch ? '&archived=1' : ''); return; } const activeEl = $el.closest('[x-show]').querySelector('[data-nav-active=true]'); if (activeEl && activeEl.href) { window.location.href = activeEl.href; } else if (navSearchQuery.trim() !== '') { window.location.href = '{{ route('search.index') }}?q=' + encodeURIComponent(navSearchQuery.trim()); }"
                                    type="text" 
                                    placeholder="Search or jump to a project, person, or recent page" 
                                    :class="navSearchQuery.trim() !== '' ? 'pr-[132px]' : 'pr-3'"
                                    class="w-full h-[43px] pl-3 bg-white border-[1.5px] border-[#1b6ac9] rounded-[7px] text-[15.5px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none">
 
-                            <!-- "Search for this" inline button inside input when typing (Matches media_1793293525276_f6e7b7f7.jpg) -->
+                            <!-- "Search for this" inline button inside input when typing -->
                             <a x-show="navSearchQuery.trim() !== ''"
                                x-cloak
-                               :href="'{{ route('projects.index') }}?q=' + encodeURIComponent(navSearchQuery.trim())"
+                               :href="'{{ route('search.index') }}?q=' + encodeURIComponent(navSearchQuery.trim()) + (includeArchivedSearch ? '&archived=1' : '')"
                                class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-[5px] bg-[#f2f0ec] hover:bg-[#e5e2dc] text-[#1d2d35] text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer">
                                 <svg class="w-3.5 h-3.5 text-[#1d2d35]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                                     <circle cx="11" cy="11" r="7"/>
@@ -1339,7 +1354,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         <div x-show="navSearchQuery.trim() !== ''"
                              x-cloak
                              class="mt-3 pt-3 border-t border-[#ece9e2] space-y-2.5">
-                            <a :href="'{{ route('projects.index') }}?q=' + encodeURIComponent(navSearchQuery.trim())"
+                            <a :href="'{{ route('search.index') }}?q=' + encodeURIComponent(navSearchQuery.trim()) + (includeArchivedSearch ? '&archived=1' : '')"
                                class="flex items-center justify-between px-1.5 py-1 -mx-1.5 rounded-full hover:bg-[#f2f0ec] transition-colors cursor-pointer group">
                                 <div class="flex items-center gap-2.5 text-[14.5px] text-[#1d2d35]">
                                     <span class="w-[24px] h-[24px] rounded-full bg-[#6d6a65]/25 text-[#1d2d35] inline-flex items-center justify-center flex-shrink-0">
@@ -1427,7 +1442,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
         <div class="w-full flex items-center justify-between">
             <!-- Left: Current User Avatar Profile & "My Account" Popover -->
             @auth
-            <div class="relative" x-data="{ accountMenu: false, dockOoo: localStorage.getItem('bc_ooo_active') !== '0' }">
+            <div class="relative" x-data="{ accountMenu: false, dockOoo: localStorage.getItem('bc_ooo_active') === '1' }">
                 <button type="button" 
                         @click="accountMenu = !accountMenu" 
                         class="flex items-center gap-2 group cursor-pointer focus:outline-none" 
@@ -1691,11 +1706,11 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             <!-- Contact Support Header: 5 Overlapping Avatars + "Friendly folks - standing by." (Matches media_1793282301545) -->
                             <div x-show="supportTab === 'contact'" x-cloak class="pt-0.5 pb-1">
                                 <div class="flex items-center justify-center -space-x-2 mb-2.5">
-                                    <img src="https://i.pravatar.cc/80?img=47" alt="Support" class="w-10 h-10 rounded-full border-2 border-white object-cover shadow-xs">
-                                    <img src="https://i.pravatar.cc/80?img=12" alt="Support" class="w-10 h-10 rounded-full border-2 border-white object-cover shadow-xs">
-                                    <img src="https://i.pravatar.cc/80?img=33" alt="Support" class="w-10 h-10 rounded-full border-2 border-white object-cover shadow-xs">
-                                    <img src="https://i.pravatar.cc/80?img=32" alt="Support" class="w-10 h-10 rounded-full border-2 border-white object-cover shadow-xs">
-                                    <img src="https://i.pravatar.cc/80?img=68" alt="Support" class="w-10 h-10 rounded-full border-2 border-white object-cover shadow-xs">
+                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#0d9488] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">MS</span>
+                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#4f46e5] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">SS</span>
+                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#00897b] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">PK</span>
+                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#9333ea] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">RK</span>
+                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#d97706] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">AI</span>
                                 </div>
                                 <h3 class="text-[16px] font-bold tracking-tight leading-snug">Friendly folks - standing by.</h3>
                                 <p class="text-[11.5px] text-white/90 mt-0.5">We&rsquo;ll reply back as soon as we can.</p>
@@ -3162,7 +3177,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
 
         // Ensure Manjot's avatar always uses 22369668.png and displays the yellow OUT badge when Out of Office is active
         window.decorateManjotOooAvatars = function() {
-            const oooActive = localStorage.getItem('bc_ooo_active') !== '0';
+            const oooActive = localStorage.getItem('bc_ooo_active') === '1';
             document.querySelectorAll('img').forEach(function(img) {
                 const src = img.getAttribute('src') || '';
                 if (src.includes('avatar_1_')) {

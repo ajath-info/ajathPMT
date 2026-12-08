@@ -38,7 +38,7 @@
             <!-- SOMEONE'S ACTIVITY (?user_id=...)                                       -->
             <!-- ======================================================================= -->
             <div class="px-5 py-2.5 border-b border-[#ece9e2] flex items-center text-[13.5px] bg-white rounded-t-[10px]">
-                <a href="{{ route('my.activity', ['scope' => 'all']) }}" class="font-bold text-[#1d2d35] underline decoration-[#8c8881] hover:text-black">
+                <a href="{{ route('reports.index') }}" class="font-bold text-[#1d2d35] underline decoration-[#8c8881] hover:text-black">
                     All Reports
                 </a>
                 <span class="text-[#6d6a65] text-[12px] mx-1.5">‹</span>
@@ -323,42 +323,114 @@
             <!-- ======================================================================= -->
             <!-- GLOBAL LATEST ACTIVITY VIEW (/my/activity?scope=all)                    -->
             <!-- ======================================================================= -->
-            <div class="px-7 pt-6 pb-12 space-y-6">
-                <div class="flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
+            <div class="px-7 pt-6 pb-12 space-y-6"
+                 x-data="{
+                     viewStyle: '{{ $viewStyle ?? 'timeline' }}',
+                     dailySummary: {{ ($dailySummaryEnabled ?? false) ? 'true' : 'false' }},
+                     toggleDailySummary() {
+                         this.dailySummary = !this.dailySummary;
+                         fetch('{{ route('my.settings.update') }}', {
+                             method: 'POST',
+                             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+                             body: JSON.stringify({ daily_summary_email: this.dailySummary ? 1 : 0 })
+                         });
+                     }
+                 }">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2.5">
                         <h1 class="text-[24px] font-extrabold text-[#1d2d35] tracking-[-0.025em] leading-none">
                             Latest Activity
                         </h1>
 
-                        <form method="GET" action="{{ route('my.activity') }}" class="relative inline-flex items-center">
+                        <!-- Timeline / Wrap-up View Toggle -->
+                        <div class="inline-flex items-center rounded-[6px] border border-[#d8d4cc] bg-[#f6f5f1] p-0.5 text-[12.5px]">
+                            <button type="button" @click="viewStyle = 'timeline'"
+                                    :class="viewStyle === 'timeline' ? 'bg-white font-bold text-[#1d2d35] shadow-2xs' : 'text-[#6d6a65]'"
+                                    class="px-2.5 py-0.5 rounded-[4px] cursor-pointer">Timeline</button>
+                            <button type="button" @click="viewStyle = 'wrapup'"
+                                    :class="viewStyle === 'wrapup' ? 'bg-white font-bold text-[#1d2d35] shadow-2xs' : 'text-[#6d6a65]'"
+                                    class="px-2.5 py-0.5 rounded-[4px] cursor-pointer">Wrap-up</button>
+                        </div>
+
+                        <form method="GET" action="{{ route('my.activity') }}" class="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="scope" value="all">
-                            <input type="text"
-                                   name="filter"
-                                   x-model="actFilter"
-                                   placeholder="Filter..."
-                                   :class="actFilter.trim().length > 0 ? 'bg-[#fdf4d1] border-[#e6d79c] pr-7 w-[170px]' : 'bg-white border-[#d8d4cc] pr-3 w-[130px]'"
-                                   class="h-[30px] pl-2.5 border rounded-[6px] text-[13px] text-[#1d2d35] placeholder-[#8c8881] transition-colors focus:outline-none focus:border-[#1b6ac9]">
-                            <button type="button"
-                                    x-show="actFilter.trim().length > 0"
-                                    x-cloak
-                                    @click="actFilter = ''"
-                                    title="Clear filter"
-                                    class="absolute right-1.5 w-[16px] h-[16px] rounded-full bg-[#6d6a65] hover:bg-[#1d2d35] text-white inline-flex items-center justify-center cursor-pointer transition-colors">
-                                <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                                </svg>
-                            </button>
+                            <select name="project_id" onchange="this.form.submit()" class="h-[30px] px-2 border border-[#d8d4cc] rounded-[6px] bg-white text-[12.5px] text-[#1d2d35] max-w-[180px]">
+                                <option value="">All projects</option>
+                                @foreach($allProjects ?? [] as $proj)
+                                    <option value="{{ $proj->id }}" @selected((string) ($filterProjectId ?? '') === (string) $proj->id)>{{ \Illuminate\Support\Str::limit($proj->name, 30) }}</option>
+                                @endforeach
+                            </select>
+                            <select name="person_id" onchange="this.form.submit()" class="h-[30px] px-2 border border-[#d8d4cc] rounded-[6px] bg-white text-[12.5px] text-[#1d2d35] max-w-[160px]">
+                                <option value="">Everyone</option>
+                                @foreach($allPeople ?? [] as $pp)
+                                    <option value="{{ $pp->id }}" @selected((string) ($filterUserId ?? '') === (string) $pp->id)>{{ $pp->name }}</option>
+                                @endforeach
+                            </select>
+                            <div class="relative inline-flex items-center">
+                                <input type="text"
+                                       name="filter"
+                                       x-model="actFilter"
+                                       placeholder="Filter..."
+                                       :class="actFilter.trim().length > 0 ? 'bg-[#fdf4d1] border-[#e6d79c] pr-7 w-[155px]' : 'bg-white border-[#d8d4cc] pr-3 w-[115px]'"
+                                       class="h-[30px] pl-2.5 border rounded-[6px] text-[13px] text-[#1d2d35] placeholder-[#8c8881] transition-colors focus:outline-none focus:border-[#1b6ac9]">
+                                <button type="button"
+                                        x-show="actFilter.trim().length > 0"
+                                        x-cloak
+                                        @click="actFilter = ''"
+                                        title="Clear filter"
+                                        class="absolute right-1.5 w-[16px] h-[16px] rounded-full bg-[#6d6a65] hover:bg-[#1d2d35] text-white inline-flex items-center justify-center cursor-pointer transition-colors">
+                                    <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </form>
                     </div>
 
-                    <a href="{{ route('home') }}" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] transition-colors" title="Close">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                        </svg>
-                    </a>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="toggleDailySummary()"
+                                :class="dailySummary ? 'border-[#2ea44f] bg-[#f0fdf4] text-[#166534]' : 'border-[#d8d4cc] bg-white text-[#1d2d35] hover:bg-[#fbfaf8]'"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border text-[12px] font-semibold cursor-pointer transition-colors">
+                            <span x-text="dailySummary ? '✓ Daily summary on' : 'Email me a daily summary'"></span>
+                        </button>
+                        <a href="{{ route('home') }}" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] transition-colors" title="Close">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </a>
+                    </div>
                 </div>
 
-                <div class="space-y-6">
+                <!-- Wrap-up Grouped by Project View -->
+                <div x-show="viewStyle === 'wrapup'" x-cloak class="space-y-5">
+                    @php
+                        $wrapupByProject = $daysTimeline->flatMap(fn($d) => $d->items ?? collect())->groupBy('project_name');
+                    @endphp
+                    @forelse($wrapupByProject as $pName => $pItems)
+                        <div class="rounded-[10px] border border-[#e5e2dc] bg-[#fdfcfa] p-4">
+                            <div class="flex items-center justify-between pb-2 mb-2.5 border-b border-[#ece9e2]">
+                                <a href="{{ $pItems->first()->project_url ?? route('projects.index') }}" class="text-[15.5px] font-extrabold text-[#1d2d35] hover:text-[#1b6ac9]">{{ $pName }}</a>
+                                <span class="text-[12px] text-[#6d6a65]">{{ $pItems->count() }} {{ Str::plural('update', $pItems->count()) }}</span>
+                            </div>
+                            <div class="space-y-2">
+                                @foreach($pItems as $wi)
+                                    <div class="flex items-start justify-between gap-3 text-[13.5px]">
+                                        <div class="min-w-0">
+                                            <span class="font-bold text-[#1d2d35]">{{ $wi->author_name }}</span>
+                                            <span class="text-[#6d6a65]">{{ $wi->action }}</span>
+                                            <a href="{{ $wi->url }}" class="font-semibold text-[#1b6ac9] hover:underline">{{ $wi->title }}</a>
+                                        </div>
+                                        <span class="text-[12px] text-[#8c8881] shrink-0">{{ $wi->date_key }} · {{ $wi->time_str }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @empty
+                        <p class="py-10 text-center text-[#6d6a65] text-[13.5px]">No activity records found.</p>
+                    @endforelse
+                </div>
+
+                <div x-show="viewStyle === 'timeline'" class="space-y-6">
                     @forelse($daysTimeline as $day)
                         @php
                             $gDayHaystack = strtolower($day->label);
@@ -427,7 +499,7 @@
                                                 <div class="text-[14.5px] text-[#1d2d35]">
                                                     <span class="font-bold text-[#1d2d35]" x-html="hl('{{ addslashes($it->author_name . ' ' . $it->action) }}', actFilter)">{{ $it->author_name }} {{ $it->action }}</span>
                                                     <a href="{{ $it->url }}" class="font-bold text-[#1b6ac9] underline hover:text-[#124b8f]" x-html="hl('{{ addslashes($it->title) }}', actFilter)">{{ $it->title }}</a>
-                                                    @if(isset($it->project_name))
+                                                    @if(isset($it->project_name) && strcasecmp(trim((string) $it->title), trim((string) $it->project_name)) !== 0)
                                                         <span class="text-[#6d6a65]">—</span>
                                                         <a href="{{ $it->project_url ?? route('projects.show', $it->project_id ?? 4) }}" class="text-[#6d6a65] text-[13.5px] hover:underline" x-html="hl('{{ addslashes($it->project_name) }}', actFilter)">{{ $it->project_name }}</a>
                                                     @endif
@@ -491,190 +563,65 @@
                     </button>
                 </div>
 
-                <!-- =============================================================== -->
-                <!-- SECTION 0: TODAY, FRIDAY, OCTOBER 30 (No activity)              -->
-                <!-- =============================================================== -->
-                <div class="mt-6 flex items-center gap-3" x-show="!actFilter">
-                    <span class="px-2.5 py-1 bg-white border border-[#d6d2c9] text-[#1d2d35] text-[11px] font-extrabold uppercase tracking-[0.03em] rounded-[4px] select-none">
-                        TODAY, FRIDAY, OCTOBER 30
-                    </span>
-                    <span class="text-[13.5px] text-[#6d6a65]">No activity from {{ $user->name ?? 'Manjot Singh' }}</span>
-                </div>
+                <!-- Dynamic TODAY Banner if no personal activity today -->
+                @php
+                    $todayKey = now('Asia/Kolkata')->format('Y-m-d');
+                    $todayHeading = 'TODAY, ' . strtoupper(now('Asia/Kolkata')->format('l, F j'));
+                    $hasTodayActivity = isset($myDaysTimeline) && $myDaysTimeline->contains(fn($d) => $d->date === $todayKey);
+                    $myUserParts = preg_split('/\s+/', trim($user->name ?? 'User'));
+                    $myShortName = count($myUserParts) > 1 ? ($myUserParts[0] . ' ' . strtoupper(substr(end($myUserParts), 0, 1)) . '.') : ($user->name ?? 'User');
+                @endphp
 
-                <!-- =============================================================== -->
-                <!-- SECTION 1: YESTERDAY, THURSDAY, OCTOBER 29                      -->
-                <!-- =============================================================== -->
-                <div class="mt-6"
-                     x-show="!actFilter || 'name the project manjot s. created this project yesterday today thursday october 29'.includes(actFilter.toLowerCase())">
-                    <div class="flex items-center gap-3">
-                        <span class="px-2.5 py-1 bg-[#283c46] text-white text-[11px] font-extrabold uppercase tracking-[0.03em] rounded-[4px] select-none">
-                            YESTERDAY, THURSDAY, OCTOBER 29
+                @if(!$hasTodayActivity)
+                    <div class="mt-6 flex items-center gap-3" x-show="!actFilter">
+                        <span class="px-2.5 py-1 bg-white border border-[#d6d2c9] text-[#1d2d35] text-[11px] font-extrabold uppercase tracking-[0.03em] rounded-[4px] select-none">
+                            {{ $todayHeading }}
                         </span>
-                        <div class="h-px bg-[#ece9e2] flex-1"></div>
+                        <span class="text-[13.5px] text-[#6d6a65]">No activity from {{ $user->name ?? 'you' }} yet today</span>
                     </div>
+                @endif
 
-                    <div class="ml-2 pl-5 border-l border-[#ece9e2] pt-5 pb-1">
-                        <div class="relative flex items-start gap-2.5">
-                            <!-- Slate Project Grid Icon Circle on Spine -->
-                            <span class="w-[18px] h-[18px] rounded-full bg-[#607d8b] text-white inline-flex items-center justify-center flex-shrink-0 -ml-[29.5px] mt-2 shadow-[0_0_0_3px_#fff]">
-                                <svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 16 16">
-                                    <rect x="2" y="2" width="5" height="5" rx="1"/>
-                                    <rect x="9" y="2" width="5" height="5" rx="1"/>
-                                    <rect x="2" y="9" width="5" height="5" rx="1"/>
-                                    <rect x="9" y="9" width="5" height="5" rx="1"/>
-                                </svg>
-                            </span>
-
-                            <!-- Time -->
-                            <span class="text-[13px] text-[#6d6a65] w-[54px] flex-shrink-0 pt-1.5">
-                                5:37pm
-                            </span>
-
-                            <!-- Manjot Avatar with OUT pill -->
-                            <span class="relative w-[36px] h-[36px] rounded-full overflow-hidden flex-shrink-0 mt-0.5 cursor-pointer" title="Manjot Singh">
-                                <img src="{{ $manjotAvatar }}"
-                                     alt="Manjot S."
-                                     class="w-full h-full object-cover">
-                                <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
-                                    <span class="text-[7px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
+                <div class="mt-6 space-y-6">
+                    @forelse($myDaysTimeline ?? [] as $mDay)
+                        @php
+                            $mDayHay = strtolower($mDay->label . ' ' . $mDay->items->map(fn($i) => $i->project_name . ' ' . $i->title . ' ' . $i->snippet)->implode(' '));
+                        @endphp
+                        <div x-show="!actFilter.trim() || '{{ addslashes($mDayHay) }}'.includes(actFilter.trim().toLowerCase())">
+                            <div class="flex items-center gap-3">
+                                <span class="px-2.5 py-1 bg-[#283c46] text-white text-[11px] font-extrabold uppercase tracking-[0.03em] rounded-[4px] select-none">
+                                    {{ $mDay->label }}
                                 </span>
-                            </span>
-
-                            <!-- Details -->
-                            <div class="flex-1 min-w-0">
-                                <a href="{{ route('projects.show', $namedProjId) }}" class="text-[12.5px] text-[#856d47] hover:underline leading-tight inline-block">Name the project</a>
-                                <div class="text-[15.5px] font-bold text-[#1d2d35] leading-snug">
-                                    <a href="{{ route('projects.show', $namedProjId) }}" class="hover:underline">Manjot S. created this project</a>
-                                </div>
+                                <div class="h-px bg-[#ece9e2] flex-1"></div>
                             </div>
-                        </div>
-                    </div>
-
-                    <p class="mt-6 text-[13.5px] text-[#6d6a65]">
-                        No activity for 79 days
-                    </p>
-                </div>
-
-                <!-- =============================================================== -->
-                <!-- SECTION 2: MONDAY, AUGUST 10                                    -->
-                <!-- =============================================================== -->
-                <div class="mt-6"
-                     x-show="!actFilter || 'ajath infotech pvt ltd hq manjot s. commented on mom 10/08/2026 rekha no need to work on ajath.in or ajath.us bugs. kindly fix bipl app issue and share updated jyoti work on veggie pro and rent my car app monday august 10'.includes(actFilter.toLowerCase())">
-                    <div class="flex items-center gap-3">
-                        <span class="px-2.5 py-1 bg-[#283c46] text-white text-[11px] font-extrabold uppercase tracking-[0.03em] rounded-[4px] select-none">
-                            MONDAY, AUGUST 10
-                        </span>
-                        <div class="h-px bg-[#ece9e2] flex-1"></div>
-                    </div>
-
-                    <div class="ml-2 pl-5 border-l border-[#ece9e2] pt-5 pb-1">
-                        <div class="relative flex items-start gap-2.5">
-                            <!-- Blue Message Paper-Plane Circle on Spine -->
-                            <span class="w-[18px] h-[18px] rounded-full bg-[#3b82f6] text-white inline-flex items-center justify-center flex-shrink-0 -ml-[29.5px] mt-2 shadow-[0_0_0_3px_#fff]">
-                                <svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24">
-                                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-                                </svg>
-                            </span>
-
-                            <!-- Time -->
-                            <span class="text-[13px] text-[#6d6a65] w-[54px] flex-shrink-0 pt-1.5">
-                                10:37am
-                            </span>
-
-                            <!-- Manjot Avatar with OUT pill -->
-                            <span class="relative w-[36px] h-[36px] rounded-full overflow-hidden flex-shrink-0 mt-0.5 cursor-pointer" title="Manjot Singh">
-                                <img src="{{ $manjotAvatar }}"
-                                     alt="Manjot S."
-                                     class="w-full h-full object-cover">
-                                <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
-                                    <span class="text-[7px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
-                                </span>
-                            </span>
-
-                            <!-- Details + Sub-comments -->
-                            <div class="flex-1 min-w-0">
-                                <a href="{{ route('projects.show', 4) }}" class="text-[12.5px] text-[#856d47] hover:underline leading-tight inline-block">Ajath Infotech Pvt Ltd HQ</a>
-                                <div class="text-[15.5px] font-bold text-[#1d2d35] leading-snug">
-                                    Manjot S. commented on
-                                    <a href="{{ url('/projects/4/discussions/13829') }}" class="text-[#1b6ac9] underline hover:opacity-80">MOM 10/08/2026</a>
-                                </div>
-
-                                <!-- Sub-comment rows -->
-                                <div class="mt-1.5 space-y-1 text-[14.5px] text-[#1d2d35]">
-                                    <div class="flex items-center gap-1.5 min-w-0">
-                                        <span class="relative w-[16px] h-[16px] rounded-full overflow-hidden flex-shrink-0 cursor-pointer" title="Manjot Singh">
-                                            <img src="{{ $manjotAvatar }}" alt="Manjot S." class="w-full h-full object-cover">
-                                            <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[38%] bg-[#facc15] flex items-center justify-center pointer-events-none">
-                                                <span class="text-[4.5px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
-                                            </span>
+                            <div class="ml-2 pl-5 border-l border-[#ece9e2] pt-4 pb-1 space-y-4">
+                                @foreach($mDay->items as $mIt)
+                                    @php $mItHay = strtolower($mDay->label . ' ' . $mIt->project_name . ' ' . $mIt->action . ' ' . $mIt->title . ' ' . $mIt->snippet); @endphp
+                                    <div x-show="!actFilter.trim() || '{{ addslashes($mItHay) }}'.includes(actFilter.trim().toLowerCase())"
+                                         class="relative flex items-start gap-2.5">
+                                        <span class="w-[18px] h-[18px] rounded-full {{ $mIt->icon_type === 'task' ? 'bg-[#2ea44f]' : ($mIt->icon_type === 'project' ? 'bg-[#607d8b]' : 'bg-[#3b82f6]') }} text-white inline-flex items-center justify-center flex-shrink-0 -ml-[29.5px] mt-1.5 shadow-[0_0_0_3px_#fff]">
+                                            <span class="text-[9px] font-bold">{{ $mIt->icon_type === 'task' ? '✓' : '•' }}</span>
                                         </span>
-                                        <span class="truncate">
-                                            <strong class="font-bold">Manjot S.</strong> — Rekha no need to work on ajath.in or ajath.us bugs. Kindly fix BIPL app issue and share updated...
+                                        <span class="text-[12.5px] text-[#6d6a65] w-[54px] flex-shrink-0 pt-1">{{ $mIt->time_str }}</span>
+                                        <span class="relative w-[34px] h-[34px] rounded-full overflow-hidden flex-shrink-0 mt-0.5">
+                                            <img src="{{ $manjotAvatar }}" alt="{{ $myShortName }}" class="w-full h-full object-cover">
                                         </span>
+                                        <div class="flex-1 min-w-0">
+                                            <a href="{{ route('projects.show', $mIt->project_id) }}" class="text-[12.5px] text-[#856d47] hover:underline leading-tight inline-block">{{ $mIt->project_name }}</a>
+                                            <div class="text-[15.5px] font-bold text-[#1d2d35] leading-snug">
+                                                {{ $myShortName }} {{ $mIt->action }}
+                                                <a href="{{ $mIt->url }}" class="text-[#1b6ac9] underline hover:opacity-80">{{ $mIt->title }}</a>
+                                            </div>
+                                            @if(!empty($mIt->snippet))
+                                                <p class="text-[14px] text-[#1d2d35] mt-0.5 leading-snug">{{ $mIt->snippet }}</p>
+                                            @endif
+                                        </div>
                                     </div>
-                                    <div class="flex items-center gap-1.5 min-w-0">
-                                        <span class="relative w-[16px] h-[16px] rounded-full overflow-hidden flex-shrink-0 cursor-pointer" title="Manjot Singh">
-                                            <img src="{{ $manjotAvatar }}" alt="Manjot S." class="w-full h-full object-cover">
-                                            <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[38%] bg-[#facc15] flex items-center justify-center pointer-events-none">
-                                                <span class="text-[4.5px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
-                                            </span>
-                                        </span>
-                                        <span class="truncate">
-                                            <strong class="font-bold">Manjot S.</strong> — Jyoti work on veggie pro and rent my car app.
-                                        </span>
-                                    </div>
-                                </div>
+                                @endforeach
                             </div>
                         </div>
-                    </div>
-
-                    <p class="mt-6 text-[13.5px] text-[#6d6a65]">
-                        No activity for 2 days
-                    </p>
-                </div>
-
-                <!-- =============================================================== -->
-                <!-- SECTION 3: FRIDAY, AUGUST 7                                     -->
-                <!-- =============================================================== -->
-                <div class="mt-6"
-                     x-show="!actFilter || 'ajath infotech pvt ltd hq manjot s. commented on worklog 07/08/2026 friday august 7'.includes(actFilter.toLowerCase())">
-                    <div class="flex items-center gap-3">
-                        <span class="px-2.5 py-1 bg-[#283c46] text-white text-[11px] font-extrabold uppercase tracking-[0.03em] rounded-[4px] select-none">
-                            FRIDAY, AUGUST 7
-                        </span>
-                        <div class="h-px bg-[#ece9e2] flex-1"></div>
-                    </div>
-
-                    <div class="ml-2 pl-5 border-l border-[#ece9e2] pt-5 pb-1">
-                        <div class="relative flex items-start gap-2.5">
-                            <span class="w-[18px] h-[18px] rounded-full bg-[#3b82f6] text-white inline-flex items-center justify-center flex-shrink-0 -ml-[29.5px] mt-2 shadow-[0_0_0_3px_#fff]">
-                                <svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 24 24">
-                                    <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-                                </svg>
-                            </span>
-
-                            <span class="text-[13px] text-[#6d6a65] w-[54px] flex-shrink-0 pt-1.5">
-                                11:24am
-                            </span>
-
-                            <span class="relative w-[36px] h-[36px] rounded-full overflow-hidden flex-shrink-0 mt-0.5 cursor-pointer" title="Manjot Singh">
-                                <img src="{{ $manjotAvatar }}"
-                                     alt="Manjot S."
-                                     class="w-full h-full object-cover">
-                                <span x-show="localStorage.getItem('bc_ooo_active') !== '0'" class="bc-ooo-badge absolute bottom-0 inset-x-0 h-[36%] bg-[#facc15] flex items-center justify-center pointer-events-none">
-                                    <span class="text-[7px] font-black text-[#1d1c1b] leading-none tracking-tight">OUT</span>
-                                </span>
-                            </span>
-
-                            <div class="flex-1 min-w-0">
-                                <a href="{{ route('projects.show', 4) }}" class="text-[12.5px] text-[#856d47] hover:underline leading-tight inline-block">Ajath Infotech Pvt Ltd HQ</a>
-                                <div class="text-[15.5px] font-bold text-[#1d2d35] leading-snug">
-                                    Manjot S. commented on
-                                    <a href="{{ url('/projects/4/discussions/13829') }}" class="text-[#1b6ac9] underline hover:opacity-80">Worklog 07/08/2026</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    @empty
+                        <p class="py-8 text-center text-[14px] text-[#6d6a65]">No recent personal activity recorded yet.</p>
+                    @endforelse
                 </div>
 
             </div>

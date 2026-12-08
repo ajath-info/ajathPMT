@@ -15,7 +15,7 @@
         <div class="bg-white rounded-t-[10px] rounded-b-[4px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] min-h-[calc(100vh-96px)] overflow-hidden">
             <div class="px-5 py-2.5 border-b border-[#ece9e2] flex items-center justify-between text-[13.5px]">
                 <div class="flex items-center gap-1.5">
-                    <a href="{{ route('my.activity') }}" class="font-bold text-[#1d2d35] hover:underline">All Reports</a>
+                    <a href="{{ route('reports.index') }}" class="font-bold text-[#1d2d35] hover:underline">All Reports</a>
                     <span class="text-[#8c8881]">‹</span>
                     <span class="text-[#1d2d35]">Someone's tasks</span>
                 </div>
@@ -81,80 +81,47 @@
     <!-- EXACT BASECAMP "MY TASKS" SHEET (media_1793277718120 & a285e538)      -->
     <!-- ===================================================================== -->
     @php
-        $cardTableItems = [
-            ['id' => 16156, 'project_id' => 5, 'title' => 'Rajnish', 'comments' => 1],
-            ['id' => 16157, 'project_id' => 5, 'title' => 'Pramod Heritage Village hotel booking app', 'comments' => 1],
-            ['id' => 16158, 'project_id' => 5, 'title' => 'Pradeep Munjal - Dating App', 'comments' => 1],
-            ['id' => 16159, 'project_id' => 5, 'title' => 'Vikas MANDILINK', 'comments' => 1],
-            ['id' => 16160, 'project_id' => 5, 'title' => 'RADHA KISHAN SWAMI LMS+Ecomm', 'comments' => 1],
-            ['id' => 16161, 'project_id' => 5, 'title' => 'Raman Kumar Traveltales', 'comments' => 1],
-        ];
+        $dbOpenItems = $openTasks->map(function ($t) use ($user) {
+            return [
+                'id' => $t->id,
+                'project_id' => $t->project_id,
+                'project_name' => $t->project->name ?? 'Project',
+                'list_name' => $t->list_name ?: 'To-dos',
+                'title' => $t->title,
+                'comments' => (int) ($t->comments_count ?? 0),
+                'due_date' => $t->due_date ? \Carbon\Carbon::parse($t->due_date)->format('M j, Y') : null,
+                'is_card' => str_starts_with((string) ($t->list_name ?? ''), 'Card Table:'),
+                'assignee_name' => $t->assignee->name ?? $user->name,
+            ];
+        })->values()->all();
 
-        $completedTaskItems = [
-            [
-                'id' => 4035,
-                'project_id' => 5,
-                'title' => 'Dr. Joseph Nwoye Institutional & Corporate Diversity Leader and Trainer Montgomery Village, Maryland, United States',
-                'comments' => 1,
-                'has_notes' => true,
-            ],
-            [
-                'id' => 4036,
-                'project_id' => 5,
-                'title' => 'Michael Wolfe Marketing ROI Expert, Author, Advertising Effectiveness Measurement, Big Data Analytics Marietta, Georgia, United States',
-                'comments' => 1,
-                'has_notes' => true,
-            ],
-            [
-                'id' => 3917,
-                'project_id' => 5,
-                'title' => 'Rajat Singhania',
-                'comments' => 0,
-                'has_notes' => true,
-            ],
-            [
-                'id' => 4035,
-                'project_id' => 5,
-                'title' => 'Kanak Bharti',
-                'comments' => 1,
-                'has_notes' => false,
-            ],
-            [
-                'id' => 4063,
-                'project_id' => 5,
-                'title' => 'CA Prateek Jain Subject: 1-2-1',
-                'comments' => 2,
-                'has_notes' => true,
-            ],
-            [
-                'id' => 4064,
-                'project_id' => 5,
-                'title' => 'Kashika Grover Subject: 121 Dated: 10/02/2024',
-                'comments' => 0,
-                'has_notes' => true,
-            ],
-            [
-                'id' => 4065,
-                'project_id' => 5,
-                'title' => 'Sender: Varsha Sharma Subject: BNI Connect - New Connection Reminder',
-                'comments' => 2,
-                'has_notes' => true,
-            ],
-            [
-                'id' => 4067,
-                'project_id' => 5,
-                'title' => 'Sender: Kapil Anand Subject: Kapil From Challanger Dated: 23/11/2023',
-                'comments' => 0,
-                'has_notes' => true,
-            ],
-            [
-                'id' => 4068,
-                'project_id' => 5,
-                'title' => 'Sender: Vivek Mehra Subject: Request for 1-2-1 Dated: 10/11/2023',
-                'comments' => 0,
-                'has_notes' => true,
-            ],
-        ];
+        $dbCompletedItems = $completedTasks->map(function ($t) {
+            return [
+                'id' => $t->id,
+                'project_id' => $t->project_id,
+                'project_name' => $t->project->name ?? 'Project',
+                'title' => $t->title,
+                'comments' => (int) ($t->comments_count ?? 0),
+                'has_notes' => !empty($t->description),
+            ];
+        })->values()->all();
+
+        $cardTableItems = !empty($dbOpenItems) ? $dbOpenItems : [];
+        $completedTaskItems = !empty($dbCompletedItems) ? $dbCompletedItems : [];
+        $assignedByMeItems = ($assignedByMe ?? collect())->map(function ($t) {
+            return [
+                'id' => $t->id,
+                'project_id' => $t->project_id,
+                'project_name' => $t->project->name ?? 'Project',
+                'title' => $t->title,
+                'assignee_name' => $t->assignee->name ?? 'Unassigned',
+                'due_date' => $t->due_date ? \Carbon\Carbon::parse($t->due_date)->format('M j, Y') : null,
+                'comments' => (int) ($t->comments_count ?? 0),
+            ];
+        })->values()->all();
+        $userAvatar = ($user->avatar_url && !str_contains($user->avatar_url, 'dicebear')) ? $user->avatar_url : null;
+        $uParts = preg_split('/\s+/', trim($user->name ?? 'U'));
+        $userShort = count($uParts) > 1 ? ($uParts[0] . ' ' . strtoupper(substr(end($uParts), 0, 1)) . '.') : ($user->name ?? 'Me');
     @endphp
 
     <div class="w-full max-w-[920px] mx-auto pt-2 pb-16 px-4 sm:px-0 font-sans text-[#1d2d35]"
@@ -162,8 +129,18 @@
              activeTab: 'mine',
              filterText: '',
              showCompleted: false,
+             mondayEmail: {{ ($mondayEmailEnabled ?? true) ? 'true' : 'false' }},
              upNextIds: [],
              cardItems: {{ Js::from($cardTableItems) }},
+             assignedItems: {{ Js::from($assignedByMeItems) }},
+             toggleMondayEmail() {
+                 this.mondayEmail = !this.mondayEmail;
+                 fetch('{{ route('my.settings.update') }}', {
+                     method: 'POST',
+                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+                     body: JSON.stringify({ email_monday_tasks: this.mondayEmail ? 1 : 0 })
+                 });
+             },
              toggleUpNext(id) {
                  const idx = this.upNextIds.indexOf(id);
                  if (idx === -1) {
@@ -177,16 +154,20 @@
         <!-- Basecamp Paper Sheet -->
         <div class="bg-white rounded-t-[10px] rounded-b-[4px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] min-h-[calc(100vh-96px)] px-6 sm:px-10 pt-4 pb-16 relative">
 
-            <!-- Top-Right: ✓ Emailing tasks every Monday + Close ✕ (media_1793277718120_8aad2149.jpg) -->
+            <!-- Top-Right: Interactive Emailing tasks every Monday toggle + Close ✕ -->
             <div class="flex items-center justify-end gap-3 text-[13px] text-[#1d2d35]">
-                <span class="inline-flex items-center gap-1.5 text-[#1d2d35]">
-                    <span class="w-[15px] h-[15px] rounded-full bg-[#2ea44f] text-white inline-flex items-center justify-center">
+                <button type="button"
+                        @click="toggleMondayEmail()"
+                        class="inline-flex items-center gap-1.5 text-[#1d2d35] hover:opacity-80 cursor-pointer"
+                        title="Toggle Monday morning email digest">
+                    <span class="w-[15px] h-[15px] rounded-full text-white inline-flex items-center justify-center transition-colors"
+                          :class="mondayEmail ? 'bg-[#2ea44f]' : 'bg-[#9ca3af]'">
                         <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                         </svg>
                     </span>
-                    <span>Emailing tasks every Monday</span>
-                </span>
+                    <span x-text="mondayEmail ? 'Emailing tasks every Monday' : 'Monday task email paused (click to enable)'">Emailing tasks every Monday</span>
+                </button>
                 <a href="{{ route('home') }}" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] transition-colors" title="Close">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -266,136 +247,107 @@
             </div>
 
             <!-- =========================================================== -->
-            <!-- PROJECT GROUP: ⭐ Ajath Management - 2026                   -->
+            <!-- MY TASKS (Grouped dynamically by Project)                   -->
             <!-- =========================================================== -->
-            <div class="mt-7">
-                <!-- Project Pill -->
-                <div>
-                    <a href="{{ route('projects.show', 5) }}"
-                       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f2efe9] hover:bg-[#e8e4dc] border border-[#e5e2dc] text-[13px] font-bold text-[#1d2d35] transition-colors">
-                        <svg class="w-3.5 h-3.5 text-[#f59e0b] fill-current" viewBox="0 0 24 24">
-                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-                        </svg>
-                        <span>Ajath Management - 2026</span>
-                    </a>
-                </div>
+            <div x-show="activeTab === 'mine'" class="mt-7 space-y-6">
+                @forelse($openTasks->groupBy('project_id') as $pid => $projTasks)
+                    @php $projObj = $projTasks->first()->project; @endphp
+                    <div>
+                        <a href="{{ route('projects.show', $pid) }}"
+                           class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f2efe9] hover:bg-[#e8e4dc] border border-[#e5e2dc] text-[13px] font-bold text-[#1d2d35] transition-colors">
+                            <span>{{ $projObj->name ?? 'Project' }}</span>
+                            <span class="text-[#6d6a65] font-normal">({{ $projTasks->count() }})</span>
+                        </a>
+                        @foreach($projTasks->groupBy(fn($t) => $t->list_name ?: 'To-dos') as $lName => $lTasks)
+                            <h3 class="mt-3.5 mb-1.5 text-[13.5px] font-bold text-[#1d2d35]">{{ $lName }}</h3>
+                            <div class="space-y-1">
+                                @foreach($lTasks as $item)
+                                    <div x-show="!upNextIds.includes({{ $item->id }}) && (!filterText || '{{ strtolower(addslashes($item->title . ' ' . $lName . ' ' . ($projObj->name ?? ''))) }}'.includes(filterText.toLowerCase()))"
+                                         class="group relative flex items-center gap-2 py-1 px-2 -mx-2 rounded-[6px] hover:bg-[#fbfaf8]">
+                                        <button type="button"
+                                                @click="toggleUpNext({{ $item->id }})"
+                                                class="opacity-0 group-hover:opacity-100 transition-opacity -ml-5 mr-0.5 text-[#6d6a65] hover:text-[#1d2d35] text-[13px] font-bold cursor-pointer select-none"
+                                                title="Move to Up Next">↑</button>
+                                        <form action="{{ route('projects.tasks.toggle', [$item->project_id, $item->id]) }}" method="POST" class="inline-flex">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="w-[15px] h-[15px] rounded-[3px] border border-[#8c969e] hover:border-[#2ea44f] cursor-pointer flex-shrink-0" title="Complete"></button>
+                                        </form>
+                                        <a href="{{ route('projects.tasks.show', [$item->project_id, $item->id]) }}"
+                                           class="text-[15.5px] text-[#1d2d35] hover:text-[#1b6ac9] leading-snug">
+                                            {{ $item->title }}
+                                        </a>
+                                        @if(($item->comments_count ?? 0) > 0)
+                                            <span class="w-[18px] h-[18px] rounded-full bg-[#3b82f6] text-white text-[11px] font-bold inline-flex items-center justify-center flex-shrink-0">{{ $item->comments_count }}</span>
+                                        @endif
+                                        @if($item->due_date)
+                                            <span class="text-[12px] text-[#6d6a65] bg-[#f2f0ec] px-1.5 py-0.5 rounded">{{ \Carbon\Carbon::parse($item->due_date)->format('M j, Y') }}</span>
+                                        @endif
+                                        <span class="inline-flex items-center gap-1 text-[13px] text-[#6d6a65] flex-shrink-0">
+                                            @if($userAvatar)
+                                                <img src="{{ $userAvatar }}" alt="{{ $userShort }}" class="w-[18px] h-[18px] rounded-full object-cover">
+                                            @endif
+                                            <span>{{ $userShort }}</span>
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </div>
+                @empty
+                    <div class="py-10 text-center text-[14.5px] text-[#6d6a65]">
+                        You have no open tasks assigned right now.
+                    </div>
+                @endforelse
 
-                <!-- Card Table List Heading -->
-                <h3 class="mt-3.5 mb-1.5 text-[13.5px] font-bold text-[#1d2d35]">
-                    Card Table: Business proposal Sent
-                </h3>
-
-                <!-- 6 Card Table Rows Matching media_1793277718120_8aad2149.jpg -->
-                <div class="space-y-1">
-                    <template x-for="item in cardItems.filter(i => !upNextIds.includes(i.id) && (!filterText || i.title.toLowerCase().includes(filterText.toLowerCase())))" :key="item.id">
-                        <div class="group relative flex items-center gap-2 py-1 px-2 -mx-2 rounded-[6px] hover:bg-[#fbfaf8]">
-                            <!-- Hover Left '↑' Arrow to Move to Up Next -->
-                            <button type="button"
-                                    @click="toggleUpNext(item.id)"
-                                    class="opacity-0 group-hover:opacity-100 transition-opacity -ml-5 mr-0.5 text-[#6d6a65] hover:text-[#1d2d35] text-[13px] font-bold cursor-pointer select-none"
-                                    title="Move to Up Next">
-                                ↑
-                            </button>
-
-                            <!-- Card Table Mini Card Icon -->
-                            <span class="w-[15px] h-[12px] rounded-[2px] bg-[#6d7a84] inline-flex items-start p-[2px] flex-shrink-0">
-                                <span class="w-[7px] h-[3px] bg-white/90 rounded-[0.5px]"></span>
-                            </span>
-
-                            <!-- Card Title Link -->
-                            <a :href="'/projects/' + item.project_id + '/tasks/' + item.id"
-                               class="text-[15.5px] text-[#1d2d35] hover:text-[#1b6ac9] leading-snug"
-                               x-text="item.title"></a>
-
-                            <!-- Comment Count Circle (1) -->
-                            <span class="w-[18px] h-[18px] rounded-full bg-[#3b82f6] text-white text-[11px] font-bold inline-flex items-center justify-center flex-shrink-0"
-                                  x-text="item.comments"></span>
-
-                            <!-- Assignee Avatar & Name -->
-                            <span class="inline-flex items-center gap-1 text-[13.5px] text-[#6d6a65] flex-shrink-0">
-                                <img src="/uploads/avatars/22369668.png" alt="Manjot S." class="w-[18px] h-[18px] rounded-full object-cover">
-                                <span>Manjot S.</span>
-                            </span>
-
-                            <!-- Hover 'Edit' Pill Button -->
-                            <a :href="'/projects/' + item.project_id + '/tasks/' + item.id"
-                               class="opacity-0 group-hover:opacity-100 transition-opacity ml-1 px-2 py-0.5 rounded-[5px] bg-[#ece9e2] hover:bg-[#dfd9ce] text-[12px] text-[#1d2d35]">
-                                Edit
-                            </a>
-                        </div>
-                    </template>
-                </div>
-
-                <!-- "Show my completed tasks..." Link OR Expanded "Completed" Section (media_1793277724571_a285e538.jpg) -->
+                <!-- Show my completed tasks -->
                 <div class="mt-5" x-show="!showCompleted">
                     <button type="button"
                             @click="showCompleted = true"
                             class="text-[14.5px] text-[#1b6ac9] underline hover:opacity-80 cursor-pointer">
-                        Show my completed tasks...
+                        Show my completed tasks ({{ count($completedTaskItems) }})...
                     </button>
                 </div>
 
                 <div class="mt-6" x-show="showCompleted" x-cloak>
                     <h2 class="text-[20px] font-black text-[#1d2d35] tracking-[-0.02em] mb-2">
-                        Completed
+                        Completed ({{ count($completedTaskItems) }})
                     </h2>
-
                     <div class="space-y-1">
-                        @foreach($completedTaskItems as $cItem)
+                        @forelse($completedTaskItems as $cItem)
                         <div x-show="!filterText || '{{ strtolower(addslashes($cItem['title'])) }}'.includes(filterText.toLowerCase())"
                              class="group relative flex items-start gap-2.5 py-1.5 px-2.5 -mx-2.5 rounded-[6px] border border-transparent hover:border-[#3b82f6] hover:bg-[#fbfaf8] transition-colors">
-
-                            <!-- Hover Left '↑' Arrow -->
-                            <span class="opacity-0 group-hover:opacity-100 transition-opacity -ml-5 mt-0.5 text-[#6d6a65] text-[13px] font-bold select-none">
-                                ↑
-                            </span>
-
-                            <!-- Green Completed Checkbox Icon -->
-                            <a href="{{ route('projects.tasks.show', [$cItem['project_id'], $cItem['id']]) }}"
-                               class="mt-1 w-[16px] h-[16px] rounded-[4px] border border-[#2ea44f] text-[#2ea44f] inline-flex items-center justify-center flex-shrink-0">
-                                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                                </svg>
+                            <span class="opacity-0 group-hover:opacity-100 transition-opacity -ml-5 mt-0.5 text-[#6d6a65] text-[13px] font-bold select-none">↑</span>
+                            <a href="{{ route('projects.tasks.show', [$cItem['project_id'], $cItem['id']]) }}" class="text-[14.5px] text-[#1d2d35] hover:text-[#1b6ac9] line-through decoration-[#8c8881]">
+                                {{ $cItem['title'] }}
                             </a>
-
-                            <!-- Title + Badges Inline -->
-                            <div class="flex-1 min-w-0 text-[15.5px] leading-[1.38] text-[#6d6a65]">
-                                <a href="{{ route('projects.tasks.show', [$cItem['project_id'], $cItem['id']]) }}"
-                                   class="text-[#6d6a65] hover:text-[#1d2d35] transition-colors">
-                                    {{ $cItem['title'] }}
-                                </a>
-
-                                @if($cItem['comments'] > 0)
-                                    <span class="ml-1 w-[18px] h-[18px] rounded-full bg-[#3b82f6] text-white text-[11px] font-bold inline-flex items-center justify-center align-middle">
-                                        {{ $cItem['comments'] }}
-                                    </span>
-                                @endif
-
-                                <span class="ml-1 inline-flex items-center gap-1 text-[13.5px] text-[#6d6a65] align-middle">
-                                    <img src="/uploads/avatars/22369668.png" alt="Manjot S." class="w-[18px] h-[18px] rounded-full object-cover">
-                                    <span>Manjot S.</span>
-                                </span>
-
-                                @if($cItem['has_notes'])
-                                    <span class="ml-1 inline-flex items-center text-[#8c8881] align-middle" title="Has notes">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                        </svg>
-                                    </span>
-                                @endif
-
-                                <a href="{{ route('projects.tasks.show', [$cItem['project_id'], $cItem['id']]) }}"
-                                   class="opacity-0 group-hover:opacity-100 transition-opacity ml-1.5 px-2 py-0.5 rounded-[5px] bg-[#ece9e2] hover:bg-[#dfd9ce] text-[12px] text-[#1d2d35] align-middle">
-                                    Edit
-                                </a>
-                            </div>
+                            <span class="text-[12px] text-[#8c8881]">· {{ $cItem['project_name'] }}</span>
                         </div>
-                        @endforeach
+                        @empty
+                            <p class="text-[13.5px] text-[#6d6a65]">No completed tasks yet.</p>
+                        @endforelse
                     </div>
                 </div>
-
             </div>
 
+            <!-- STUFF I'VE ASSIGNED TAB -->
+            <div x-show="activeTab === 'assigned'" x-cloak class="mt-7 space-y-2">
+                <template x-if="assignedItems.length === 0">
+                    <p class="py-8 text-center text-[14.5px] text-[#6d6a65]">You haven&rsquo;t assigned open tasks to anyone else yet.</p>
+                </template>
+                <template x-for="ai in assignedItems.filter(i => !filterText || (i.title + ' ' + i.assignee_name + ' ' + i.project_name).toLowerCase().includes(filterText.toLowerCase()))" :key="'asg-' + ai.id">
+                    <div class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-[#f0ede8]">
+                        <div class="min-w-0">
+                            <a :href="'/projects/' + ai.project_id + '/tasks/' + ai.id" class="text-[15px] font-medium text-[#1d2d35] hover:text-[#1b6ac9]" x-text="ai.title"></a>
+                            <span class="text-[12px] text-[#6d6a65] ml-1.5" x-text="'· ' + ai.project_name"></span>
+                        </div>
+                        <div class="flex items-center gap-2 text-[12.5px] text-[#6d6a65]">
+                            <span class="px-2 py-0.5 rounded bg-[#f2f0ec] font-medium" x-text="ai.assignee_name"></span>
+                            <span x-show="ai.due_date" x-text="ai.due_date"></span>
+                        </div>
+                    </div>
+                </template>
+            </div>
         </div>
     </div>
 @endif

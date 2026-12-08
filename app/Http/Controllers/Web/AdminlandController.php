@@ -50,9 +50,23 @@ class AdminlandController extends Controller
         $totalProjects = Project::where('organization_id', $org->id)->count();
         $activeProjects = Project::where('organization_id', $org->id)->where('status', 'ACTIVE')->count();
         $archivedProjects = Project::where('organization_id', $org->id)->where('status', 'ARCHIVED')->count();
-        $totalMembers = OrganizationMember::where('organization_id', $org->id)->count();
+        $trashedProjects = Project::where('organization_id', $org->id)->where('status', 'TRASHED')->count();
+        $totalMembers = OrganizationMember::where('organization_id', $org->id)
+            ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+            ->count();
 
-        return view('adminland.index', compact('org', 'user', 'userRole', 'totalProjects', 'activeProjects', 'archivedProjects', 'totalMembers'));
+        $admins = OrganizationMember::with('user')
+            ->where('organization_id', $org->id)
+            ->whereIn('role', ['OWNER', 'ADMIN'])
+            ->get()
+            ->filter(fn($m) => $m->user)
+            ->values();
+        $owners = $admins->filter(fn($m) => $m->role === 'OWNER')->values();
+
+        return view('adminland.index', compact(
+            'org', 'user', 'userRole', 'totalProjects', 'activeProjects',
+            'archivedProjects', 'trashedProjects', 'totalMembers', 'admins', 'owners'
+        ));
     }
 
     public function administrators()
@@ -135,7 +149,337 @@ class AdminlandController extends Controller
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
 
-        return view('adminland.companies', compact('org', 'user'));
+        $members = OrganizationMember::with('user')
+            ->where('organization_id', $org->id)
+            ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+            ->get()
+            ->filter(fn($m) => $m->user);
+
+        $palette = ['bg-[#00897b]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#db2777]', 'bg-[#ea580c]', 'bg-[#059669]', 'bg-[#d946ef]'];
+        $companyMap = [];
+
+        $settings = is_array($org->settings) ? $org->settings : [];
+        foreach ((array) ($settings['companies'] ?? []) as $savedComp) {
+            $cName = trim((string) (is_array($savedComp) ? ($savedComp['name'] ?? '') : $savedComp));
+            if ($cName === '' || strcasecmp($cName, $org->name) === 0) continue;
+            $key = strtolower($cName);
+            $companyMap[$key] = [
+                'name' => $cName,
+                'isClient' => (bool) (is_array($savedComp) ? ($savedComp['is_client'] ?? true) : true),
+                'people' => [],
+            ];
+        }
+
+        foreach ($members as $m) {
+            $cName = trim((string) ($m->client_company ?? ''));
+            if ($cName === '' || strcasecmp($cName, $org->name) === 0) continue;
+            $key = strtolower($cName);
+            if (!isset($companyMap[$key])) {
+                $companyMap[$key] = [
+                    'name' => $cName,
+                    'isClient' => ($m->role === 'CLIENT'),
+                    'people' => [],
+                ];
+            }
+            if ($m->role === 'CLIENT') {
+                $companyMap[$key]['isClient'] = true;
+            }
+            $u = $m->user;
+            $parts = preg_split('/\s+/', trim($u->name));
+            $in = count($parts) >= 2 ? strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1)) : strtoupper(substr($u->name, 0, 2));
+            $companyMap[$key]['people'][] = [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'initials' => $in,
+                'bg' => $palette[$u->id % count($palette)],
+            ];
+        }
+
+        $projSubtitles = Project::where('organization_id', $org->id)
+            ->whereNotNull('client_subtitle')
+            ->where('client_subtitle', '!=', '')
+            ->pluck('client_subtitle')
+            ->unique();
+        foreach ($projSubtitles as $sub) {
+            $cName = trim((string) $sub);
+            if ($cName === '' || strcasecmp($cName, $org->name) === 0 || strtolower($cName) === 'clients') continue;
+            $key = strtolower($cName);
+            if (!isset($companyMap[$key])) {
+                $companyMap[$key] = ['name' => $cName, 'isClient' => true, 'people' => []];
+            }
+        }
+
+        uasort($companyMap, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+        $companies = array_values($companyMap);
+        foreach ($companies as $idx => &$comp) {
+            $comp['id'] = $idx + 1;
+        }
+        unset($comp);
+
+        return view('adminland.companies', compact('org', 'user', 'companies'));
+    }
+
+    public function storeCompany(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $name = trim((string) $request->input('name', ''));
+        if ($name === '') {
+            return back()->with('error', 'Company name is required.');
+        }
+
+        $settings = is_array($org->settings) ? $org->settings : [];
+        $list = (array) ($settings['companies'] ?? []);
+        $exists = collect($list)->contains(fn($c) => strcasecmp(is_array($c) ? ($c['name'] ?? '') : (string) $c, $name) === 0);
+        if (!$exists) {
+            $list[] = ['name' => $name, 'is_client' => $request->boolean('is_client', true)];
+            $settings['companies'] = array_values($list);
+            $org->settings = $settings;
+            $org->save();
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'name' => $name]);
+        }
+        return back()->with('success', "Company '{$name}' added.");
+    }
+
+    public function updateCompany(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $oldName = trim((string) $request->input('old_name', ''));
+        $newName = trim((string) $request->input('new_name', ''));
+        if ($oldName === '' || $newName === '') {
+            return back()->with('error', 'Both old and new company names are required.');
+        }
+
+        OrganizationMember::where('organization_id', $org->id)
+            ->where('client_company', $oldName)
+            ->update(['client_company' => $newName]);
+
+        $settings = is_array($org->settings) ? $org->settings : [];
+        $list = (array) ($settings['companies'] ?? []);
+        $updated = false;
+        foreach ($list as &$c) {
+            $cur = is_array($c) ? ($c['name'] ?? '') : (string) $c;
+            if (strcasecmp($cur, $oldName) === 0) {
+                $c = ['name' => $newName, 'is_client' => is_array($c) ? (bool) ($c['is_client'] ?? true) : true];
+                $updated = true;
+            }
+        }
+        unset($c);
+        if (!$updated) {
+            $list[] = ['name' => $newName, 'is_client' => true];
+        }
+        $settings['companies'] = array_values($list);
+        $org->settings = $settings;
+        $org->save();
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'name' => $newName]);
+        }
+        return back()->with('success', "Renamed company to '{$newName}'.");
+    }
+
+    public function destroyCompany(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $name = trim((string) $request->input('name', ''));
+        if ($name !== '') {
+            OrganizationMember::where('organization_id', $org->id)
+                ->where('client_company', $name)
+                ->update(['client_company' => null]);
+
+            $settings = is_array($org->settings) ? $org->settings : [];
+            $list = (array) ($settings['companies'] ?? []);
+            $settings['companies'] = array_values(array_filter($list, function ($c) use ($name) {
+                $cur = is_array($c) ? ($c['name'] ?? '') : (string) $c;
+                return strcasecmp($cur, $name) !== 0;
+            }));
+            $org->settings = $settings;
+            $org->save();
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true]);
+        }
+        return back()->with('success', "Removed company '{$name}'.");
+    }
+
+    public function renameAccount(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $validated = $request->validate(['name' => 'required|string|max:160']);
+        $org->update(['name' => trim($validated['name'])]);
+
+        return back()->with('success', 'Workspace renamed to ' . $org->name . '.');
+    }
+
+    public function trash(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $trashedProjects = Project::where('organization_id', $org->id)
+            ->where('status', 'TRASHED')
+            ->latest('trashed_at')
+            ->get();
+
+        $archivedProjects = Project::where('organization_id', $org->id)
+            ->where('status', 'ARCHIVED')
+            ->latest('archived_at')
+            ->take(25)
+            ->get();
+
+        return view('adminland.trash', compact('org', 'user', 'trashedProjects', 'archivedProjects'));
+    }
+
+    public function restoreTrash(Request $request, $projectId)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $project = Project::where('organization_id', $org->id)->findOrFail($projectId);
+        $project->update(['status' => 'ACTIVE', 'trashed_at' => null, 'archived_at' => null, 'archived_by' => null]);
+
+        return back()->with('success', "Restored '{$project->name}' to active projects.");
+    }
+
+    public function storage(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $calcDirBytes = function (string $dir): array {
+            $bytes = 0;
+            $count = 0;
+            if (!is_dir($dir)) return ['bytes' => 0, 'files' => 0];
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $file) {
+                if ($file->isFile()) {
+                    $bytes += $file->getSize();
+                    $count++;
+                }
+            }
+            return ['bytes' => $bytes, 'files' => $count];
+        };
+
+        $publicUploads = $calcDirBytes(public_path('uploads'));
+        $rootUploads = $calcDirBytes(base_path('uploads'));
+        $dbDocBytes = (int) \App\Models\Document::whereHas('project', fn($q) => $q->where('organization_id', $org->id))->sum('file_size');
+
+        $counts = [
+            'projects' => Project::where('organization_id', $org->id)->count(),
+            'documents' => \App\Models\Document::whereHas('project', fn($q) => $q->where('organization_id', $org->id))->count(),
+            'discussions' => \App\Models\Discussion::whereHas('project', fn($q) => $q->where('organization_id', $org->id))->count(),
+            'tasks' => \App\Models\Task::whereHas('project', fn($q) => $q->where('organization_id', $org->id))->count(),
+            'messages' => \App\Models\ChatMessage::where('organization_id', $org->id)->count(),
+        ];
+
+        $topProjects = Project::where('organization_id', $org->id)
+            ->withCount('documents')
+            ->orderByDesc('documents_count')
+            ->take(10)
+            ->get();
+
+        return view('adminland.storage', compact('org', 'user', 'publicUploads', 'rootUploads', 'dbDocBytes', 'counts', 'topProjects'));
+    }
+
+    public function publicItems(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $clientVisibleDocs = \App\Models\Document::with(['project', 'author'])
+            ->whereHas('project', fn($q) => $q->where('organization_id', $org->id))
+            ->where('is_client_visible', true)
+            ->latest()
+            ->take(50)
+            ->get();
+
+        $doors = \App\Models\ProjectDoor::with('project')
+            ->whereHas('project', fn($q) => $q->where('organization_id', $org->id))
+            ->latest()
+            ->take(50)
+            ->get();
+
+        return view('adminland.public_items', compact('org', 'user', 'clientVisibleDocs', 'doors'));
+    }
+
+    public function twoFactor(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $settings = is_array($org->settings) ? $org->settings : [];
+        $require2fa = (bool) ($settings['require_2fa'] ?? false);
+
+        $members = OrganizationMember::with('user')
+            ->where('organization_id', $org->id)
+            ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+            ->get()
+            ->filter(fn($m) => $m->user);
+
+        return view('adminland.two_factor', compact('org', 'user', 'require2fa', 'members'));
+    }
+
+    public function updateTwoFactor(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $settings = is_array($org->settings) ? $org->settings : [];
+        $settings['require_2fa'] = $request->boolean('require_2fa');
+        $org->settings = $settings;
+        $org->save();
+
+        return back()->with('success', $settings['require_2fa']
+            ? 'Two-factor authentication requirement enabled for ' . $org->name . '.'
+            : 'Two-factor authentication requirement disabled.');
+    }
+
+    public function syncBasecampDelta(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        try {
+            \Illuminate\Support\Facades\Artisan::call('basecamp:sync-delta', ['--org' => $org->id]);
+            $output = trim(\Illuminate\Support\Facades\Artisan::output());
+            return redirect()->route('adminland.import')->with('success', 'Basecamp 4135299 incremental delta sync complete! ' . $output);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Delta sync failed: ' . $e->getMessage());
+        }
     }
 
     public function customToolNames(Request $request)

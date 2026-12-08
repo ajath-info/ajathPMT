@@ -4,10 +4,7 @@
 
 @section('content')
     <div class="w-full px-4 pt-6 pb-20 font-sans text-[#1d2d35]"
-        x-data="{ activeSubModal: '{{ request()->query('ooo') ? 'ooo' : (request()->query('devices') ? 'devices' : '') }}' }">
-        x-data="{ activeSubModal:
-        '{{ request()->query('preferences') ? 'preferences' : (request()->query('ooo') ? 'ooo' : (request()->query('devices') ? 'devices' : '')) }}'
-        }">
+        x-data="{ activeSubModal: '{{ request()->query('preferences') ? 'preferences' : (request()->query('ooo') ? 'ooo' : (request()->query('devices') ? 'devices' : '')) }}' }">
 
         <!-- Centered Heading Matching media_1793278223186_960423f9.jpg -->
         <h1 class="text-[26px] sm:text-[28px] font-extrabold text-[#1d2d35] tracking-[-0.025em] text-center mb-5">
@@ -138,7 +135,7 @@
                             <span>Log out</span>
                         </span>
                         <kbd
-                            class="px-1.5 py-0.5 text-[10.5px] font-mono border border-[#d6d2c9] rounded-[4px] text-[#6d6a65] bg-[#fbfaf8]">:MQ</kbd>
+                            class="px-1.5 py-0.5 text-[10.5px] font-mono border border-[#d6d2c9] rounded-[4px] text-[#6d6a65] bg-[#fbfaf8]" aria-hidden="true">⌘Q</kbd>
                     </button>
                 </form>
             </div>
@@ -151,7 +148,7 @@
             class="mt-5 w-[432px] max-w-[95vw] mx-auto bg-white rounded-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] overflow-hidden">
             <div
                 class="py-2.5 px-4 text-center text-[13.5px] font-bold text-[#1d2d35] border-b border-[#ece9e2] bg-[#fbfaf8]">
-                Get the Basecamp apps
+                Get the Workspace apps
             </div>
 
             <div class="divide-y divide-[#ece9e2] text-[15px] text-[#1d2d35] text-center">
@@ -159,7 +156,7 @@
                     <div class="mb-2.5">Mobile apps for iPhone, iPad, &amp; Android</div>
                     <div class="flex items-center justify-center gap-2.5">
                         {{-- App Store Badge --}}
-                        <a href="https://basecamp.com/mobile" target="_blank" rel="noopener"
+                        <a href="{{ route('my.apps') }}"
                             class="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-black text-white border border-[#374151] hover:opacity-90 transition-opacity">
                             <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
                                 <path
@@ -172,7 +169,7 @@
                         </a>
 
                         {{-- Google Play Badge --}}
-                        <a href="https://basecamp.com/mobile" target="_blank" rel="noopener"
+                        <a href="{{ route('my.apps') }}"
                             class="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-black text-white border border-[#374151] hover:opacity-90 transition-opacity">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
                                 <path
@@ -191,7 +188,7 @@
                         </a>
                     </div>
                 </div>
-                <a href="https://basecamp.com/desktop" target="_blank" rel="noopener"
+                <a href="{{ route('my.apps') }}"
                     class="block px-4 py-3 hover:bg-[#f6f4f0] transition-colors">
                     Desktop apps for Mac &amp; Windows
                 </a>
@@ -249,7 +246,6 @@
                                 window.applyBasecampTheme(mode);
                             }
                         }
-                    }" class="px-1 py-1">
                     }" @bc-theme-changed.window="appearance = $event.detail.mode" class="px-1 py-1">
                     <h3 class="text-[26px] font-black text-[#1d2d35] text-center tracking-tight mb-5">Preferences</h3>
 
@@ -398,16 +394,16 @@
 
                 <!-- Out of Office (Exact Match to media_1793282247678_4f5961a3.jpg & media_1793282263326_a178370f.jpg) -->
                 <div x-show="activeSubModal === 'ooo'" x-data="{
-                        isOut: false,
-                        startDate: 'Thu, Oct 29, 2026',
-                        endDate: 'Fri, Nov 6, 2026',
+                        isOut: localStorage.getItem('bc_ooo_active') === '1',
+                        startDate: '{{ now()->timezone('Asia/Kolkata')->format('D, M j, Y') }}',
+                        endDate: '{{ now()->timezone('Asia/Kolkata')->addDays(7)->format('D, M j, Y') }}',
                         activeCalendar: null,
-                        calMonth: 9,
-                        calYear: 2026,
-                        selectedStartDay: 29,
-                        selectedStartMonth: 9,
-                        selectedEndDay: 6,
-                        selectedEndMonth: 10,
+                        calMonth: {{ now()->timezone('Asia/Kolkata')->month - 1 }},
+                        calYear: {{ now()->timezone('Asia/Kolkata')->year }},
+                        selectedStartDay: {{ now()->timezone('Asia/Kolkata')->day }},
+                        selectedStartMonth: {{ now()->timezone('Asia/Kolkata')->month - 1 }},
+                        selectedEndDay: {{ now()->timezone('Asia/Kolkata')->addDays(7)->day }},
+                        selectedEndMonth: {{ now()->timezone('Asia/Kolkata')->addDays(7)->month - 1 }},
                         savedOoo: false,
                         monthNames: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
                         dayNames: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -489,7 +485,7 @@
                         {{-- I'm in / I'm out Switch --}}
                         <div class="mt-4 flex items-center justify-center gap-2.5 text-[13.5px] font-medium text-[#1d1c1b]">
                             <span>I&rsquo;m in</span>
-                            <button type="button" @click="isOut = !isOut; savedOoo = false"
+                            <button type="button" @click="isOut = !isOut; localStorage.setItem('bc_ooo_active', isOut ? '1' : '0'); savedOoo = false"
                                 class="w-11 h-6 rounded-[6px] p-1 flex items-center transition-colors cursor-pointer border"
                                 :class="isOut ? 'bg-[#74d38a] border-[#5cc073]' : 'bg-[#eef2ff] border-[#60a5fa]'">
                                 <span class="w-3.5 h-4 rounded-[3px] bg-[#1e262b] transition-transform"
@@ -585,7 +581,7 @@
                                 </div>
                             </div>
 
-                            <button type="button" @click="savedOoo = true"
+                            <button type="button" @click="localStorage.setItem('bc_ooo_active', isOut ? '1' : '0'); savedOoo = true"
                                 class="w-full py-2 rounded-[6px] bg-[#74d38a] hover:bg-[#5cc073] text-[#052e16] font-bold text-[13.5px] transition-colors cursor-pointer">
                                 <span x-text="savedOoo ? 'Saved!' : 'Save'"></span>
                             </button>
