@@ -211,6 +211,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/my/notifications/settings', [MyStuffController::class, 'updateNotificationSettings'])->name('my.notifications.settings.update');
     Route::post('/my/notifications/mark-all-read', [MyStuffController::class, 'markAllNotificationsRead'])->name('my.notifications.read_all');
     Route::post('/my/notifications/{id}/read', [MyStuffController::class, 'markNotificationRead'])->name('my.notifications.read');
+    Route::post('/my/notifications/{id}/unread', [MyStuffController::class, 'markNotificationUnread'])->name('my.notifications.unread');
     Route::post('/my/notifications/{id}/bubble', [MyStuffController::class, 'toggleNotificationBubble'])->name('my.notifications.bubble');
     Route::post('/my/notifications/silence', [MyStuffController::class, 'toggleSilenceNotifications'])->name('my.notifications.silence');
 

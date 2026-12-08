@@ -466,6 +466,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
         <!-- ================= 3. RIGHT COLUMN (MOST RECENT ACTIVITY) ================= -->
         <div x-ref="rightCol"
              x-show="!expandedHome"
+             :class="pingsModal ? 'lg:hidden 2xl:block' : ''"
              class="bc-home-right">
             <div class="space-y-2.5">
                 <!-- Header ('Most recent activity – View all') -->

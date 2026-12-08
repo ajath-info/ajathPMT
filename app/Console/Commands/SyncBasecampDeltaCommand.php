@@ -157,6 +157,31 @@ class SyncBasecampDeltaCommand extends Command
             $counts['people_synced']++;
         }
 
+        // Keep active recent authors (e.g. Gaurav Khulbey) active even if not on page 1 of Basecamp people.json
+        $recentAuthorIds = Discussion::where('created_at', '>=', now()->subDays(120))
+            ->distinct()
+            ->pluck('author_id')
+            ->filter()
+            ->map(fn($v) => (int) $v)
+            ->all();
+        if (!empty($recentAuthorIds)) {
+            foreach ($recentAuthorIds as $authorUid) {
+                $member = OrganizationMember::firstOrNew([
+                    'organization_id' => $orgId,
+                    'user_id' => $authorUid,
+                ]);
+                if (!$member->role) {
+                    $member->role = 'MEMBER';
+                }
+                $member->is_active = true;
+                if (!$member->joined_at) {
+                    $member->joined_at = now();
+                }
+                $member->save();
+            }
+            $activeUserIds = array_values(array_unique(array_merge($activeUserIds, $recentAuthorIds)));
+        }
+
         // Mark non-active legacy imported accounts inactive WITHOUT deleting them (preserves historical authorship!)
         if (count($activeUserIds) >= 50) {
             $deactivated = OrganizationMember::where('organization_id', $orgId)

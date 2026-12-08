@@ -1005,37 +1005,94 @@ class MyStuffController extends Controller
             $people = User::where('id', '!=', $user->id)->orderBy('name')->get();
         }
 
-        // Group direct ping messages into 1 conversation thread per partner
-        $rawPings = ChatMessage::with(['sender', 'recipient'])
-            ->where('type', 'direct')
-            ->where(function ($q) use ($user) {
-                $q->where('sender_id', $user->id)
-                  ->orWhere('recipient_id', $user->id);
-            })
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sq) use ($search) {
+        // Group direct ping messages into 1 conversation thread per partner ordered strictly by latest message created_at DESC
+        $groupedThreads = [];
+        if ($search === '') {
+            $partnerStats = \Illuminate\Support\Facades\DB::table('chat_messages')
+                ->selectRaw('CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END as partner_id, MAX(created_at) as last_at, COUNT(*) as msg_count', [$user->id])
+                ->where('type', 'direct')
+                ->where(function ($q) use ($user) {
+                    $q->where('sender_id', $user->id)->orWhere('recipient_id', $user->id);
+                })
+                ->whereNotNull('sender_id')
+                ->whereNotNull('recipient_id')
+                ->groupBy('partner_id')
+                ->orderByDesc('last_at')
+                ->limit(100)
+                ->get();
+
+            $lastAtByPartner = [];
+            $countByPartner = [];
+            foreach ($partnerStats as $ps) {
+                $pid = (int) $ps->partner_id;
+                if ($pid > 0 && $pid !== (int) $user->id && $ps->last_at) {
+                    $lastAtByPartner[$pid] = (string) $ps->last_at;
+                    $countByPartner[$pid] = (int) $ps->msg_count;
+                }
+            }
+
+            $latestByPartner = [];
+            if (!empty($lastAtByPartner)) {
+                $candidateMsgs = ChatMessage::with(['sender', 'recipient'])
+                    ->where('type', 'direct')
+                    ->where(function ($q) use ($user) {
+                        $q->where('sender_id', $user->id)->orWhere('recipient_id', $user->id);
+                    })
+                    ->whereIn('created_at', array_values(array_unique(array_values($lastAtByPartner))))
+                    ->orderByDesc('created_at')
+                    ->orderByDesc('id')
+                    ->get();
+
+                foreach ($candidateMsgs as $msg) {
+                    $oid = ((int) $msg->sender_id === (int) $user->id) ? (int) $msg->recipient_id : (int) $msg->sender_id;
+                    if (!isset($lastAtByPartner[$oid]) || isset($latestByPartner[$oid])) continue;
+                    if ((string) $msg->getRawOriginal('created_at') === $lastAtByPartner[$oid]) {
+                        $latestByPartner[$oid] = $msg;
+                    }
+                }
+            }
+
+            foreach ($lastAtByPartner as $oid => $rawLastAt) {
+                $msg = $latestByPartner[$oid] ?? null;
+                if (!$msg) continue;
+                $other = ((int) $msg->sender_id === (int) $user->id) ? $msg->recipient : $msg->sender;
+                if (!$other) continue;
+                $groupedThreads[$oid] = (object)[
+                    'partner' => $other,
+                    'latest' => $msg,
+                    'count' => $countByPartner[$oid] ?? 1,
+                ];
+            }
+        } else {
+            $rawPings = ChatMessage::with(['sender', 'recipient'])
+                ->where('type', 'direct')
+                ->where(function ($q) use ($user) {
+                    $q->where('sender_id', $user->id)
+                      ->orWhere('recipient_id', $user->id);
+                })
+                ->where(function ($sq) use ($search) {
                     $sq->where('content', 'LIKE', '%' . $search . '%')
                        ->orWhereHas('sender', fn($uq) => $uq->where('name', 'LIKE', '%' . $search . '%'))
                        ->orWhereHas('recipient', fn($uq) => $uq->where('name', 'LIKE', '%' . $search . '%'));
-                });
-            })
-            ->orderByDesc('created_at')
-            ->limit(300)
-            ->get();
+                })
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get();
 
-        $groupedThreads = [];
-        foreach ($rawPings as $msg) {
-            $other = ((int) $msg->sender_id === (int) $user->id) ? $msg->recipient : $msg->sender;
-            if (!$other) continue;
-            $otherId = (int) $other->id;
-            if (!isset($groupedThreads[$otherId])) {
-                $groupedThreads[$otherId] = (object)[
-                    'partner' => $other,
-                    'latest' => $msg,
-                    'count' => 1,
-                ];
-            } else {
-                $groupedThreads[$otherId]->count++;
+            foreach ($rawPings as $msg) {
+                $other = ((int) $msg->sender_id === (int) $user->id) ? $msg->recipient : $msg->sender;
+                if (!$other) continue;
+                $otherId = (int) $other->id;
+                if (!isset($groupedThreads[$otherId])) {
+                    $groupedThreads[$otherId] = (object)[
+                        'partner' => $other,
+                        'latest' => $msg,
+                        'count' => 1,
+                    ];
+                } else {
+                    $groupedThreads[$otherId]->count++;
+                }
             }
         }
         $recentPings = collect(array_values($groupedThreads));
@@ -1063,9 +1120,12 @@ class MyStuffController extends Controller
                     $sq->where('sender_id', $targetUser->id)->where('recipient_id', $user->id);
                 });
             })
-            ->orderBy('created_at', 'asc')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->limit(200)
-            ->get();
+            ->get()
+            ->reverse()
+            ->values();
 
         // Redact legacy hardcoded credential strings and keep real DB messages only
         $isHistoryOwner = false;
@@ -1171,12 +1231,15 @@ class MyStuffController extends Controller
                     $sq->where('sender_id', $targetUser->id)->where('recipient_id', $user->id);
                 });
             })
-            ->orderBy('created_at', 'asc')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->limit(100)
-            ->get();
+            ->get()
+            ->reverse()
+            ->values();
 
         $tClean = trim(preg_replace('/\s*\([^)]*\)/', '', (string) $targetUser->name));
-        $tParts = preg_split('/\s+/', $tClean !== '' ? $tClean : (string) $targetUser->name);
+        $tParts = preg_split('/\s+/u', $tClean !== '' ? $tClean : (string) $targetUser->name);
         $initials = count($tParts) >= 2
             ? strtoupper(substr($tParts[0], 0, 1) . substr(end($tParts), 0, 1))
             : strtoupper(substr($tClean ?: (string) $targetUser->name, 0, 2));
@@ -1185,22 +1248,57 @@ class MyStuffController extends Controller
             : null;
         $palette = ['bg-[#0d9488]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#ea580c]', 'bg-[#10b981]', 'bg-[#db2777]'];
 
+        $nowIst = now('Asia/Kolkata');
+        $prevDateKey = null;
+        $prevSender = null;
+        $prevTs = null;
+        $formatted = [];
+
+        foreach ($messages as $m) {
+            $dt = $m->created_at ? $m->created_at->timezone('Asia/Kolkata') : $nowIst;
+            $dateKey = $dt->format('Y-m-d');
+            $dateDivider = null;
+            if ($dateKey !== $prevDateKey) {
+                if ($dt->isToday()) {
+                    $dateDivider = 'TODAY';
+                } elseif ($dt->isYesterday()) {
+                    $dateDivider = 'YESTERDAY';
+                } elseif ($dt->year === $nowIst->year) {
+                    $dateDivider = strtoupper($dt->format('l, F j'));
+                } else {
+                    $dateDivider = strtoupper($dt->format('l, F j, Y'));
+                }
+                $prevDateKey = $dateKey;
+                $prevSender = null;
+                $prevTs = null;
+            }
+            $senderKind = ((int) $m->sender_id === (int) $user->id) ? 'me' : 'them';
+            $sameAsPrev = ($prevSender === $senderKind) && ($prevTs !== null) && (abs($dt->timestamp - $prevTs) < 300);
+            $prevSender = $senderKind;
+            $prevTs = $dt->timestamp;
+
+            $cleanText = html_entity_decode(strip_tags((string) $m->content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $cleanText = mb_convert_encoding(trim($cleanText), 'UTF-8', 'UTF-8');
+
+            $formatted[] = [
+                'id' => (int) $m->id,
+                'sender' => $senderKind,
+                'time' => strtolower($dt->format('g:ia')),
+                'fullTime' => $dt->format('F j, Y \a\t g:ia') . ' IST',
+                'dateDivider' => $dateDivider,
+                'hideAvatar' => $sameAsPrev,
+                'hideName' => $sameAsPrev,
+                'text' => $cleanText,
+            ];
+        }
+
         return response()->json([
             'id' => (int) $targetUser->id,
             'name' => $targetUser->name,
             'initials' => $initials,
             'bg' => $palette[$targetUser->id % count($palette)],
             'avatar' => $avatar,
-            'messages' => $messages->map(function ($m) use ($user) {
-                $dt = $m->created_at ? $m->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
-                return [
-                    'id' => $m->id,
-                    'sender' => ((int) $m->sender_id === (int) $user->id) ? 'me' : 'them',
-                    'time' => $dt->format('g:ia'),
-                    'fullTime' => $dt->format('F j, Y \a\t g:ia') . ' IST',
-                    'text' => (string) $m->content,
-                ];
-            })->values()->all(),
+            'messages' => $formatted,
         ]);
     }
 
@@ -1241,8 +1339,11 @@ class MyStuffController extends Controller
                 'message' => [
                     'id' => $msg->id,
                     'sender' => 'me',
-                    'time' => $dt->format('g:ia'),
+                    'time' => strtolower($dt->format('g:ia')),
                     'fullTime' => $dt->format('F j, Y \a\t g:ia') . ' IST',
+                    'dateDivider' => null,
+                    'hideAvatar' => false,
+                    'hideName' => false,
                     'text' => $msg->content,
                 ],
             ]);
@@ -1312,6 +1413,17 @@ class MyStuffController extends Controller
             \App\Models\WorkspaceNotification::where('user_id', $user->id)
                 ->where('id', (int) $id)
                 ->update(['is_read' => true, 'read_at' => now()]);
+        }
+        return response()->json(['success' => true]);
+    }
+
+    public function markNotificationUnread(Request $request, $id)
+    {
+        $user = Auth::user();
+        if (\Illuminate\Support\Facades\Schema::hasTable('workspace_notifications') && is_numeric($id)) {
+            \App\Models\WorkspaceNotification::where('user_id', $user->id)
+                ->where('id', (int) $id)
+                ->update(['is_read' => false, 'read_at' => null]);
         }
         return response()->json(['success' => true]);
     }

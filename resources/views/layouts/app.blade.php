@@ -322,7 +322,8 @@
             background-color: #1c262d !important;
             border-color: #2f3b44 !important;
         }
-        html.bc-theme-dark .bc-home-well:not(.is-expanded) {
+        html.bc-theme-dark .bc-home-well:not(.is-expanded),
+        html.bc-theme-dark .bg-\[\#f6f7f9\] {
             background-color: #1c262d !important;
         }
         html.bc-theme-dark .bg-white,
@@ -383,6 +384,8 @@
         html.bc-theme-dark .bg-\[\#e5e2dc\]\/40,
         html.bc-theme-dark .bg-\[\#e5e1d8\],
         html.bc-theme-dark .bg-\[\#dfd9ce\],
+        html.bc-theme-dark .bg-\[\#eceff3\],
+        html.bc-theme-dark .bg-\[\#e8ebf0\],
         html.bc-theme-dark .bg-gray-50,
         html.bc-theme-dark .bg-slate-50,
         html.bc-theme-dark .bg-slate-100 {
@@ -414,9 +417,16 @@
         html.bc-theme-dark .hover\:bg-\[\#ebebeb\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#e8e5df\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#e6e3dd\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#e8ebf0\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#eceff3\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#dde1e8\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#f2f4f7\]:hover,
         html.bc-theme-dark .hover\:bg-slate-50:hover,
         html.bc-theme-dark .hover\:bg-slate-100:hover {
             background-color: #303e49 !important;
+        }
+        html.bc-theme-dark .hover\:bg-\[\#eff6ff\]:hover {
+            background-color: #1e3a5f !important;
         }
         html.bc-theme-dark .bg-\[\#fbf0df\],
         html.bc-theme-dark .bg-\[\#f5ead8\],
@@ -480,6 +490,9 @@
         html.bc-theme-dark .border-\[\#e2dfd9\],
         html.bc-theme-dark .border-\[\#f2ece1\],
         html.bc-theme-dark .border-\[\#f0ede8\],
+        html.bc-theme-dark .border-\[\#dfe3e8\],
+        html.bc-theme-dark .border-\[\#e4e7ec\],
+        html.bc-theme-dark .border-\[\#f6f7f9\],
         html.bc-theme-dark .border-slate-100,
         html.bc-theme-dark .border-slate-200,
         html.bc-theme-dark .border-slate-300,
@@ -506,6 +519,7 @@
         html.bc-theme-dark .text-\[\#37474f\],
         html.bc-theme-dark .text-\[\#4a4640\],
         html.bc-theme-dark .text-\[\#3d3a35\],
+        html.bc-theme-dark .text-\[\#334155\],
         html.bc-theme-dark .text-black,
         html.bc-theme-dark .text-slate-900,
         html.bc-theme-dark .text-slate-800,
@@ -528,6 +542,7 @@
         html.bc-theme-dark .text-\[\#7d7a75\],
         html.bc-theme-dark .text-\[\#7c7872\],
         html.bc-theme-dark .text-\[\#5a656d\],
+        html.bc-theme-dark .text-\[\#5c6570\],
         html.bc-theme-dark .text-gray-600,
         html.bc-theme-dark .text-gray-500,
         html.bc-theme-dark .text-slate-600,
@@ -665,29 +680,39 @@
         $navPingDirectory = [];
         $navQuickPingUsers = [];
         $navAllPingThreads = [];
+        $navArchivedPingThreads = [];
         $navUnreadCount = 0;
+
+        $navCleanText = function (?string $raw, int $limit = 110): string {
+            $decoded = html_entity_decode(strip_tags((string) $raw), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $decoded = mb_convert_encoding($decoded, 'UTF-8', 'UTF-8');
+            $decoded = trim(preg_replace('/\s+/u', ' ', $decoded) ?? '');
+            return \Illuminate\Support\Str::limit($decoded, $limit);
+        };
 
         try {
             // 1. Real per-user WorkspaceNotifications from DB
             if ($navUserId && \Illuminate\Support\Facades\Schema::hasTable('workspace_notifications')) {
                 $dbNotifs = \App\Models\WorkspaceNotification::with(['actor', 'project'])
                     ->where('user_id', $navUserId)
+                    ->orderByDesc('created_at')
                     ->orderByDesc('id')
-                    ->limit(30)
+                    ->limit(35)
                     ->get();
 
                 foreach ($dbNotifs as $wn) {
                     $actorName = $wn->actor?->name ?? 'Team Member';
                     $dt = $wn->created_at ? $wn->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
-                    $timeStr = $dt->isToday() ? $dt->format('g:ia') : $dt->format('M j · g:ia');
+                    $timeStr = $dt->isToday() ? strtolower($dt->format('g:ia')) : ($dt->year === now('Asia/Kolkata')->year ? $dt->format('M j') : $dt->format('M j, Y'));
                     $item = [
                         'id' => 'wn_' . $wn->id,
                         'db_id' => (int) $wn->id,
                         'initials' => $navInitialsOf($actorName),
                         'bg' => $navPalette[($wn->actor_id ?? $wn->id) % count($navPalette)],
-                        'badge_type' => $wn->type === 'file' ? 'file' : 'message',
-                        'title' => (string) $wn->title,
-                        'snippet' => $wn->snippet ? (string) $wn->snippet : null,
+                        'avatar' => $navSafeAvatar($wn->actor),
+                        'badge_type' => $wn->type === 'file' ? 'file' : ($wn->type === 'task' ? 'task' : 'message'),
+                        'title' => $navCleanText($wn->title, 120),
+                        'snippet' => $wn->snippet ? $navCleanText($wn->snippet, 120) : null,
                         'meta' => $timeStr . ' · ' . $actorName . ($wn->project ? (' · ' . $wn->project->name) : ''),
                         'url' => (string) $wn->url,
                         'unread' => !$wn->is_read,
@@ -703,8 +728,8 @@
                 }
             }
 
-            // 2. Supplement with recent accessible DB activity if fewer than 8 notifications exist
-            if ($navUserId && count($liveNotifs) < 8) {
+            // 2. Supplement Previous Notifications with recent accessible workspace messages/comments/files (ordered strictly by created_at DESC)
+            if ($navUserId && count($liveNotifs) < 18) {
                 $seenUrls = collect($liveNotifs)->pluck('url')->all();
                 $recentDbDiscs = \App\Models\Discussion::with(['author', 'project'])
                     ->whereHas('project', function ($q) use ($navOrgId, $navIsFullAccess, $navAccessibleProjectIds) {
@@ -714,108 +739,186 @@
                         }
                     })
                     ->orderByDesc('created_at')
-                    ->limit(10)
+                    ->limit(20)
                     ->get();
 
+                $nowYearIst = now('Asia/Kolkata')->year;
                 foreach ($recentDbDiscs as $rd) {
                     $u = route('projects.discussions.show', [$rd->project_id, $rd->id]);
                     if (in_array($u, $seenUrls, true)) continue;
                     $dAuthor = $rd->author?->name ?? 'Team Member';
                     $dt = $rd->created_at ? $rd->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+                    $timeStr = $dt->isToday() ? strtolower($dt->format('g:ia')) : ($dt->year === $nowYearIst ? $dt->format('M j') : $dt->format('M j, Y'));
                     $liveNotifs[] = [
                         'id' => 'nfy_disc_' . $rd->id,
                         'db_id' => null,
                         'initials' => $navInitialsOf($dAuthor),
                         'bg' => $navPalette[($rd->author_id ?? $rd->id) % count($navPalette)],
+                        'avatar' => $navSafeAvatar($rd->author),
                         'badge_type' => 'message',
-                        'title' => (string) $rd->title,
-                        'snippet' => \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', strip_tags((string) $rd->content)), 100),
-                        'meta' => ($dt->isToday() ? $dt->format('g:ia') : $dt->format('M j')) . ' · ' . $dAuthor . ' · ' . ($rd->project->name ?? 'Project'),
+                        'title' => $navCleanText($rd->title, 120),
+                        'snippet' => $navCleanText($rd->content, 120),
+                        'meta' => $timeStr . ' · ' . $dAuthor . ' · ' . ($rd->project->name ?? 'Project'),
                         'url' => $u,
                         'unread' => false,
                     ];
                     $seenUrls[] = $u;
-                    if (count($liveNotifs) >= 12) break;
+                    if (count($liveNotifs) >= 20) break;
                 }
             }
 
-            // 3. Real active org people for Ping directory (strictly current org, no hardcoded IDs)
+            // 3. Full active people directory for + Ping autocomplete (active org members + active project members + recent authors like Gaurav Khulbey)
             if ($navUserId) {
-                $activeMembers = \App\Models\OrganizationMember::with('user')
+                $activeOrgMembers = \App\Models\OrganizationMember::with('user')
                     ->where('organization_id', $navOrgId)
                     ->where('user_id', '!=', $navUserId)
                     ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
-                    ->get()
-                    ->filter(fn($m) => $m->user !== null)
-                    ->sortBy(fn($m) => strtolower($m->user->name));
+                    ->get();
 
-                foreach ($activeMembers as $am) {
-                    $u = $am->user;
+                $activeUserIds = $activeOrgMembers->pluck('user_id')->map(fn($v) => (int) $v)->all();
+
+                $activeProjUserIds = \App\Models\ProjectMember::whereHas('project', function ($q) use ($navOrgId) {
+                    $q->where('organization_id', $navOrgId)->where('status', 'ACTIVE');
+                })->where('user_id', '!=', $navUserId)->distinct()->pluck('user_id')->map(fn($v) => (int) $v)->all();
+
+                $recentDiscAuthorIds = \App\Models\Discussion::where('created_at', '>=', now()->subDays(120))
+                    ->where('author_id', '!=', $navUserId)
+                    ->distinct()->pluck('author_id')->filter()->map(fn($v) => (int) $v)->all();
+
+                $allSearchableIds = array_values(array_unique(array_merge($activeUserIds, $activeProjUserIds, $recentDiscAuthorIds)));
+                $roleByUserId = $activeOrgMembers->mapWithKeys(fn($m) => [(int) $m->user_id => (string) ($m->role ?: 'Team Member')])->all();
+
+                $searchableUsers = \App\Models\User::whereIn('id', $allSearchableIds ?: [0])
+                    ->where('id', '!=', $navUserId)
+                    ->orderBy('name')
+                    ->get();
+
+                $activeIdSet = [];
+                foreach ($searchableUsers as $u) {
+                    $uid = (int) $u->id;
+                    $activeIdSet[$uid] = true;
                     $navPingDirectory[] = [
-                        'id' => (int) $u->id,
+                        'id' => $uid,
                         'name' => (string) $u->name,
-                        'role' => (string) ($u->job_title ?: ($am->role ?: 'Team Member')),
+                        'email' => (string) ($u->email ?? ''),
+                        'role' => (string) ($u->job_title ?: ($roleByUserId[$uid] ?? 'Team Member')),
                         'initials' => $navInitialsOf($u->name),
-                        'bg' => $navPalette[$u->id % count($navPalette)],
+                        'bg' => $navPalette[$uid % count($navPalette)],
                         'avatar' => $navSafeAvatar($u),
                     ];
                 }
 
-                // 4. Real private direct Ping conversations belonging ONLY to auth()->id()
-                $myDirectPings = \App\Models\ChatMessage::with(['sender', 'recipient'])
+                // 4. Real private direct Ping conversations belonging ONLY to auth()->id(), ordered strictly by LATEST MESSAGE created_at DESC (SQL-grouped per partner so high-volume threads never crowd out other partners)
+                $partnerStats = \Illuminate\Support\Facades\DB::table('chat_messages')
+                    ->selectRaw('CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END as partner_id, MAX(created_at) as last_at', [$navUserId])
                     ->where('type', 'direct')
                     ->where(function ($q) use ($navUserId) {
                         $q->where('sender_id', $navUserId)->orWhere('recipient_id', $navUserId);
                     })
-                    ->orderByDesc('id')
+                    ->whereNotNull('sender_id')
+                    ->whereNotNull('recipient_id')
+                    ->groupBy('partner_id')
+                    ->orderByDesc('last_at')
                     ->limit(80)
                     ->get();
 
+                $lastAtByPartner = [];
+                foreach ($partnerStats as $ps) {
+                    $pid = (int) $ps->partner_id;
+                    if ($pid > 0 && $pid !== $navUserId && $ps->last_at) {
+                        $lastAtByPartner[$pid] = (string) $ps->last_at;
+                    }
+                }
+
+                $latestMsgByPartner = [];
+                if (!empty($lastAtByPartner)) {
+                    $lastTimestamps = array_values(array_unique(array_values($lastAtByPartner)));
+                    $candidateMsgs = \App\Models\ChatMessage::with(['sender', 'recipient'])
+                        ->where('type', 'direct')
+                        ->where(function ($q) use ($navUserId) {
+                            $q->where('sender_id', $navUserId)->orWhere('recipient_id', $navUserId);
+                        })
+                        ->whereIn('created_at', $lastTimestamps)
+                        ->orderByDesc('created_at')
+                        ->orderByDesc('id')
+                        ->get();
+
+                    foreach ($candidateMsgs as $mp) {
+                        $oid = ((int) $mp->sender_id === $navUserId) ? (int) $mp->recipient_id : (int) $mp->sender_id;
+                        if (!isset($lastAtByPartner[$oid]) || isset($latestMsgByPartner[$oid])) continue;
+                        if ((string) $mp->getRawOriginal('created_at') === $lastAtByPartner[$oid]) {
+                            $latestMsgByPartner[$oid] = $mp;
+                        }
+                    }
+                }
+
+                $nowYearIst = now('Asia/Kolkata')->year;
                 $groupedPings = [];
-                foreach ($myDirectPings as $mp) {
+                foreach ($lastAtByPartner as $oid => $rawLastAt) {
+                    $mp = $latestMsgByPartner[$oid] ?? null;
+                    if (!$mp) continue;
                     $other = ((int) $mp->sender_id === $navUserId) ? $mp->recipient : $mp->sender;
                     if (!$other) continue;
-                    $oid = (int) $other->id;
-                    if (isset($groupedPings[$oid])) continue;
                     $dt = $mp->created_at ? $mp->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
                     $prefix = ((int) $mp->sender_id === $navUserId) ? 'You: ' : '';
+                    $cleanBody = $navCleanText($mp->content, 72);
+                    $dateStr = $dt->isToday()
+                        ? strtolower($dt->format('g:ia'))
+                        : ($dt->year === $nowYearIst ? $dt->format('M j') : $dt->format('M j, Y'));
                     $groupedPings[$oid] = (object)[
                         'id' => $oid,
                         'name' => (string) $other->name,
                         'initials' => $navInitialsOf($other->name),
                         'bg' => $navPalette[$oid % count($navPalette)],
                         'avatar' => $navSafeAvatar($other),
-                        'snippet' => $prefix . \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', trim((string) $mp->content)), 70),
-                        'date' => $dt->isToday() ? $dt->format('g:ia') : $dt->format('M j, Y'),
+                        'snippet' => $prefix . ($cleanBody !== '' ? $cleanBody : 'Attachment'),
+                        'date' => $dateStr,
+                        'is_archived' => !isset($activeIdSet[$oid]) && $dt->lt(now()->subMonths(18)),
                     ];
                 }
-                $navAllPingThreads = array_values($groupedPings);
 
-                // Quick 7-circle Ping bar: active recent partners first, then active team members (skipping inactive legacy accounts)
-                $activeIdSet = array_flip(array_column($navPingDirectory, 'id'));
+                foreach ($groupedPings as $th) {
+                    if ($th->is_archived) {
+                        $navArchivedPingThreads[] = $th;
+                    } else {
+                        $navAllPingThreads[] = $th;
+                    }
+                }
+                if (empty($navAllPingThreads) && !empty($navArchivedPingThreads)) {
+                    $navAllPingThreads = $navArchivedPingThreads;
+                    $navArchivedPingThreads = [];
+                }
+
+                // 5. Ping someone horizontal 15-circle strip: strictly most recent Ping conversations FIRST (matching Basecamp 5), filling remaining slots with active teammates
                 $quickSeen = [];
-                foreach ($navAllPingThreads as $th) {
-                    if (!isset($activeIdSet[$th->id])) continue;
+                foreach (array_merge($navAllPingThreads, $navArchivedPingThreads) as $th) {
                     $navQuickPingUsers[] = $th;
                     $quickSeen[$th->id] = true;
-                    if (count($navQuickPingUsers) >= 7) break;
+                    if (count($navQuickPingUsers) >= 15) break;
                 }
-                if (count($navQuickPingUsers) < 7) {
+                if (count($navQuickPingUsers) < 15) {
                     foreach ($navPingDirectory as $pd) {
                         if (isset($quickSeen[$pd['id']])) continue;
                         $navQuickPingUsers[] = (object) $pd;
                         $quickSeen[$pd['id']] = true;
-                        if (count($navQuickPingUsers) >= 7) break;
+                        if (count($navQuickPingUsers) >= 15) break;
                     }
                 }
             }
         } catch (\Throwable $e) {
         }
+
+        // Dynamic Basecamp 5 Bubble-up schedule labels (IST)
+        $istNow = now('Asia/Kolkata');
+        $bubbleLaterToday = $istNow->copy()->addHours(3)->startOfHour()->format('D, g:ia');
+        $bubbleTomorrow = $istNow->copy()->addDay()->format('D') . ', 8:00am';
+        $bubbleWeekend = 'Sat, 8:00am';
+        $bubbleNextWeek = 'Mon, 8:00am';
     @endphp
     <script>
-        window.BC_LIVE_NOTIFS = @json($liveNotifs);
-        window.BC_BUBBLED_NOTIFS = @json($bubbledNotifs);
-        window.BC_PING_DIRECTORY = @json($navPingDirectory);
+        window.BC_LIVE_NOTIFS = @json($liveNotifs, JSON_INVALID_UTF8_SUBSTITUTE);
+        window.BC_BUBBLED_NOTIFS = @json($bubbledNotifs, JSON_INVALID_UTF8_SUBSTITUTE);
+        window.BC_PING_DIRECTORY = @json($navPingDirectory, JSON_INVALID_UTF8_SUBSTITUTE);
     </script>
 </head>
 <body x-data="{ 
@@ -838,11 +941,23 @@
     showUnreadCount: {{ !empty($navNotifPrefs['show_unread_count']) ? 'true' : 'false' }},
     silencingNotifications: {{ !empty($navNotifPrefs['silenced']) ? 'true' : 'false' }},
     allPingsView: false,
+    showArchivedPings: false,
+    archivedPingIds: [],
+    pingRowMenuId: null,
     newPingInputOpen: false,
     newPingQuery: '',
     newPingDropdownOpen: false,
     newPingSelectedUser: null,
     newPingDirectory: window.BC_PING_DIRECTORY || [],
+    filteredPingDirectory() {
+        const q = (this.newPingQuery || '').trim().toLowerCase();
+        if (!q) return [];
+        return (this.newPingDirectory || []).filter(p =>
+            (p.name || '').toLowerCase().includes(q) ||
+            (p.email || '').toLowerCase().includes(q) ||
+            (p.role || '').toLowerCase().includes(q)
+        ).slice(0, 20);
+    },
     selectNewPingPerson(person) {
         if (!person) return;
         this.newPingSelectedUser = person;
@@ -856,7 +971,7 @@
         const q = (this.newPingQuery || '').trim().toLowerCase();
         let target = this.newPingSelectedUser;
         if (!target && q) {
-            target = this.newPingDirectory.find(p => p.name.toLowerCase().includes(q));
+            target = this.filteredPingDirectory()[0] || null;
         }
         if (!target) {
             if (this.$refs.newPingSearchInput) this.$refs.newPingSearchInput.focus();
@@ -872,8 +987,24 @@
     drawerPingLoading: false,
     drawerMessageInput: '',
     bubbleMenuKey: null,
+    moreNotifMenuKey: null,
+    mutedNotifIds: [],
     bubbledItems: window.BC_BUBBLED_NOTIFS || [],
     newForYouList: window.BC_LIVE_NOTIFS || [],
+    get unreadNotifItems() {
+        const f = (this.pingFilter || '').trim().toLowerCase();
+        return this.newForYouList.filter(item =>
+            item.unread && !this.allRead && !this.mutedNotifIds.includes(item.id) &&
+            (!f || (item.title + ' ' + item.meta + ' ' + (item.snippet || '')).toLowerCase().includes(f))
+        );
+    },
+    get previousNotifItems() {
+        const f = (this.pingFilter || '').trim().toLowerCase();
+        return this.newForYouList.filter(item =>
+            (!item.unread || this.allRead) && !this.mutedNotifIds.includes(item.id) &&
+            (!f || (item.title + ' ' + item.meta + ' ' + (item.snippet || '')).toLowerCase().includes(f))
+        );
+    },
     markAllNotificationsRead() {
         this.allRead = true;
         this.unreadCount = 0;
@@ -889,6 +1020,37 @@
         item.unread = false;
         this.unreadCount = Math.max(0, this.unreadCount - 1);
         if (this.unreadCount === 0) this.allRead = true;
+        this.moreNotifMenuKey = null;
+        if (item.db_id) {
+            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+            fetch('/my/notifications/' + item.db_id + '/read', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
+            }).catch(() => {});
+        }
+    },
+    markNotificationUnread(item) {
+        if (!item) return;
+        item.unread = true;
+        this.allRead = false;
+        this.unreadCount = this.newForYouList.filter(i => i.unread && !this.mutedNotifIds.includes(i.id)).length;
+        this.moreNotifMenuKey = null;
+        if (item.db_id) {
+            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+            fetch('/my/notifications/' + item.db_id + '/unread', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
+            }).catch(() => {});
+        }
+    },
+    stopNotifyingItem(item) {
+        if (!item) return;
+        this.mutedNotifIds.push(item.id);
+        this.moreNotifMenuKey = null;
+        if (item.unread) {
+            item.unread = false;
+            this.unreadCount = Math.max(0, this.unreadCount - 1);
+        }
         if (item.db_id) {
             const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
             fetch('/my/notifications/' + item.db_id + '/read', {
@@ -898,6 +1060,8 @@
         }
     },
     toggleSilence() {
+        this.bubbleMenuKey = null;
+        this.moreNotifMenuKey = null;
         this.silencingNotifications = !this.silencingNotifications;
         const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
         fetch('/my/notifications/silence', {
@@ -906,8 +1070,7 @@
             body: JSON.stringify({ silenced: this.silencingNotifications ? 1 : 0 })
         }).catch(() => {});
     },
-    bubbleUpFromNew(idx) {
-        const item = this.newForYouList[idx];
+    bubbleUpItem(item, whenLabel = 'Now') {
         if (!item) return;
         if (item.db_id) {
             const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
@@ -917,8 +1080,9 @@
                 body: JSON.stringify({ bubbled: 1 })
             }).catch(() => {});
         }
-        this.bubbledItems.unshift(Object.assign({}, item, { done: false }));
-        this.newForYouList.splice(idx, 1);
+        this.bubbledItems.unshift(Object.assign({}, item, { done: false, bubbleWhen: whenLabel }));
+        this.newForYouList = this.newForYouList.filter(i => i.id !== item.id);
+        this.unreadCount = this.newForYouList.filter(i => i.unread && !this.mutedNotifIds.includes(i.id)).length;
         this.bubbleMenuKey = null;
     },
     dismissBubbled(idx) {
@@ -933,26 +1097,12 @@
         }
         this.bubbledItems.splice(idx, 1);
     },
-    bubbleUpCustom(obj) {
-        if (!obj) return;
-        this.bubbledItems.unshift({
-            id: 'bub_' + Date.now(),
-            db_id: null,
-            initials: obj.initials || 'TM',
-            bg: obj.bg || 'bg-[#00897b]',
-            badge_type: obj.badge_type || null,
-            title: obj.title || 'Notification',
-            snippet: obj.snippet || null,
-            meta: obj.meta || '',
-            url: obj.url || '#',
-            done: false
-        });
-        this.bubbleMenuKey = null;
-    },
     async openDrawerPing(userId) {
         if (!userId) return;
         this.pingsModal = true;
         this.allPingsView = false;
+        this.bubbleMenuKey = null;
+        this.moreNotifMenuKey = null;
         const cached = window.DRAWER_PINGS_DATA && window.DRAWER_PINGS_DATA[userId];
         if (cached) {
             this.activeDrawerPing = cached;
@@ -994,10 +1144,12 @@
         const ampm = hours >= 12 ? 'pm' : 'am';
         hours = hours % 12 || 12;
         const timeStr = hours + ':' + mins + ampm;
+        const hasTodayDivider = (this.activeDrawerPing.messages || []).some(m => m.dateDivider === 'TODAY');
         this.activeDrawerPing.messages.push({
             sender: 'me',
             time: timeStr,
             fullTime: 'Today at ' + timeStr + ' IST',
+            dateDivider: hasTodayDivider ? null : 'TODAY',
             text: text
         });
         const targetId = this.activeDrawerPing.id;
@@ -1140,7 +1292,7 @@
 class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 selection:text-slate-900">
 
     <!-- Top Basecamp Header -->
-    <header class="bg-[#fbfaf8] sticky top-0 z-40 transition-all duration-150" :class="pingsModal ? 'sm:mr-[360px]' : ''">
+    <header class="bg-[#fbfaf8] sticky top-0 z-40 transition-all duration-150" :class="pingsModal ? 'sm:mr-[390px]' : ''">
         <div class="w-full px-2 sm:px-5">
             <div class="flex items-center justify-between gap-1.5 h-14">
                 
@@ -1561,14 +1713,14 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
 
     <!-- Global Flash Alerts -->
     @if(session('success'))
-    <div class="bg-emerald-600 text-white text-xs font-semibold px-4 py-2 shadow-sm text-center flex items-center justify-center gap-2 animate-in fade-in" :class="pingsModal ? 'sm:mr-[360px]' : ''">
+    <div class="bg-emerald-600 text-white text-xs font-semibold px-4 py-2 shadow-sm text-center flex items-center justify-center gap-2 animate-in fade-in" :class="pingsModal ? 'sm:mr-[390px]' : ''">
         <i data-lucide="check-circle" class="w-4 h-4"></i>
         <span>{{ session('success') }}</span>
     </div>
     @endif
 
     @if(session('error'))
-    <div class="bg-rose-600 text-white text-xs font-semibold px-4 py-2 shadow-sm text-center flex items-center justify-center gap-2 animate-in fade-in" :class="pingsModal ? 'sm:mr-[360px]' : ''">
+    <div class="bg-rose-600 text-white text-xs font-semibold px-4 py-2 shadow-sm text-center flex items-center justify-center gap-2 animate-in fade-in" :class="pingsModal ? 'sm:mr-[390px]' : ''">
         <i data-lucide="alert-circle" class="w-4 h-4"></i>
         <span>{{ session('error') }}</span>
     </div>
@@ -1576,13 +1728,13 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
 
     <!-- Main Content Container (Resizes Left When Right Pings Drawer Is Open) -->
     <main class="flex-1 pt-0 pb-12 transition-all duration-150"
-          :class="pingsModal ? 'w-full sm:w-[calc(100%-360px)] sm:mr-[360px] px-3 sm:px-6' : 'max-w-[1400px] w-full mx-auto px-2 sm:px-4 lg:px-6'">
+          :class="pingsModal ? 'w-full sm:w-[calc(100%-390px)] sm:mr-[390px] px-3 sm:px-6' : 'max-w-[1400px] w-full mx-auto px-2 sm:px-4 lg:px-6'">
         @yield('content')
     </main>
 
     <!-- Basecamp Floating Bottom Dock: My Stuff (Matches Basecamp UI) -->
     <div class="fixed bottom-0 left-0 z-40 bg-white border-t border-[#e5e2dc] px-3 sm:px-5 h-[40px] flex items-center transition-all duration-150"
-         :class="pingsModal ? 'right-0 sm:right-[360px]' : 'right-0'">
+         :class="pingsModal ? 'right-0 sm:right-[390px]' : 'right-0'">
         <div class="w-full flex items-center justify-between">
             <!-- Left: Current User Avatar Profile & "My Account" Popover -->
             @auth
@@ -1998,44 +2150,48 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
         </div>
     </div>
 
-    <!-- Pings & Notifications Right Panel (Exact Basecamp Side-by-Side Drawer Match) -->
-    <aside x-show="pingsModal" x-cloak class="fixed top-0 right-0 bottom-0 h-screen max-h-screen w-[360px] max-w-full bg-[#fbfaf8] border-l border-[#e5e2dc] flex flex-col z-50 overflow-hidden" role="complementary" aria-label="Pings and Notifications">
+    <!-- Pings & Notifications Right Panel (1:1 Basecamp 5 Docked Cool-Gray Sidebar) -->
+    <aside x-show="pingsModal" x-cloak class="fixed top-0 right-0 bottom-0 h-screen max-h-screen w-full sm:w-[390px] bg-[#f6f7f9] border-l border-[#e4e7ec] flex flex-col z-50 overflow-hidden" role="complementary" aria-label="Pings and Notifications">
             
-            <!-- Top Header: Back Arrow (when in Ping chat or All Pings), Peach 'Pings + 🔴 New for you' Pill & Close X -->
-            <div class="px-4 pt-3 pb-2.5 flex items-center justify-between flex-shrink-0">
-                <button type="button"
-                        x-show="activeDrawerPing || allPingsView"
-                        x-cloak
-                        @click="if (activeDrawerPing) { activeDrawerPing = null; } else { allPingsView = false; }"
-                        class="p-1 text-[#1d2d35] hover:text-black transition-colors cursor-pointer"
-                        title="Back">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6-6m-6 6l6 6"/>
-                    </svg>
-                </button>
+            <!-- Top Header: Back Arrow (when in Ping chat or All Pings), Clean '🔔 Pings + Notifications' & Close X -->
+            <div class="px-4 pt-3 pb-2.5 flex items-center justify-between flex-shrink-0 bg-[#f6f7f9]">
+                <div class="flex items-center gap-2 min-w-0">
+                    <button type="button"
+                            x-show="activeDrawerPing || allPingsView"
+                            x-cloak
+                            @click="if (activeDrawerPing) { activeDrawerPing = null; } else { allPingsView = false; showArchivedPings = false; }"
+                            class="p-1 text-[#1d2d35] hover:bg-black/5 rounded-md transition-colors cursor-pointer"
+                            title="Back">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6-6m-6 6l6 6"/>
+                        </svg>
+                    </button>
 
-                <button type="button"
-                        @click="if (activeDrawerPing) { activeDrawerPing = null; } else if (allPingsView) { allPingsView = false; } else { pingsModal = false; }"
-                        :class="silencingNotifications ? 'bg-[#f2f0ec] hover:bg-[#e8e5df] text-[#1d2d35]' : 'bg-[#fae8d4] hover:bg-[#f5dcc0] text-[#1d2d35]'"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] font-semibold text-[13px] transition-colors cursor-pointer">
-                    <template x-if="!silencingNotifications">
-                        <span class="inline-flex items-center gap-1.5">
-                            <span>Pings +</span>
-                            <span class="w-2.5 h-2.5 rounded-full bg-[#e53935] inline-block flex-shrink-0"></span>
-                            <span>New for you</span>
-                        </span>
-                    </template>
-                    <template x-if="silencingNotifications">
-                        <span class="inline-flex items-center gap-1.5">
-                            <svg class="w-3.5 h-3.5 text-[#c84b31]" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M3.28 2.22a.75.75 0 00-1.06 1.06l18.5 18.5a.75.75 0 101.06-1.06l-2.34-2.34H19a1 1 0 00.8-1.6l-1.3-1.73V10a6.5 6.5 0 00-5.25-6.38V3a1.25 1.25 0 10-2.5 0v.62c-.86.17-1.67.51-2.38.98L3.28 2.22zM6.5 10c0-.47.05-.93.15-1.37l9.22 9.22H5a1 1 0 01-.8-1.6l1.3-1.73V10zm3.05 9.5a2.5 2.5 0 004.9 0h-4.9z"/>
-                            </svg>
-                            <span>Pings + Notifications</span>
-                        </span>
-                    </template>
-                </button>
+                    <button type="button"
+                            @click="if (activeDrawerPing) { activeDrawerPing = null; } else if (allPingsView) { allPingsView = false; showArchivedPings = false; }"
+                            :class="silencingNotifications ? 'bg-[#e8ebf0] px-2.5 py-1 rounded-[7px]' : 'px-1 py-1'"
+                            class="inline-flex items-center gap-2 font-semibold text-[14px] text-[#1d2d35] transition-colors cursor-pointer">
+                        <template x-if="!silencingNotifications">
+                            <span class="inline-flex items-center gap-2">
+                                <svg class="w-4 h-4 text-[#1d2d35] fill-current shrink-0" viewBox="0 0 24 24">
+                                    <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                                </svg>
+                                <span>Pings + Notifications</span>
+                                <span x-show="!allRead && unreadCount > 0" x-cloak class="w-2 h-2 rounded-full bg-[#e53935] inline-block shrink-0"></span>
+                            </span>
+                        </template>
+                        <template x-if="silencingNotifications">
+                            <span class="inline-flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-[#c84b31]" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M3.28 2.22a.75.75 0 00-1.06 1.06l18.5 18.5a.75.75 0 101.06-1.06l-2.34-2.34H19a1 1 0 00.8-1.6l-1.3-1.73V10a6.5 6.5 0 00-5.25-6.38V3a1.25 1.25 0 10-2.5 0v.62c-.86.17-1.67.51-2.38.98L3.28 2.22zM6.5 10c0-.47.05-.93.15-1.37l9.22 9.22H5a1 1 0 01-.8-1.6l1.3-1.73V10zm3.05 9.5a2.5 2.5 0 004.9 0h-4.9z"/>
+                                </svg>
+                                <span>Pings + Notifications</span>
+                            </span>
+                        </template>
+                    </button>
+                </div>
 
-                <button type="button" @click="pingsModal = false; activeDrawerPing = null; allPingsView = false" class="p-1 text-[#1d2d35] hover:text-black transition-colors cursor-pointer" title="Close">
+                <button type="button" @click="pingsModal = false; activeDrawerPing = null; allPingsView = false; showArchivedPings = false; bubbleMenuKey = null; moreNotifMenuKey = null" class="p-1 text-[#1d2d35] hover:bg-black/5 rounded-md transition-colors cursor-pointer" title="Close">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
@@ -2043,29 +2199,29 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             </div>
 
             <!-- ========================================================================= -->
-            <!-- VIEW A: INLINE PING CHAT INSIDE DRAWER (Exact Match to ac5508bb.jpg)      -->
+            <!-- VIEW A: INLINE PING CHAT INSIDE DRAWER (1:1 Basecamp 5 Match)             -->
             <!-- ========================================================================= -->
-            <div x-show="activeDrawerPing" x-cloak class="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <div x-show="activeDrawerPing" x-cloak class="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#f6f7f9]">
                 <!-- Contact Header Bar -->
-                <div class="px-4 py-2 border-b border-[#ece9e2] flex items-center justify-between bg-[#fbfaf8] flex-shrink-0">
-                    <div class="flex items-center gap-2.5 min-w-0">
+                <div class="px-4 py-2.5 border-b border-[#e4e7ec] flex items-center justify-between bg-[#f6f7f9] flex-shrink-0">
+                    <div class="flex items-center gap-3 min-w-0">
                         <template x-if="activeDrawerPing && activeDrawerPing.avatar">
-                            <img :src="activeDrawerPing.avatar" :alt="activeDrawerPing.name" class="w-[36px] h-[36px] rounded-full object-cover flex-shrink-0">
+                            <img :src="activeDrawerPing.avatar" :alt="activeDrawerPing.name" class="w-[42px] h-[42px] rounded-full object-cover flex-shrink-0">
                         </template>
                         <template x-if="activeDrawerPing && !activeDrawerPing.avatar">
-                            <span class="w-[36px] h-[36px] rounded-full text-white font-bold text-[13px] flex items-center justify-center flex-shrink-0 select-none"
-                                  :class="activeDrawerPing ? activeDrawerPing.bg : 'bg-[#9333ea]'"
+                            <span class="w-[42px] h-[42px] rounded-full text-white font-bold text-[15px] flex items-center justify-center flex-shrink-0 select-none"
+                                  :class="activeDrawerPing ? activeDrawerPing.bg : 'bg-[#0d9488]'"
                                   x-text="activeDrawerPing ? activeDrawerPing.initials : ''"></span>
                         </template>
                         <div class="min-w-0">
-                            <div class="text-[15px] font-bold text-[#1d2d35] leading-tight truncate" x-text="activeDrawerPing ? activeDrawerPing.name : ''"></div>
-                            <div x-show="!activeDrawerPing || !activeDrawerPing.removed" class="text-[11.5px] text-[#6d6a65] leading-tight mt-0.5">{{ now()->timezone('Asia/Kolkata')->format('g:i a') }} IST</div>
+                            <div class="text-[16px] font-extrabold text-[#1d2d35] leading-tight truncate" x-text="activeDrawerPing ? activeDrawerPing.name : ''"></div>
+                            <div x-show="!activeDrawerPing || !activeDrawerPing.removed" class="text-[12px] text-[#6d6a65] leading-tight mt-0.5">{{ now()->timezone('Asia/Kolkata')->format('g:i a') }} IST</div>
                         </div>
                     </div>
 
                     <!-- Expand to Full Page Icon (↗) -->
                     <a :href="activeDrawerPing ? ('/pings/' + activeDrawerPing.id) : '#'"
-                       class="p-1.5 text-[#4a4640] hover:text-[#1d2d35] transition-colors flex-shrink-0"
+                       class="p-1.5 text-[#4a4640] hover:text-[#1d2d35] hover:bg-black/5 rounded-md transition-colors flex-shrink-0"
                        title="Open Ping in full page">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M14 10l6.1-6.1M9 21H3v-6M10 14l-6.1 6.1"/>
@@ -2073,302 +2229,235 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     </a>
                 </div>
 
-                <!-- Chat Messages Stream -->
-                <div id="drawer-ping-messages" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 space-y-2.5">
-                    <!-- Basecamp Ping Intro Header & Date Divider (Enables Full Vertical Scroll like Basecamp) -->
-                    <div class="pt-2 pb-3 text-center border-b border-[#ece9e2] mb-2">
-                        <div class="inline-flex items-center justify-center mb-1.5">
-                            <template x-if="activeDrawerPing && activeDrawerPing.avatar">
-                                <img :src="activeDrawerPing.avatar" :alt="activeDrawerPing.name" class="w-[44px] h-[44px] rounded-full object-cover">
-                            </template>
-                            <template x-if="activeDrawerPing && !activeDrawerPing.avatar">
-                                <span class="w-[44px] h-[44px] rounded-full text-white font-bold text-[15px] flex items-center justify-center select-none"
-                                      :class="activeDrawerPing ? activeDrawerPing.bg : 'bg-[#9333ea]'"
-                                      x-text="activeDrawerPing ? activeDrawerPing.initials : ''"></span>
-                            </template>
+                <!-- Bottom-Anchored Chat Messages Stream -->
+                <div id="drawer-ping-messages" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 py-3 bg-[#f6f7f9]">
+                    <div class="min-h-full flex flex-col justify-end space-y-2.5">
+                        <!-- Intro header shown ONLY when thread has 0 messages (matches Basecamp 5) -->
+                        <div x-show="!drawerPingLoading && activeDrawerPing && (!activeDrawerPing.messages || activeDrawerPing.messages.length === 0)" class="my-auto py-8 text-center">
+                            <div class="inline-flex items-center justify-center mb-2">
+                                <template x-if="activeDrawerPing && activeDrawerPing.avatar">
+                                    <img :src="activeDrawerPing.avatar" :alt="activeDrawerPing.name" class="w-[48px] h-[48px] rounded-full object-cover">
+                                </template>
+                                <template x-if="activeDrawerPing && !activeDrawerPing.avatar">
+                                    <span class="w-[48px] h-[48px] rounded-full text-white font-bold text-[16px] flex items-center justify-center select-none"
+                                          :class="activeDrawerPing ? activeDrawerPing.bg : 'bg-[#0d9488]'"
+                                          x-text="activeDrawerPing ? activeDrawerPing.initials : ''"></span>
+                                </template>
+                            </div>
+                            <div class="text-[14.5px] font-bold text-[#1d2d35]" x-text="activeDrawerPing ? activeDrawerPing.name : ''"></div>
+                            <p class="text-[12.5px] text-[#6d6a65] leading-snug mt-1 px-4">
+                                Start a private Ping conversation with <span x-text="activeDrawerPing ? activeDrawerPing.name : ''"></span>.
+                            </p>
                         </div>
-                        <div class="text-[13.5px] font-bold text-[#1d2d35]" x-text="activeDrawerPing ? activeDrawerPing.name : ''"></div>
-                        <p class="text-[12px] text-[#6d6a65] leading-snug mt-1 px-3">
-                            This is the start of your private Ping history with <span x-text="activeDrawerPing ? activeDrawerPing.name : ''"></span>.
-                        </p>
-                    </div>
 
-                    <div class="flex items-center gap-2 py-1">
-                        <div class="flex-1 border-t border-[#e5e2dc]"></div>
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-[#6d6a65]" x-text="(activeDrawerPing && activeDrawerPing.dateLabel) ? activeDrawerPing.dateLabel : 'Wednesday, August 5'"></span>
-                        <div class="flex-1 border-t border-[#e5e2dc]"></div>
-                    </div>
+                        <div x-show="drawerPingLoading && (!activeDrawerPing || !activeDrawerPing.messages || activeDrawerPing.messages.length === 0)" class="my-auto py-8 text-center text-[13px] text-[#6d6a65]">
+                            Loading conversation...
+                        </div>
 
-                    <template x-for="(msg, idx) in (activeDrawerPing ? activeDrawerPing.messages : [])" :key="idx">
-                        <div>
-                            <!-- Optional Date Divider Before Message (e.g. Nikhil Aneja thread) -->
-                            <template x-if="msg.dateDivider">
-                                <div class="flex items-center gap-2 py-2.5">
-                                    <div class="flex-1 border-t border-[#e5e2dc]"></div>
-                                    <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#6d6a65]" x-text="msg.dateDivider"></span>
-                                    <div class="flex-1 border-t border-[#e5e2dc]"></div>
-                                </div>
-                            </template>
-
-                            <!-- Cover-Style Document Bubble (Matches Nikhil Aneja PDF Preview in media_1793328264963_cdb10dc9.png) -->
-                            <template x-if="msg.coverFile">
-                                <div class="flex justify-center my-1">
-                                    <div @click="openPingDoc(msg.coverFile)"
-                                         class="bg-[#eaebed] rounded-[12px] p-3 cursor-pointer hover:bg-[#e2e4e7] transition-colors w-[248px] text-center shadow-2xs">
-                                        <div class="bg-white border border-[#e5e2dc] rounded-[4px] mx-auto w-[210px] h-[256px] p-4 flex flex-col justify-between items-center shadow-xs overflow-hidden">
-                                            <div class="text-center pt-2">
-                                                <div class="text-[10.5px] font-serif font-bold text-[#1d2d35] leading-snug">Vertical Video Streaming App Development</div>
-                                                <div class="text-[6.5px] uppercase tracking-wider text-[#6d6a65] mt-1">MOBILE APP DEVELOPMENT PROPOSAL</div>
-                                            </div>
-                                            <div class="my-auto flex items-center justify-center">
-                                                <img :src="msg.coverFile.thumb" :alt="msg.coverFile.name" class="max-h-[115px] object-contain">
-                                            </div>
-                                            <div class="w-full flex items-center justify-center gap-4 pb-1 text-[7px] text-[#6d6a65]">
-                                                <div>Prepared for:<br><strong class="text-[#1d2d35]">Client</strong></div>
-                                                <div>Created by:<br><strong class="text-[#1d2d35]">BrancoSoft</strong></div>
-                                            </div>
-                                        </div>
-                                        <div class="mt-2.5 text-[13px] font-normal text-[#1d2d35] truncate" x-text="msg.coverFile.name"></div>
+                        <template x-for="(msg, idx) in (activeDrawerPing ? activeDrawerPing.messages : [])" :key="msg.id || idx">
+                            <div>
+                                <!-- Real Per-Day IST Date Divider -->
+                                <template x-if="msg.dateDivider">
+                                    <div class="flex items-center gap-2.5 py-2">
+                                        <div class="flex-1 border-t border-[#dfe3e8]"></div>
+                                        <span class="text-[10.5px] font-semibold uppercase tracking-wider text-[#6d6a65]" x-text="msg.dateDivider"></span>
+                                        <div class="flex-1 border-t border-[#dfe3e8]"></div>
                                     </div>
-                                </div>
-                            </template>
+                                </template>
 
-                            <!-- Incoming Message ('them') -->
-                            <template x-if="msg.sender === 'them' && !msg.coverFile">
-                                <div class="flex items-start gap-2">
-                                    <!-- Show 24px avatar on first bubble or when previous bubble was 'me' or standalone -->
-                                    <div class="w-[24px] flex-shrink-0 mt-0.5">
-                                        <template x-if="!msg.hideAvatar">
-                                            <div>
-                                                <template x-if="activeDrawerPing.avatar">
-                                                    <img :src="activeDrawerPing.avatar" :alt="activeDrawerPing.name" class="w-[24px] h-[24px] rounded-full object-cover">
-                                                </template>
-                                                <template x-if="!activeDrawerPing.avatar">
-                                                    <span class="w-[24px] h-[24px] rounded-full text-white font-bold text-[10px] flex items-center justify-center select-none"
-                                                          :class="activeDrawerPing.bg"
-                                                          x-text="activeDrawerPing.initials"></span>
-                                                </template>
-                                            </div>
-                                        </template>
-                                    </div>
-
-                                    <div class="bg-[#eaebed] rounded-[10px] px-3 py-2 text-[#1d2d35] max-w-[278px]">
-                                        <div class="flex items-center gap-1 text-[11.5px] leading-tight mb-0.5">
-                                            <span x-show="!msg.hideName" class="font-bold text-[#1d2d35]" x-text="activeDrawerPing.name"></span>
-                                            <span class="text-[#6d6a65] cursor-default" :title="msg.fullTime || ''" x-text="msg.time"></span>
-                                            <span class="text-[#6d6a65] font-bold tracking-tighter ml-0.5">•••</span>
-                                        </div>
-
-                                        <!-- Clickable Document Attachment Card -->
-                                        <template x-if="msg.file">
-                                            <div class="mt-1">
-                                                <div @click="openPingDoc(msg.file)"
-                                                     class="group cursor-pointer bg-white hover:bg-[#f9f8f6] border border-[#dcd8d0] rounded-[8px] p-2.5 flex items-start gap-2.5 transition-all shadow-2xs">
-                                                    <div class="w-[38px] h-[48px] rounded-[4px] border border-[#e5e2dc] bg-[#fbfaf8] overflow-hidden flex-shrink-0 flex items-center justify-center relative">
-                                                        <template x-if="msg.file.thumb">
-                                                            <img :src="msg.file.thumb" :alt="msg.file.name" class="w-full h-full object-cover">
-                                                        </template>
-                                                        <span class="absolute bottom-0 inset-x-0 bg-[#c84b31] text-white text-[8px] font-extrabold uppercase text-center leading-tight py-0.5">PDF</span>
-                                                    </div>
-                                                    <div class="min-w-0 flex-1">
-                                                        <div class="text-[13px] font-bold text-[#1b6ac9] group-hover:underline leading-snug break-words" x-text="msg.file.name"></div>
-                                                        <div class="text-[11.5px] text-[#6d6a65] mt-0.5" x-text="msg.file.size"></div>
-                                                        <div class="mt-1.5 flex items-center gap-2.5 text-[11.5px] font-semibold">
-                                                            <button type="button" @click.stop="openPingDoc(msg.file)" class="text-[#1b6ac9] hover:underline cursor-pointer">View document</button>
-                                                            <span class="text-[#c5c0b7]">•</span>
-                                                            <a :href="msg.file.url" :download="msg.file.name" @click.stop class="text-[#6d6a65] hover:text-[#1d2d35] hover:underline">Download</a>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <template x-if="msg.caption">
-                                                    <div class="text-[13px] leading-[1.35] text-[#1d2d35] mt-1.5" x-text="msg.caption"></div>
-                                                </template>
-                                            </div>
-                                        </template>
-
-                                        <!-- Clickable URL / Email / Text Message -->
-                                        <template x-if="!msg.file && msg.linkUrl">
-                                            <a :href="msg.linkUrl" target="_blank" rel="noopener noreferrer" class="text-[13.5px] leading-[1.35] text-[#1b6ac9] underline hover:opacity-80 break-all block" x-text="msg.text"></a>
-                                        </template>
-                                        <template x-if="!msg.file && msg.email">
-                                            <a :href="'mailto:' + msg.email" class="text-[13.5px] leading-[1.35] text-[#1b6ac9] underline hover:opacity-80 break-all block" x-text="msg.text"></a>
-                                        </template>
-                                        <template x-if="!msg.file && !msg.linkUrl && !msg.email">
-                                            <div class="text-[13.5px] leading-[1.35] text-[#1d2d35] break-words" x-text="msg.text"></div>
-                                        </template>
-                                    </div>
-                                </div>
-                            </template>
-
-                            <!-- Outgoing Message ('me') -->
-                            <template x-if="msg.sender === 'me'">
-                                <div class="flex items-start justify-end gap-2">
-                                    <div class="bg-white border border-[#ece9e2] rounded-[10px] px-3 py-2 text-[#1d2d35] max-w-[278px] shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-                                        <div class="flex items-center justify-end gap-1 text-[11.5px] leading-tight mb-0.5">
-                                            <span class="text-[#6d6a65] font-bold tracking-tighter mr-0.5">•••</span>
-                                            <span class="text-[#6d6a65] cursor-default" :title="msg.fullTime || ''" x-text="msg.time"></span>
-                                            <span x-show="idx === 0 || activeDrawerPing.messages[idx - 1].sender !== 'me'" class="font-bold text-[#1d2d35]">Me</span>
-                                        </div>
-
-                                        <template x-if="msg.file">
-                                            <div @click="openPingDoc(msg.file)"
-                                                 class="mt-1 group cursor-pointer bg-[#fbfaf8] hover:bg-[#f2f0ec] border border-[#dcd8d0] rounded-[8px] p-2.5 flex items-start gap-2.5 transition-all text-left">
-                                                <div class="w-[38px] h-[48px] rounded-[4px] border border-[#e5e2dc] bg-white overflow-hidden flex-shrink-0 flex items-center justify-center relative">
-                                                    <template x-if="msg.file.thumb">
-                                                        <img :src="msg.file.thumb" :alt="msg.file.name" class="w-full h-full object-cover">
+                                <!-- Incoming Message ('them') -->
+                                <template x-if="msg.sender === 'them'">
+                                    <div class="flex items-start gap-2">
+                                        <div class="w-[26px] flex-shrink-0 mt-0.5">
+                                            <template x-if="!msg.hideAvatar">
+                                                <div>
+                                                    <template x-if="activeDrawerPing.avatar">
+                                                        <img :src="activeDrawerPing.avatar" :alt="activeDrawerPing.name" class="w-[26px] h-[26px] rounded-full object-cover">
                                                     </template>
-                                                    <span class="absolute bottom-0 inset-x-0 bg-[#c84b31] text-white text-[8px] font-extrabold uppercase text-center leading-tight py-0.5">FILE</span>
+                                                    <template x-if="!activeDrawerPing.avatar">
+                                                        <span class="w-[26px] h-[26px] rounded-full text-white font-bold text-[10px] flex items-center justify-center select-none"
+                                                              :class="activeDrawerPing.bg"
+                                                              x-text="activeDrawerPing.initials"></span>
+                                                    </template>
                                                 </div>
-                                                <div class="min-w-0 flex-1">
-                                                    <div class="text-[13px] font-bold text-[#1b6ac9] group-hover:underline leading-snug break-words" x-text="msg.file.name"></div>
-                                                    <div class="text-[11.5px] text-[#6d6a65] mt-0.5" x-text="msg.file.size"></div>
-                                                    <div class="mt-1.5 flex items-center gap-2.5 text-[11.5px] font-semibold">
-                                                        <button type="button" @click.stop="openPingDoc(msg.file)" class="text-[#1b6ac9] hover:underline cursor-pointer">View document</button>
-                                                        <span class="text-[#c5c0b7]">•</span>
-                                                        <a :href="msg.file.url" :download="msg.file.name" @click.stop class="text-[#6d6a65] hover:text-[#1d2d35] hover:underline">Download</a>
-                                                    </div>
-                                                </div>
+                                            </template>
+                                        </div>
+
+                                        <div class="bg-[#e8ebf0] rounded-[12px] px-3 py-2 text-[#1d2d35] max-w-[295px]">
+                                            <div class="flex items-center gap-1.5 text-[11.5px] leading-tight mb-0.5">
+                                                <span x-show="!msg.hideName" class="font-bold text-[#1d2d35]" x-text="activeDrawerPing.name"></span>
+                                                <span class="text-[#6d6a65]" :title="msg.fullTime || ''" x-text="msg.time"></span>
                                             </div>
-                                        </template>
-                                        <template x-if="!msg.file">
-                                            <div class="text-[13.5px] leading-[1.35] text-[#1d2d35] break-words" x-text="msg.text"></div>
-                                        </template>
+                                            <div class="text-[13.5px] leading-[1.38] text-[#1d2d35] break-words whitespace-pre-wrap" x-text="msg.text"></div>
+                                        </div>
                                     </div>
+                                </template>
 
-                                    <div class="w-[24px] flex-shrink-0 mt-0.5">
-                                        <template x-if="idx === 0 || activeDrawerPing.messages[idx - 1].sender !== 'me'">
-                                            <img src="/uploads/avatars/22369668.png" alt="Me" class="w-[24px] h-[24px] rounded-full object-cover">
-                                        </template>
+                                <!-- Outgoing Message ('me') — High-Contrast White Bubble on Cool-Gray Canvas -->
+                                <template x-if="msg.sender === 'me'">
+                                    <div class="flex items-start justify-end gap-2">
+                                        <div class="bg-white rounded-[12px] px-3 py-2 text-[#1d2d35] max-w-[295px] shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                                            <div class="flex items-center justify-end gap-1.5 text-[11.5px] leading-tight mb-0.5">
+                                                <span class="text-[#6d6a65]" :title="msg.fullTime || ''" x-text="msg.time"></span>
+                                                <span x-show="!msg.hideName" class="font-bold text-[#1d2d35]">Me</span>
+                                            </div>
+                                            <template x-if="msg.file">
+                                                <div @click="openPingDoc(msg.file)" class="mt-1 cursor-pointer bg-[#f6f7f9] hover:bg-[#eceff3] border border-[#dfe3e8] rounded-[8px] p-2 text-left text-[12.5px] font-semibold text-[#1b6ac9]" x-text="msg.file.name"></div>
+                                            </template>
+                                            <template x-if="!msg.file">
+                                                <div class="text-[13.5px] leading-[1.38] text-[#1d2d35] break-words whitespace-pre-wrap" x-text="msg.text"></div>
+                                            </template>
+                                        </div>
+
+                                        <div class="w-[26px] flex-shrink-0 mt-0.5">
+                                            <template x-if="!msg.hideAvatar">
+                                                @if($authResolvedAvatar)
+                                                    <img src="{{ $authResolvedAvatar }}" alt="Me" class="w-[26px] h-[26px] rounded-full object-cover">
+                                                @else
+                                                    <span class="w-[26px] h-[26px] rounded-full bg-[#1d4ed8] text-white font-bold text-[10px] flex items-center justify-center select-none">{{ $authInitials }}</span>
+                                                @endif
+                                            </template>
+                                        </div>
                                     </div>
-                                </div>
-                            </template>
-                        </div>
-                    </template>
-
-                    <!-- Removed From Basecamp Notice (Nikhil Aneja match to media_1793328264963_cdb10dc9.png) -->
-                    <template x-if="activeDrawerPing && activeDrawerPing.removed">
-                        <div class="pt-3 pb-2 px-1 text-[13.5px] leading-[1.38] text-[#1d2d35]">
-                            <div class="font-bold text-[#1d2d35]">
-                                <span x-text="activeDrawerPing.name"></span> has been removed from Basecamp.
+                                </template>
                             </div>
-                            <div class="text-[#1d2d35] font-normal mt-0.5">
-                                You can see your past conversations, but you can’t send new pings.
-                            </div>
-                        </div>
-                    </template>
+                        </template>
+                    </div>
                 </div>
 
-                <!-- Bottom Input Box & Toolbar (Exact Match to ac5508bb.jpg & media_1793328264963_cdb10dc9.png) -->
-                <div class="px-3.5 pt-2 pb-2.5 border-t border-[#ece9e2] bg-[#fbfaf8]">
-                    <template x-if="!activeDrawerPing || !activeDrawerPing.removed">
-                        <div>
-                            <form @submit.prevent="sendDrawerPing()">
-                                <input id="drawer-ping-input"
-                                       type="text"
-                                       x-model="drawerMessageInput"
-                                       autocomplete="off"
-                                       class="w-full border-[1.5px] border-[#1b6ac9] rounded-[7px] bg-white px-3 py-2 text-[13.5px] text-[#1d2d35] focus:outline-none">
-                            </form>
+                <!-- Bottom Input Box & Toolbar -->
+                <div class="px-3.5 pt-2 pb-2.5 border-t border-[#e4e7ec] bg-white">
+                    <form @submit.prevent="sendDrawerPing()">
+                        <input id="drawer-ping-input"
+                               type="text"
+                               x-model="drawerMessageInput"
+                               autocomplete="off"
+                               placeholder="Type a Ping and press Enter..."
+                               class="w-full border-[1.5px] border-[#1b6ac9] rounded-[8px] bg-white px-3 py-2 text-[13.5px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none">
+                    </form>
 
-                            <div class="mt-2 flex items-center justify-between text-[#4a4640] px-0.5">
-                                <button type="button" @click="activeDrawerPing = null" class="p-1 hover:text-[#1d2d35] transition-colors cursor-pointer" title="Back">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6-6m-6 6l6 6"/>
-                                    </svg>
-                                </button>
+                    <div class="mt-2 flex items-center justify-between text-[#4a4640] px-0.5">
+                        <button type="button" @click="activeDrawerPing = null" class="p-1 hover:text-[#1d2d35] transition-colors cursor-pointer" title="Back">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6-6m-6 6l6 6"/>
+                            </svg>
+                        </button>
 
-                                <div class="flex items-center gap-3 text-[#4a4640]">
-                                    <button type="button" @click="drawerMessageInput += ' 😊'; document.getElementById('drawer-ping-input').focus()" class="hover:text-[#1d2d35] cursor-pointer" title="Emoji">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                            <circle cx="12" cy="12" r="10"/>
-                                            <path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/>
-                                            <line x1="9" y1="9" x2="9.01" y2="9" stroke-width="2.5" stroke-linecap="round"/>
-                                            <line x1="15" y1="9" x2="15.01" y2="9" stroke-width="2.5" stroke-linecap="round"/>
-                                        </svg>
-                                    </button>
-                                    <input id="drawer-ping-file-input" type="file" class="hidden" @change="attachDrawerPingFile($event)">
-                                    <button type="button" @click="document.getElementById('drawer-ping-file-input').click()" class="hover:text-[#1d2d35] cursor-pointer" title="Attach file">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
-                                        </svg>
-                                    </button>
-                                    <button type="button" @click="sendDrawerPing()" class="hover:text-[#1d2d35] cursor-pointer" title="Voice message">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
-                                        </svg>
-                                    </button>
-                                    <button type="button" @click="sendDrawerPing()" class="hover:text-[#1d2d35] font-serif font-bold text-[14px] underline decoration-2 cursor-pointer" title="Formatting">
-                                        A
-                                    </button>
-                                    <button type="button" @click="pingsModal = false; activeDrawerPing = null" class="hover:text-[#1d2d35] cursor-pointer" title="Close">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                                        </svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </template>
-                    <template x-if="activeDrawerPing && activeDrawerPing.removed">
-                        <div class="flex items-center justify-between text-[#4a4640] px-0.5 py-0.5">
-                            <button type="button" @click="activeDrawerPing = null" class="p-1 hover:text-[#1d2d35] transition-colors cursor-pointer" title="Back">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6-6m-6 6l6 6"/>
+                        <div class="flex items-center gap-3 text-[#4a4640]">
+                            <button type="button" @click="drawerMessageInput += ' 😊'; document.getElementById('drawer-ping-input').focus()" class="hover:text-[#1d2d35] cursor-pointer" title="Emoji">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <path stroke-linecap="round" d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                                    <line x1="9" y1="9" x2="9.01" y2="9" stroke-width="2.5" stroke-linecap="round"/>
+                                    <line x1="15" y1="9" x2="15.01" y2="9" stroke-width="2.5" stroke-linecap="round"/>
                                 </svg>
                             </button>
-                            <button type="button" @click="pingsModal = false; activeDrawerPing = null" class="p-1 hover:text-[#1d2d35] transition-colors cursor-pointer" title="Close">
+                            <input id="drawer-ping-file-input" type="file" class="hidden" @change="attachDrawerPingFile($event)">
+                            <button type="button" @click="document.getElementById('drawer-ping-file-input').click()" class="hover:text-[#1d2d35] cursor-pointer" title="Attach file">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                                </svg>
+                            </button>
+                            <button type="button" @click="sendDrawerPing()" class="px-2.5 py-0.5 rounded-[5px] bg-[#1b6ac9] hover:bg-[#1557a8] text-white text-[12px] font-semibold cursor-pointer" title="Send Ping">
+                                Send
+                            </button>
+                            <button type="button" @click="pingsModal = false; activeDrawerPing = null" class="hover:text-[#1d2d35] cursor-pointer" title="Close">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                                 </svg>
                             </button>
                         </div>
-                    </template>
+                    </div>
                 </div>
             </div>
 
             <!-- ========================================================================= -->
-            <!-- VIEW A2: ALL PINGS LIST INSIDE DRAWER (media_1793276095268_161db0ec.jpg)  -->
+            <!-- VIEW A2: ALL PINGS LIST INSIDE DRAWER (Ordered Strictly Latest Date DESC) -->
             <!-- ========================================================================= -->
-            <div x-show="allPingsView && !activeDrawerPing" x-cloak class="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <div x-show="allPingsView && !activeDrawerPing" x-cloak class="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#f6f7f9]">
                 <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-2 pb-4">
-                    <!-- Sub-header: All Pings & View archived pings -->
-                    <div class="flex items-baseline justify-between pb-3 border-b border-[#ece9e2]">
-                        <h3 class="text-[16px] font-bold text-[#1d2d35]">All Pings</h3>
-                        <a href="{{ route('my.pings') }}" class="text-[12px] text-[#6d6a65] hover:text-[#1d2d35] hover:underline">View archived pings</a>
+                    <!-- Sub-header: All Pings & View archived pings pill -->
+                    <div class="flex items-center justify-between pb-3">
+                        <h3 class="text-[19px] font-extrabold text-[#1d2d35] tracking-tight" x-text="showArchivedPings ? 'Archived Pings' : 'All Pings'">All Pings</h3>
+                        <button type="button"
+                                @click="showArchivedPings = !showArchivedPings"
+                                class="px-2.5 py-1 rounded-[6px] bg-[#e8ebf0] hover:bg-[#dde1e8] text-[12px] font-medium text-[#1d2d35] transition-colors cursor-pointer"
+                                x-text="showArchivedPings ? 'Back to All Pings' : 'View archived pings'">
+                            View archived pings
+                        </button>
                     </div>
 
-                    <!-- Section: Previously seen -->
-                    <h4 class="text-[12px] font-bold text-[#1d2d35] mt-3.5 mb-2">Previously seen</h4>
+                    <h4 class="text-[12.5px] font-bold text-[#1d2d35] mt-1 mb-2" x-text="showArchivedPings ? 'Older / inactive conversations' : 'Previously seen'">Previously seen</h4>
 
-                    <div class="space-y-1">
+                    <!-- Active / Recent Pings (ordered by latest message created_at DESC) -->
+                    <div x-show="!showArchivedPings" class="space-y-0.5">
                         @forelse($navAllPingThreads as $ap)
-                        <a href="{{ route('my.pings.show', $ap->id) }}"
-                           @click.prevent="openDrawerPing({{ $ap->id }})"
-                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from(strtolower($ap->name . ' ' . $ap->snippet), JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(pingFilter.toLowerCase())"
-                           class="flex items-start gap-2.5 py-2 px-1.5 -mx-1.5 rounded-lg hover:bg-[#f2f0ec] transition-colors cursor-pointer group">
-                            <div class="flex-shrink-0 mt-0.5">
-                                @if($ap->avatar)
-                                    <img src="{{ $ap->avatar }}" alt="{{ $ap->name }}" class="w-[34px] h-[34px] rounded-full object-cover">
-                                @else
-                                    <span class="w-[34px] h-[34px] rounded-full {{ $ap->bg }} text-white font-bold text-[13px] flex items-center justify-center select-none">{{ $ap->initials }}</span>
-                                @endif
+                        <div x-show="!archivedPingIds.includes({{ $ap->id }}) && (!pingFilter || {{ \Illuminate\Support\Js::from(strtolower($ap->name . ' ' . $ap->snippet), JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(pingFilter.toLowerCase()))"
+                             class="relative group rounded-[8px] hover:bg-[#e8ebf0] transition-colors">
+                            <a href="{{ route('my.pings.show', $ap->id) }}"
+                               @click.prevent="openDrawerPing({{ $ap->id }})"
+                               class="flex items-start gap-3 py-2.5 px-2 cursor-pointer">
+                                <div class="flex-shrink-0 mt-0.5">
+                                    @if($ap->avatar)
+                                        <img src="{{ $ap->avatar }}" alt="{{ $ap->name }}" class="w-[38px] h-[38px] rounded-full object-cover">
+                                    @else
+                                        <span class="w-[38px] h-[38px] rounded-full {{ $ap->bg }} text-white font-bold text-[14px] flex items-center justify-center select-none">{{ $ap->initials }}</span>
+                                    @endif
+                                </div>
+                                <div class="flex-1 min-w-0 pr-6">
+                                    <p class="text-[13.5px] font-bold text-[#1d2d35] leading-snug truncate">{{ $ap->name }}</p>
+                                    <p class="text-[13px] text-[#334155] leading-[1.32] truncate mt-0.5">{{ $ap->snippet }}</p>
+                                    <p class="text-[11.5px] text-[#6d6a65] mt-0.5">{{ $ap->date }}</p>
+                                </div>
+                            </a>
+                            <div class="absolute right-2 top-3" @click.outside="if (pingRowMenuId === {{ $ap->id }}) pingRowMenuId = null">
+                                <button type="button"
+                                        @click.prevent.stop="pingRowMenuId = (pingRowMenuId === {{ $ap->id }} ? null : {{ $ap->id }})"
+                                        :class="pingRowMenuId === {{ $ap->id }} ? '!opacity-100' : ''"
+                                        title="More actions"
+                                        class="w-7 h-7 rounded-full bg-white/95 hover:bg-white border border-[#dfe3e8] shadow-2xs flex items-center justify-center text-[#1d2d35] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg>
+                                </button>
+                                <div x-show="pingRowMenuId === {{ $ap->id }}" x-cloak class="absolute right-0 top-8 z-50 w-[160px] bg-white rounded-[8px] border border-[#dfe3e8] shadow-lg py-1 text-[13px]">
+                                    <a href="{{ route('my.pings.show', $ap->id) }}" class="block px-3 py-1.5 text-[#1d2d35] hover:bg-[#f2f4f7]">Open full page</a>
+                                    <button type="button" @click.stop="archivedPingIds.push({{ $ap->id }}); pingRowMenuId = null" class="w-full text-left px-3 py-1.5 text-[#1d2d35] hover:bg-[#f2f4f7] cursor-pointer">Archive ping</button>
+                                </div>
                             </div>
-                            <div class="flex-1 min-w-0">
-                                <p class="text-[13.5px] font-bold text-[#1d2d35] leading-snug truncate">{{ $ap->name }}</p>
-                                <p class="text-[13px] text-[#1d2d35] leading-[1.3] truncate mt-0.5">{{ $ap->snippet }}</p>
-                                <p class="text-[11.5px] text-[#6d6a65] mt-0.5">{{ $ap->date }}</p>
-                            </div>
-                        </a>
+                        </div>
                         @empty
                         <p class="py-6 text-center text-[13px] text-[#6d6a65]">No private Pings yet. Start a conversation from <a href="{{ route('my.pings') }}" class="text-[#1b6ac9] underline">All Pings</a>.</p>
                         @endforelse
                     </div>
+
+                    <!-- Archived / Older Pings View -->
+                    <div x-show="showArchivedPings" x-cloak class="space-y-0.5">
+                        @forelse($navArchivedPingThreads as $ap)
+                        <a href="{{ route('my.pings.show', $ap->id) }}"
+                           @click.prevent="openDrawerPing({{ $ap->id }})"
+                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from(strtolower($ap->name . ' ' . $ap->snippet), JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(pingFilter.toLowerCase())"
+                           class="flex items-start gap-3 py-2.5 px-2 rounded-[8px] hover:bg-[#e8ebf0] transition-colors cursor-pointer">
+                            <div class="flex-shrink-0 mt-0.5">
+                                @if($ap->avatar)
+                                    <img src="{{ $ap->avatar }}" alt="{{ $ap->name }}" class="w-[38px] h-[38px] rounded-full object-cover opacity-80">
+                                @else
+                                    <span class="w-[38px] h-[38px] rounded-full {{ $ap->bg }} text-white font-bold text-[14px] flex items-center justify-center select-none opacity-80">{{ $ap->initials }}</span>
+                                @endif
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-[13.5px] font-bold text-[#1d2d35] leading-snug truncate">{{ $ap->name }}</p>
+                                <p class="text-[13px] text-[#334155] leading-[1.32] truncate mt-0.5">{{ $ap->snippet }}</p>
+                                <p class="text-[11.5px] text-[#6d6a65] mt-0.5">{{ $ap->date }}</p>
+                            </div>
+                        </a>
+                        @empty
+                        <p class="py-6 text-center text-[13px] text-[#6d6a65]">No archived Pings. <a href="{{ route('my.pings') }}" class="text-[#1b6ac9] underline">Browse full directory</a></p>
+                        @endforelse
+                    </div>
                 </div>
 
-                <!-- Sticky Bottom Bar for All Pings: ← | Filter... | ✕ (media_1793276095268_161db0ec.jpg) -->
-                <div class="px-3.5 py-2 border-t border-[#e5e2dc] bg-[#fbfaf8] flex items-center gap-2.5 flex-shrink-0">
-                    <button type="button" @click="allPingsView = false" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] transition-colors cursor-pointer" title="Back">
+                <!-- Sticky Bottom Bar for All Pings: ← | Filter... | ✕ -->
+                <div class="px-3.5 py-2 border-t border-[#e4e7ec] bg-white flex items-center gap-2.5 flex-shrink-0">
+                    <button type="button" @click="allPingsView = false; showArchivedPings = false" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] transition-colors cursor-pointer" title="Back">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6-6m-6 6l6 6"/>
                         </svg>
@@ -2377,7 +2466,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                            x-model="pingFilter"
                            placeholder="Filter..."
                            class="flex-1 min-w-0 px-3 py-1 bg-white border border-[#d8d4cc] rounded-[6px] text-[13px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none focus:border-[#1b6ac9]">
-                    <button type="button" @click="pingsModal = false; allPingsView = false" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] transition-colors cursor-pointer" title="Close">
+                    <button type="button" @click="pingsModal = false; allPingsView = false; showArchivedPings = false" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] transition-colors cursor-pointer" title="Close">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
@@ -2386,48 +2475,48 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             </div>
 
             <!-- ========================================================================= -->
-            <!-- VIEW B: DEFAULT PINGS & NOTIFICATIONS LIST                                -->
+            <!-- VIEW B: DEFAULT PINGS & NOTIFICATIONS LIST (1:1 Basecamp 5 Match)         -->
             <!-- ========================================================================= -->
-            <!-- Scrollable Content -->
-            <div x-show="!activeDrawerPing && !allPingsView" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 space-y-4">
+            <div x-show="!activeDrawerPing && !allPingsView" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-5 space-y-4 bg-[#f6f7f9]">
                 
-                <!-- 1. Ping someone -->
+                <!-- 1. Ping someone (15 most recent Ping conversations, horizontal swipe strip) -->
                 <div class="space-y-2 pt-1">
                     <div class="flex items-center justify-between">
-                        <h4 class="text-[12.5px] font-bold text-[#1d2d35]">Ping someone</h4>
-                        <a href="{{ route('my.pings') }}" @click.prevent="allPingsView = true" class="text-[12px] text-[#6d6a65] underline hover:text-[#1d2d35] cursor-pointer">View all Pings</a>
+                        <h4 class="text-[13px] font-bold text-[#1d2d35]">Ping someone</h4>
+                        <a href="{{ route('my.pings') }}" @click.prevent="allPingsView = true; showArchivedPings = false" class="text-[12.5px] text-[#5c6570] hover:text-[#1d2d35] hover:underline cursor-pointer">View all Pings</a>
                     </div>
 
-                    <!-- Horizontal 8-Circle Row -->
-                    <div class="grid grid-cols-8 gap-1 pt-0.5 text-center">
-                        <!-- + Ping / × Ping Toggle -->
+                    <!-- Horizontal Scrollable Circle Strip (+ Ping + up to 15 recent partners) -->
+                    <div class="flex items-start gap-2 pt-0.5 overflow-x-auto bc-no-scrollbar pb-1">
+                        <!-- + Ping / × Ping Toggle (Dashed Blue Circle) -->
                         <button type="button"
                                 @click="newPingInputOpen = !newPingInputOpen; newPingDropdownOpen = false; if (newPingInputOpen) { $nextTick(() => $refs.newPingSearchInput?.focus()); } else { newPingQuery = ''; newPingSelectedUser = null; }"
-                                class="flex flex-col items-center gap-1 group cursor-pointer focus:outline-none">
-                            <span class="w-[36px] h-[36px] rounded-full border border-dashed border-[#4a90e2] bg-white flex items-center justify-center text-[#1b6ac9] group-hover:bg-blue-50 transition-colors leading-none">
+                                class="flex flex-col items-center gap-1 w-[44px] shrink-0 group cursor-pointer focus:outline-none">
+                            <span :class="newPingInputOpen ? 'bg-[#dbeafe] border-[#3b82f6] border-solid' : 'bg-white border-dashed border-[#3b82f6]'"
+                                  class="w-[40px] h-[40px] rounded-full border-[1.5px] flex items-center justify-center text-[#1b6ac9] group-hover:bg-[#eff6ff] transition-colors leading-none">
                                 <span x-show="!newPingInputOpen" class="text-[20px] font-normal leading-none">+</span>
-                                <svg x-show="newPingInputOpen" x-cloak class="w-3.5 h-3.5 text-[#1b6ac9]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <svg x-show="newPingInputOpen" x-cloak class="w-4 h-4 text-[#1b6ac9]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                                 </svg>
                             </span>
-                            <span class="text-[11px] text-[#1b6ac9] truncate w-full">Ping</span>
+                            <span class="text-[11px] text-[#1b6ac9] font-medium truncate w-full text-center">Ping</span>
                         </button>
 
                         @foreach($navQuickPingUsers as $qp)
                         @php $qpFirst = explode(' ', trim($qp->name))[0]; @endphp
-                        <a href="{{ route('my.pings.show', $qp->id) }}" @click.prevent="openDrawerPing({{ $qp->id }})" class="flex flex-col items-center gap-1 group cursor-pointer" title="{{ $qp->name }}">
+                        <a href="{{ route('my.pings.show', $qp->id) }}" @click.prevent="openDrawerPing({{ $qp->id }})" class="flex flex-col items-center gap-1 w-[44px] shrink-0 group cursor-pointer" title="{{ $qp->name }}">
                             @if(!empty($qp->avatar))
-                                <img src="{{ $qp->avatar }}" alt="{{ $qp->name }}" class="w-[36px] h-[36px] rounded-full object-cover group-hover:opacity-90 transition-opacity">
+                                <img src="{{ $qp->avatar }}" alt="{{ $qp->name }}" class="w-[40px] h-[40px] rounded-full object-cover group-hover:opacity-90 transition-opacity">
                             @else
-                                <span class="w-[36px] h-[36px] rounded-full {{ $qp->bg }} text-white font-bold text-[13px] flex items-center justify-center group-hover:opacity-90 transition-opacity">{{ $qp->initials }}</span>
+                                <span class="w-[40px] h-[40px] rounded-full {{ $qp->bg }} text-white font-bold text-[14px] flex items-center justify-center group-hover:opacity-90 transition-opacity">{{ $qp->initials }}</span>
                             @endif
-                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">{{ $qpFirst }}</span>
+                            <span class="text-[11px] text-[#5c6570] group-hover:text-[#1d2d35] truncate w-full text-center">{{ $qpFirst }}</span>
                         </a>
                         @endforeach
                     </div>
 
-                    <!-- Inline "Start a private chat..." + "Ping 'em" Row (Matches media_1793338267392_3e0f38da.jpg) -->
-                    <div x-show="newPingInputOpen" x-cloak class="pt-1.5 relative" @click.outside="newPingDropdownOpen = false">
+                    <!-- Inline "Start a private chat..." + "Ping 'em" Row -->
+                    <div x-show="newPingInputOpen" x-cloak class="pt-1 relative" @click.outside="newPingDropdownOpen = false">
                         <div class="flex items-center gap-1.5">
                             <div class="flex-1 min-w-0 relative">
                                 <input type="text"
@@ -2438,36 +2527,39 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                        @keydown.enter.prevent="submitNewPingDrawer()"
                                        @keydown.escape.prevent="newPingInputOpen = false; newPingDropdownOpen = false"
                                        placeholder="Start a private chat..."
-                                       class="w-full h-[35px] px-2.5 bg-white border border-[#1b6ac9] ring-2 ring-[#1b6ac9]/25 rounded-[6px] text-[13px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none focus:border-[#1b6ac9]">
+                                       class="w-full h-[36px] px-3 bg-white border-[1.5px] border-[#1b6ac9] ring-2 ring-[#1b6ac9]/20 rounded-[7px] text-[13px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none">
 
-                                <!-- Autocomplete Suggestions Popover -->
+                                <!-- Full-Directory Autocomplete Suggestions Popover -->
                                 <div x-show="newPingDropdownOpen && newPingQuery.trim().length > 0"
                                      x-cloak
-                                     class="absolute left-0 right-0 top-full mt-1 bg-white border border-[#d8d4cc] rounded-[8px] shadow-lg max-h-[210px] overflow-y-auto z-50 py-1">
-                                    <template x-for="person in newPingDirectory.filter(p => p.name.toLowerCase().includes(newPingQuery.trim().toLowerCase()))" :key="person.id">
+                                     class="absolute left-0 right-0 top-full mt-1 bg-white border border-[#dfe3e8] rounded-[8px] shadow-xl max-h-[240px] overflow-y-auto z-50 py-1">
+                                    <template x-for="person in filteredPingDirectory()" :key="person.id">
                                         <button type="button"
                                                 @click="selectNewPingPerson(person)"
-                                                class="w-full px-2.5 py-1.5 flex items-center gap-2 text-left hover:bg-[#f2f0ec] transition-colors cursor-pointer">
+                                                class="w-full px-3 py-1.5 flex items-center gap-2.5 text-left hover:bg-[#f2f4f7] transition-colors cursor-pointer">
                                             <template x-if="person.avatar">
-                                                <img :src="person.avatar" :alt="person.name" class="w-6 h-6 rounded-full object-cover flex-shrink-0">
+                                                <img :src="person.avatar" :alt="person.name" class="w-7 h-7 rounded-full object-cover flex-shrink-0">
                                             </template>
                                             <template x-if="!person.avatar">
-                                                <span class="w-6 h-6 rounded-full text-white font-bold text-[10px] flex items-center justify-center flex-shrink-0"
+                                                <span class="w-7 h-7 rounded-full text-white font-bold text-[11px] flex items-center justify-center flex-shrink-0"
                                                       :class="person.bg"
                                                       x-text="person.initials"></span>
                                             </template>
                                             <div class="min-w-0 flex-1">
-                                                <div class="text-[12.5px] font-bold text-[#1d2d35] truncate" x-text="person.name"></div>
-                                                <div class="text-[10.5px] text-[#6d6a65] truncate" x-text="person.role"></div>
+                                                <div class="text-[13px] font-bold text-[#1d2d35] truncate" x-text="person.name"></div>
+                                                <div class="text-[11px] text-[#6d6a65] truncate" x-text="person.role || person.email"></div>
                                             </div>
                                         </button>
                                     </template>
+                                    <div x-show="filteredPingDirectory().length === 0" class="px-3 py-2 text-[12.5px] text-[#6d6a65]">
+                                        No matching people found.
+                                    </div>
                                 </div>
                             </div>
 
                             <button type="button"
                                     @click="submitNewPingDrawer()"
-                                    class="h-[35px] px-3 rounded-[6px] bg-[#1b6ac9] hover:bg-[#1557a8] text-white font-semibold text-[13px] whitespace-nowrap transition-colors cursor-pointer flex-shrink-0">
+                                    class="h-[36px] px-3.5 rounded-[7px] bg-[#1b6ac9] hover:bg-[#1557a8] text-white font-semibold text-[13px] whitespace-nowrap transition-colors cursor-pointer flex-shrink-0">
                                 Ping ’em
                             </button>
                         </div>
@@ -2475,45 +2567,33 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 </div>
 
                 <!-- 2. Recently Bubbled Up -->
-                <div class="space-y-1.5 pt-1" x-show="bubbledItems.length > 0">
-                    <h4 class="text-[12.5px] font-bold text-[#1d2d35]">Recently Bubbled Up</h4>
+                <div class="space-y-1.5 pt-1" x-show="bubbledItems.length > 0" x-cloak>
+                    <h4 class="text-[13px] font-bold text-[#1d2d35]">Recently Bubbled Up</h4>
 
                     <template x-for="(bItem, bIdx) in bubbledItems" :key="bItem.id">
                         <a :href="bItem.url"
                            x-show="!pingFilter || (bItem.title + ' ' + (bItem.snippet || '') + ' ' + bItem.meta).toLowerCase().includes(pingFilter.toLowerCase())"
-                           class="flex items-start gap-2.5 py-1.5 px-1.5 -mx-1.5 rounded-lg hover:bg-[#e8e6e1] transition-colors group relative">
-                            <!-- Avatar -->
+                           class="flex items-start gap-2.5 py-2 px-2 -mx-2 rounded-[8px] hover:bg-[#e8ebf0] transition-colors group relative">
                             <div class="relative flex-shrink-0 mt-0.5">
-                                <span class="w-[34px] h-[34px] rounded-full text-white font-bold text-[13px] flex items-center justify-center"
+                                <span class="w-[36px] h-[36px] rounded-full text-white font-bold text-[13px] flex items-center justify-center"
                                       :class="bItem.bg"
                                       x-text="bItem.initials"></span>
-                                <template x-if="bItem.badge_type === 'file'">
-                                    <span class="absolute -top-0.5 -right-0.5 w-[15px] h-[15px] rounded-full bg-[#e39600] border-[1.5px] border-white flex items-center justify-center text-white">
-                                        <svg class="w-2 h-2 fill-current" viewBox="0 0 16 16"><path d="M4 1h5.5L13 4.5V14a1 1 0 01-1 1H4a1 1 0 01-1-1V2a1 1 0 011-1z"/></svg>
-                                    </span>
-                                </template>
-                                <template x-if="bItem.badge_type === 'message'">
-                                    <span class="absolute -top-0.5 -right-0.5 w-[15px] h-[15px] rounded-full bg-[#4a90e2] border-[1.5px] border-white flex items-center justify-center text-white">
-                                        <svg class="w-2 h-2 fill-current" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                                    </span>
-                                </template>
+                                <span class="absolute -top-0.5 -right-0.5 w-[15px] h-[15px] rounded-full bg-[#1b6ac9] border-[1.5px] border-[#f6f7f9] flex items-center justify-center text-white">
+                                    <svg class="w-2 h-2 fill-current" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                                </span>
                             </div>
-
-                            <!-- Text Content -->
                             <div class="flex-1 min-w-0">
-                                <p class="text-[13px] font-bold text-[#1d2d35] leading-snug truncate" x-text="bItem.title"></p>
+                                <p class="text-[13.5px] font-bold text-[#1d2d35] leading-snug truncate" x-text="bItem.title"></p>
                                 <template x-if="bItem.snippet">
-                                    <p class="text-[12.5px] text-[#1d2d35] leading-[1.3] line-clamp-2 mt-0.5" x-text="bItem.snippet"></p>
+                                    <p class="text-[12.5px] text-[#334155] leading-[1.32] line-clamp-2 mt-0.5" x-text="bItem.snippet"></p>
                                 </template>
                                 <p class="text-[11.5px] text-[#6d6a65] mt-0.5 truncate" x-text="bItem.meta"></p>
                             </div>
-
-                            <!-- Blue Checkmark Circle -->
                             <div class="flex-shrink-0 self-center pl-1">
                                 <button type="button"
                                         @click.prevent.stop="dismissBubbled(bIdx)"
                                         title="Mark done"
-                                        class="w-[18px] h-[18px] rounded-full bg-[#1b6ac9] hover:bg-[#1557a8] text-white inline-flex items-center justify-center cursor-pointer transition-colors">
+                                        class="w-[20px] h-[20px] rounded-full bg-[#1b6ac9] hover:bg-[#1557a8] text-white inline-flex items-center justify-center cursor-pointer transition-colors">
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                                     </svg>
@@ -2523,149 +2603,193 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     </template>
                 </div>
 
-                <!-- 3. New for you -->
-                <div class="space-y-1 pt-1">
-                    <div class="flex items-center justify-between pb-1">
-                        <h4 class="text-[12.5px] font-bold text-[#c25e00]">New for you</h4>
-                        <button type="button" @click="markAllNotificationsRead()" class="text-[12px] text-[#6d6a65] underline hover:text-[#1d2d35] cursor-pointer">Mark all read</button>
-                    </div>
-
-                    <template x-for="(nItem, nIdx) in newForYouList" :key="nItem.id">
-                        <a :href="nItem.url"
-                           @click="markNotificationRead(nItem)"
-                           x-show="!pingFilter || (nItem.title + ' ' + nItem.meta + ' ' + (nItem.snippet || '')).toLowerCase().includes(pingFilter.toLowerCase())"
-                           class="flex items-start gap-2.5 py-2 px-1.5 -mx-1.5 rounded-lg hover:bg-[#e8e6e1] transition-colors group relative">
-                            <!-- Avatar with Sub-badge -->
-                            <div class="relative flex-shrink-0 mt-0.5">
-                                <span class="w-[34px] h-[34px] rounded-full text-white font-bold text-[13px] flex items-center justify-center"
-                                      :class="nItem.bg"
-                                      x-text="nItem.initials"></span>
-                                <template x-if="nItem.badge_type === 'file'">
-                                    <span class="absolute -top-0.5 -right-0.5 w-[15px] h-[15px] rounded-full bg-[#e39600] border-[1.5px] border-white flex items-center justify-center text-white">
-                                        <svg class="w-2 h-2 fill-current" viewBox="0 0 16 16"><path d="M4 1h5.5L13 4.5V14a1 1 0 01-1 1H4a1 1 0 01-1-1V2a1 1 0 011-1z"/></svg>
-                                    </span>
-                                </template>
-                                <template x-if="nItem.badge_type !== 'file'">
-                                    <span class="absolute -top-0.5 -right-0.5 w-[15px] h-[15px] rounded-full bg-[#4a90e2] border-[1.5px] border-white flex items-center justify-center text-white">
-                                        <svg class="w-2 h-2 fill-current" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                                    </span>
-                                </template>
+                <!-- 3. New for you (Unread section OR Basecamp 5 '✨ Nothing new for you.' card) -->
+                <div class="space-y-1">
+                    <template x-if="unreadNotifItems.length > 0">
+                        <div>
+                            <div class="flex items-center justify-between pb-1.5">
+                                <h4 class="text-[13px] font-bold text-[#1d2d35]">New for you</h4>
+                                <button type="button" @click="markAllNotificationsRead()" class="text-[12.5px] text-[#5c6570] hover:text-[#1d2d35] hover:underline cursor-pointer">Mark all read</button>
                             </div>
 
-                            <!-- Item Details -->
-                            <div class="flex-1 min-w-0">
-                                <p class="text-[13px] font-bold text-[#1d2d35] leading-snug truncate" x-text="nItem.title"></p>
-                                <template x-if="nItem.snippet">
-                                    <p class="text-[12.5px] text-[#1d2d35] leading-[1.3] line-clamp-2 mt-0.5" x-text="nItem.snippet"></p>
-                                </template>
-                                <p class="text-[11.5px] text-[#6d6a65] mt-0.5 truncate" x-text="nItem.meta"></p>
-                            </div>
+                            <template x-for="nItem in unreadNotifItems" :key="nItem.id">
+                                <div class="relative group rounded-[8px] hover:bg-[#e8ebf0] transition-colors">
+                                    <a :href="nItem.url"
+                                       @click="markNotificationRead(nItem)"
+                                       class="flex items-start gap-2.5 py-2 px-2">
+                                        <div class="relative flex-shrink-0 mt-0.5">
+                                            <template x-if="nItem.avatar">
+                                                <img :src="nItem.avatar" :alt="nItem.initials" class="w-[36px] h-[36px] rounded-full object-cover">
+                                            </template>
+                                            <template x-if="!nItem.avatar">
+                                                <span class="w-[36px] h-[36px] rounded-full text-white font-bold text-[13px] flex items-center justify-center" :class="nItem.bg" x-text="nItem.initials"></span>
+                                            </template>
+                                            <span :class="nItem.badge_type === 'file' ? 'bg-[#e39600]' : (nItem.badge_type === 'task' ? 'bg-[#2ea44f]' : 'bg-[#4a90e2]')"
+                                                  class="absolute -top-0.5 -right-0.5 w-[15px] h-[15px] rounded-full border-[1.5px] border-[#f6f7f9] flex items-center justify-center text-white">
+                                                <svg class="w-2 h-2 fill-current" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                                            </span>
+                                        </div>
+                                        <div class="flex-1 min-w-0 pr-5">
+                                            <p class="text-[13.5px] font-bold text-[#1d2d35] leading-snug truncate" x-text="nItem.title"></p>
+                                            <template x-if="nItem.snippet">
+                                                <p class="text-[12.5px] text-[#334155] leading-[1.32] line-clamp-2 mt-0.5" x-text="nItem.snippet"></p>
+                                            </template>
+                                            <p class="text-[11.5px] text-[#6d6a65] mt-0.5 truncate" x-text="nItem.meta"></p>
+                                        </div>
+                                        <span class="w-2.5 h-2.5 rounded-full bg-[#e53935] inline-block flex-shrink-0 mt-2"></span>
+                                    </a>
 
-                            <!-- Right: Hover "Bubble up..." Button + Unread Red Dot (Matches media_1793335664784_076d294b.jpg) -->
-                            <div class="flex items-center gap-1.5 flex-shrink-0 self-center pl-1 relative">
-                                <button type="button"
-                                        @click.prevent.stop="bubbleMenuKey = (bubbleMenuKey === nItem.id ? null : nItem.id)"
-                                        :class="bubbleMenuKey === nItem.id ? '!opacity-100' : ''"
-                                        title="Bubble up..."
-                                        class="w-[26px] h-[26px] rounded-[5px] bg-white hover:bg-[#f9f8f6] border border-[#e5e2dc] shadow-[0_1px_2px_rgba(0,0,0,0.08)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                                    <svg class="w-[15px] h-[15px] text-[#1b6ac9] fill-current" viewBox="0 0 20 20">
-                                        <circle cx="8" cy="10" r="4.2"/>
-                                        <circle cx="15" cy="5.5" r="1.7"/>
-                                        <circle cx="15" cy="14" r="2.7"/>
-                                    </svg>
-                                </button>
+                                    <!-- Right Hover / Touch Action Controls: Bubble up + ••• More actions -->
+                                    <div class="absolute right-2 top-2 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                                         :class="(bubbleMenuKey === nItem.id || moreNotifMenuKey === nItem.id) ? '!opacity-100' : ''">
+                                        <button type="button"
+                                                @click.prevent.stop="moreNotifMenuKey = null; bubbleMenuKey = (bubbleMenuKey === nItem.id ? null : nItem.id)"
+                                                title="Bubble up..."
+                                                class="w-[28px] h-[28px] rounded-full bg-white hover:bg-[#f2f4f7] border border-[#dfe3e8] shadow-xs flex items-center justify-center cursor-pointer">
+                                            <svg class="w-[15px] h-[15px] text-[#1b6ac9] fill-current" viewBox="0 0 20 20">
+                                                <circle cx="8" cy="10" r="4.2"/><circle cx="15" cy="5.5" r="1.7"/><circle cx="15" cy="14" r="2.7"/>
+                                            </svg>
+                                        </button>
+                                        <button type="button"
+                                                @click.prevent.stop="bubbleMenuKey = null; moreNotifMenuKey = (moreNotifMenuKey === nItem.id ? null : nItem.id)"
+                                                title="More actions..."
+                                                class="w-[28px] h-[28px] rounded-full bg-white hover:bg-[#f2f4f7] border border-[#dfe3e8] shadow-xs flex items-center justify-center text-[#1d2d35] cursor-pointer">
+                                            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg>
+                                        </button>
+                                    </div>
 
-                                <!-- Bubble up... Options Popover -->
-                                <div x-show="bubbleMenuKey === nItem.id"
-                                     x-cloak
-                                     @click.outside="bubbleMenuKey = null"
-                                     @click.prevent.stop
-                                     class="absolute right-0 top-[calc(100%+4px)] z-50 w-[168px] bg-white rounded-[8px] border border-[#e5e2dc] shadow-[0_8px_24px_rgba(0,0,0,0.16)] py-1.5 text-left text-[13px]">
-                                    <div class="px-3 py-1 text-[11.5px] font-bold text-[#6d6a65] border-b border-[#ece9e2] mb-1">Bubble up...</div>
-                                    <button type="button" @click.prevent.stop="bubbleUpFromNew(nIdx)" class="w-full text-left px-3 py-1.5 hover:bg-[#1b6ac9] hover:text-white text-[#1d2d35] font-semibold cursor-pointer">Bubble up now</button>
-                                    <button type="button" @click.prevent.stop="bubbleUpFromNew(nIdx)" class="w-full text-left px-3 py-1.5 hover:bg-[#1b6ac9] hover:text-white text-[#1d2d35] cursor-pointer">Tomorrow</button>
-                                    <button type="button" @click.prevent.stop="bubbleUpFromNew(nIdx)" class="w-full text-left px-3 py-1.5 hover:bg-[#1b6ac9] hover:text-white text-[#1d2d35] cursor-pointer">Next week</button>
-                                    <button type="button" @click.prevent.stop="bubbleUpFromNew(nIdx)" class="w-full text-left px-3 py-1.5 hover:bg-[#1b6ac9] hover:text-white text-[#1d2d35] cursor-pointer">In a month</button>
+                                    <!-- Bubble this up... Popover (Basecamp 5 Radio + Schedule Times) -->
+                                    <div x-show="bubbleMenuKey === nItem.id" x-cloak @click.outside="bubbleMenuKey = null" @click.prevent.stop
+                                         class="absolute right-2 top-10 z-50 w-[238px] bg-white rounded-[10px] border border-[#dfe3e8] shadow-[0_10px_28px_rgba(0,0,0,0.16)] py-2 text-left text-[13px]">
+                                        <div class="px-3.5 pb-1.5 text-[12px] font-semibold text-[#6d6a65]">Bubble this up...</div>
+                                        <button type="button" @click.stop="bubbleUpItem(nItem, 'Now')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                            <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>Now</span></span>
+                                        </button>
+                                        <button type="button" @click.stop="bubbleUpItem(nItem, 'Later today')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                            <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>Later today</span></span>
+                                            <span class="text-[11.5px] text-[#6d6a65]">{{ $bubbleLaterToday }}</span>
+                                        </button>
+                                        <button type="button" @click.stop="bubbleUpItem(nItem, 'Tomorrow')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                            <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>Tomorrow</span></span>
+                                            <span class="text-[11.5px] text-[#6d6a65]">{{ $bubbleTomorrow }}</span>
+                                        </button>
+                                        <button type="button" @click.stop="bubbleUpItem(nItem, 'This weekend')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                            <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>This weekend</span></span>
+                                            <span class="text-[11.5px] text-[#6d6a65]">{{ $bubbleWeekend }}</span>
+                                        </button>
+                                        <button type="button" @click.stop="bubbleUpItem(nItem, 'Next week')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                            <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>Next week</span></span>
+                                            <span class="text-[11.5px] text-[#6d6a65]">{{ $bubbleNextWeek }}</span>
+                                        </button>
+                                    </div>
+
+                                    <!-- More actions... Popover -->
+                                    <div x-show="moreNotifMenuKey === nItem.id" x-cloak @click.outside="moreNotifMenuKey = null" @click.prevent.stop
+                                         class="absolute right-2 top-10 z-50 w-[162px] bg-white rounded-[10px] border border-[#dfe3e8] shadow-[0_10px_28px_rgba(0,0,0,0.16)] py-1.5 text-left text-[13px]">
+                                        <button type="button" @click.stop="markNotificationRead(nItem)" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f2f4f7] text-[#1d2d35] cursor-pointer">Mark as read</button>
+                                        <button type="button" @click.stop="stopNotifyingItem(nItem)" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f2f4f7] text-[#1d2d35] cursor-pointer">Stop notifying</button>
+                                    </div>
                                 </div>
-
-                                <span x-show="!allRead && nItem.unread" class="w-2.5 h-2.5 rounded-full bg-[#e53935] inline-block flex-shrink-0"></span>
-                            </div>
-                        </a>
+                            </template>
+                        </div>
                     </template>
 
-                    <!-- Recent Ping Conversations Below -->
-                    @php
-                        // Only the signed-in user's own Ping conversations (previously this listed
-                        // the 15 latest private Pings between ANY users to everyone, incl. clients)
-                        $drawerUid = auth()->id();
-                        $recentDrawerPings = \App\Models\ChatMessage::with(['sender', 'recipient'])
-                            ->where('type', 'direct')
-                            ->where(function ($q) use ($drawerUid) {
-                                $q->where('sender_id', $drawerUid)->orWhere('recipient_id', $drawerUid);
-                            })
-                            ->orderByDesc('id')
-                            ->limit(15)
-                            ->get();
-                    @endphp
-                    @foreach($recentDrawerPings as $ping)
-                        @php
-                            $pSender = $ping->sender;
-                            $pRecip = $ping->recipient;
-                            $sName = $pSender?->name ?? 'User';
-                            $rName = $pRecip?->name ?? '';
-                            $titlePair = ($rName && $rName !== $sName) ? ($sName . ' + ' . $rName) : $sName;
-                            $otherUserId = ($ping->sender_id == auth()->id()) ? ($ping->recipient_id ?: $ping->sender_id) : ($ping->sender_id ?: 60);
-                            $parts = explode(' ', trim($sName));
-                            $in = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
-                            $pingMeta = ($ping->created_at ? $ping->created_at->format('M j, Y') : '') . ' · Ping';
-                        @endphp
-                        @php
-                            $pingSearchHay = strtolower(preg_replace('/\s+/', ' ', $titlePair . ' ' . $ping->content));
-                            $pingBubbleObj = [
-                                'initials' => $in,
-                                'bg' => 'bg-[#0d9488]',
-                                'title' => $titlePair,
-                                'snippet' => \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', (string) $ping->content), 90),
-                                'meta' => $pingMeta,
-                                'url' => route('my.pings.show', $otherUserId),
-                            ];
-                        @endphp
-                        <a href="{{ route('my.pings.show', $otherUserId) }}"
-                           @click.prevent="openDrawerPing({{ $otherUserId }})"
-                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from($pingSearchHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(pingFilter.toLowerCase())"
-                           class="flex items-start gap-2.5 py-2 px-1.5 -mx-1.5 rounded-lg hover:bg-[#e8e6e1] transition-colors group relative">
-                            <div class="relative flex-shrink-0 mt-0.5">
-                                @if($pSender?->avatar_url && !str_contains($pSender->avatar_url, 'dicebear') && !str_contains($pSender->avatar_url, 'pravatar'))
-                                    <img src="{{ $pSender->avatar_url }}" alt="{{ $sName }}" class="w-[34px] h-[34px] rounded-full object-cover">
-                                @else
-                                    <span class="w-[34px] h-[34px] rounded-full bg-[#0d9488] text-white font-bold text-[12px] flex items-center justify-center">{{ $in }}</span>
-                                @endif
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <p class="text-[13px] font-bold text-[#1d2d35] leading-snug truncate">{{ $titlePair }}</p>
-                                <p class="text-[12.5px] text-[#1d2d35] leading-[1.3] line-clamp-1 mt-0.5">{{ $ping->content }}</p>
-                                <p class="text-[11.5px] text-[#6d6a65] mt-0.5">{{ $pingMeta }}</p>
-                            </div>
-                            <div class="flex items-center gap-1.5 flex-shrink-0 self-center pl-1">
+                    <!-- Clean Basecamp 5 Empty State when All Read -->
+                    <template x-if="unreadNotifItems.length === 0">
+                        <div class="rounded-[10px] bg-[#eceff3] px-4 py-6 text-center">
+                            <div class="text-[16px] leading-none mb-1.5 select-none">✨</div>
+                            <p class="text-[13.5px] text-[#5c6570] font-normal">Nothing new for you.</p>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- 4. Previous notifications (Read / Recent Workspace Activity — Chronologically Sorted) -->
+                <div class="space-y-1 pt-1" x-show="previousNotifItems.length > 0">
+                    <h4 class="text-[13px] font-bold text-[#1d2d35] pb-1">Previous notifications</h4>
+
+                    <template x-for="pItem in previousNotifItems" :key="'prev_' + pItem.id">
+                        <div class="relative group rounded-[8px] hover:bg-[#e8ebf0] transition-colors">
+                            <a :href="pItem.url"
+                               class="flex items-start gap-2.5 py-2 px-2">
+                                <div class="relative flex-shrink-0 mt-0.5">
+                                    <template x-if="pItem.avatar">
+                                        <img :src="pItem.avatar" :alt="pItem.initials" class="w-[36px] h-[36px] rounded-full object-cover">
+                                    </template>
+                                    <template x-if="!pItem.avatar">
+                                        <span class="w-[36px] h-[36px] rounded-full text-white font-bold text-[13px] flex items-center justify-center" :class="pItem.bg" x-text="pItem.initials"></span>
+                                    </template>
+                                    <span :class="pItem.badge_type === 'file' ? 'bg-[#e39600]' : (pItem.badge_type === 'task' ? 'bg-[#2ea44f]' : 'bg-[#4a90e2]')"
+                                          class="absolute -top-0.5 -right-0.5 w-[15px] h-[15px] rounded-full border-[1.5px] border-[#f6f7f9] flex items-center justify-center text-white">
+                                        <svg class="w-2 h-2 fill-current" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                                    </span>
+                                </div>
+                                <div class="flex-1 min-w-0 pr-12 sm:pr-2">
+                                    <p class="text-[13.5px] font-bold text-[#1d2d35] leading-snug truncate" x-text="pItem.title"></p>
+                                    <template x-if="pItem.snippet">
+                                        <p class="text-[12.5px] text-[#334155] leading-[1.32] line-clamp-2 mt-0.5" x-text="pItem.snippet"></p>
+                                    </template>
+                                    <p class="text-[11.5px] text-[#6d6a65] mt-0.5 truncate" x-text="pItem.meta"></p>
+                                </div>
+                            </a>
+
+                            <!-- Right Hover / Touch Controls: Bubble up... & ••• More actions... -->
+                            <div class="absolute right-2 top-2 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                                 :class="(bubbleMenuKey === pItem.id || moreNotifMenuKey === pItem.id) ? '!opacity-100' : ''">
                                 <button type="button"
-                                        @click.prevent.stop="bubbleUpCustom({{ \Illuminate\Support\Js::from($pingBubbleObj, JSON_INVALID_UTF8_SUBSTITUTE) }})"
+                                        @click.prevent.stop="moreNotifMenuKey = null; bubbleMenuKey = (bubbleMenuKey === pItem.id ? null : pItem.id)"
                                         title="Bubble up..."
-                                        class="w-[26px] h-[26px] rounded-[5px] bg-white hover:bg-[#f9f8f6] border border-[#e5e2dc] shadow-[0_1px_2px_rgba(0,0,0,0.08)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                                        class="w-[28px] h-[28px] rounded-full bg-white hover:bg-[#f2f4f7] border border-[#dfe3e8] shadow-xs flex items-center justify-center cursor-pointer">
                                     <svg class="w-[15px] h-[15px] text-[#1b6ac9] fill-current" viewBox="0 0 20 20">
-                                        <circle cx="8" cy="10" r="4.2"/>
-                                        <circle cx="15" cy="5.5" r="1.7"/>
-                                        <circle cx="15" cy="14" r="2.7"/>
+                                        <circle cx="8" cy="10" r="4.2"/><circle cx="15" cy="5.5" r="1.7"/><circle cx="15" cy="14" r="2.7"/>
                                     </svg>
                                 </button>
+                                <button type="button"
+                                        @click.prevent.stop="bubbleMenuKey = null; moreNotifMenuKey = (moreNotifMenuKey === pItem.id ? null : pItem.id)"
+                                        title="More actions..."
+                                        class="w-[28px] h-[28px] rounded-full bg-white hover:bg-[#f2f4f7] border border-[#dfe3e8] shadow-xs flex items-center justify-center text-[#1d2d35] cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/></svg>
+                                </button>
                             </div>
-                        </a>
-                    @endforeach
+
+                            <!-- Bubble this up... Popover -->
+                            <div x-show="bubbleMenuKey === pItem.id" x-cloak @click.outside="bubbleMenuKey = null" @click.prevent.stop
+                                 class="absolute right-2 top-10 z-50 w-[238px] bg-white rounded-[10px] border border-[#dfe3e8] shadow-[0_10px_28px_rgba(0,0,0,0.16)] py-2 text-left text-[13px]">
+                                <div class="px-3.5 pb-1.5 text-[12px] font-semibold text-[#6d6a65]">Bubble this up...</div>
+                                <button type="button" @click.stop="bubbleUpItem(pItem, 'Now')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                    <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>Now</span></span>
+                                </button>
+                                <button type="button" @click.stop="bubbleUpItem(pItem, 'Later today')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                    <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>Later today</span></span>
+                                    <span class="text-[11.5px] text-[#6d6a65]">{{ $bubbleLaterToday }}</span>
+                                </button>
+                                <button type="button" @click.stop="bubbleUpItem(pItem, 'Tomorrow')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                    <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>Tomorrow</span></span>
+                                    <span class="text-[11.5px] text-[#6d6a65]">{{ $bubbleTomorrow }}</span>
+                                </button>
+                                <button type="button" @click.stop="bubbleUpItem(pItem, 'This weekend')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                    <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>This weekend</span></span>
+                                    <span class="text-[11.5px] text-[#6d6a65]">{{ $bubbleWeekend }}</span>
+                                </button>
+                                <button type="button" @click.stop="bubbleUpItem(pItem, 'Next week')" class="w-full px-3.5 py-1.5 hover:bg-[#f2f4f7] flex items-center justify-between text-[#1d2d35] cursor-pointer">
+                                    <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-[1.5px] border-[#6d6a65] inline-block"></span><span>Next week</span></span>
+                                    <span class="text-[11.5px] text-[#6d6a65]">{{ $bubbleNextWeek }}</span>
+                                </button>
+                            </div>
+
+                            <!-- More actions... Popover -->
+                            <div x-show="moreNotifMenuKey === pItem.id" x-cloak @click.outside="moreNotifMenuKey = null" @click.prevent.stop
+                                 class="absolute right-2 top-10 z-50 w-[162px] bg-white rounded-[10px] border border-[#dfe3e8] shadow-[0_10px_28px_rgba(0,0,0,0.16)] py-1.5 text-left text-[13px]">
+                                <button type="button" @click.stop="markNotificationUnread(pItem)" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f2f4f7] text-[#1d2d35] cursor-pointer">Mark as unread</button>
+                                <button type="button" @click.stop="stopNotifyingItem(pItem)" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f2f4f7] text-[#1d2d35] cursor-pointer">Stop notifying</button>
+                            </div>
+                        </div>
+                    </template>
                 </div>
 
             </div>
 
             <!-- Sticky Bottom Bar: Filter... & 🔔 Shhh... / 🔕 Silencing notifications -->
-            <div x-show="!activeDrawerPing && !allPingsView" class="px-3.5 py-2 border-t border-[#e5e2dc] bg-[#fbfaf8] flex items-center justify-between gap-2 flex-shrink-0">
+            <div x-show="!activeDrawerPing && !allPingsView" class="px-3.5 py-2 border-t border-[#e4e7ec] bg-white flex items-center justify-between gap-2 flex-shrink-0">
                 <input type="text" 
                        x-model="pingFilter" 
                        placeholder="Filter..." 
