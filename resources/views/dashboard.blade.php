@@ -130,55 +130,55 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
     }
 }" class="bc-home-shell">
 
-    <!-- 3-Column Basecamp Dashboard Layout (Exact match to app.basecamp.com) -->
-    <div :class="[expandedHome ? 'is-expanded' : '', isAnimating ? 'animating' : '', pingsModal ? 'is-pings-open' : '']"
+    <!-- 3-Column Basecamp Dashboard Layout (Auto-expands into 3-col full-width view when Pings drawer is open, matching Basecamp 5) -->
+    <div :class="[(expandedHome || pingsModal) ? 'is-expanded' : '', isAnimating ? 'animating' : '', pingsModal ? 'is-pings-open' : '']"
          class="bc-home-row">
 
         <!-- ================= 1. LEFT COLUMN ================= -->
         <div x-ref="leftCol"
-             x-show="!expandedHome"
+             x-show="!expandedHome && !pingsModal"
              class="bc-home-left">
             @php
                 $hour = (int)now()->timezone('Asia/Kolkata')->format('H');
                 $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
                 $firstName = explode(' ', trim($user->name))[0];
             @endphp
-            <!-- Greeting (1 single line: 'Good afternoon, Manjot') -->
-            <h1 class="text-[17.5px] font-bold text-[#1d2d35] tracking-[-0.02em] leading-tight whitespace-nowrap mb-3">
+            <!-- Greeting (1 single line: 'Good morning, Manjot') -->
+            <h1 class="text-[15.5px] font-bold text-[#1d2d35] tracking-[-0.02em] leading-tight whitespace-nowrap mb-3">
                 {{ $greeting }}, {{ $firstName }}
             </h1>
 
             <!-- Action Buttons Stack (Compact wrap on mobile, right-aligned stack on desktop) -->
             <div class="flex flex-row flex-wrap justify-center gap-1.5 lg:flex-col lg:items-end lg:gap-2">
-                <!-- + Make a new project / + New project -->
+                <!-- + New project -->
                 @if(in_array($userRole, ['OWNER', 'ADMIN', 'MEMBER']))
-                <a href="{{ route('projects.create') }}" class="inline-flex items-center gap-1.5 py-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
-                    <span class="text-[#1b6ac9] font-normal text-[18px] leading-none -mt-0.5">+</span>
-                    <span x-text="pingsModal ? 'New project' : 'Make a new project'">Make a new project</span>
+                <a href="{{ route('projects.create') }}" class="inline-flex items-center gap-1.5 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
+                    <span class="text-[#1b6ac9] font-normal text-[16px] leading-none -mt-0.5">+</span>
+                    <span>New project</span>
                 </a>
                 @endif
 
                 <!-- Add a folder -->
-                <button type="button" @click="addFolder()" class="inline-flex items-center gap-2 py-1.5 px-3.5 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-[#1b6ac9] focus:border-[#1b6ac9] focus:outline-none text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
+                <button type="button" @click="addFolder()" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-[#1b6ac9] focus:border-[#1b6ac9] focus:outline-none text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
                     <i data-lucide="folder" class="w-4 h-4 text-[#1b6ac9] stroke-[2]"></i>
                     <span>Add a folder</span>
                 </button>
 
-                <!-- Invite people to the account / Invite people -->
+                <!-- Invite people -->
                 @if(in_array($userRole, ['OWNER', 'ADMIN']))
-                <a href="{{ route('enrollments.create') }}" class="inline-flex items-center gap-2 py-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
+                <a href="{{ route('enrollments.create') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
                     <i data-lucide="user-plus" class="w-4 h-4 text-[#1b6ac9] stroke-[2]"></i>
-                    <span x-text="pingsModal ? 'Invite people' : 'Invite people to the account'">Invite people to the account</span>
+                    <span>Invite people</span>
                 </a>
 
                 <!-- Adminland -->
-                <a href="{{ route('adminland.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
+                <a href="{{ route('adminland.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
                     <i data-lucide="key" class="w-4 h-4 text-[#1b6ac9] stroke-[2]"></i>
                     <span>Adminland</span>
                 </a>
 
                 <!-- Invoices & GST Billing (invoice.ajath.com) -->
-                <a href="{{ route('invoices.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
+                <a href="{{ route('invoices.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
                     <i data-lucide="receipt" class="w-4 h-4 text-[#4f46e5] stroke-[2]"></i>
                     <span>Invoices &amp; Billing</span>
                 </a>
@@ -195,15 +195,15 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
             </div>
         </div>
 
-        <!-- ================= 2. MIDDLE COLUMN (SHADED WELL OR EXPANDED 4-COL VIEW) ================= -->
-        <div :class="expandedHome ? 'is-expanded' : ''"
+        <!-- ================= 2. MIDDLE COLUMN (SHADED WELL OR EXPANDED 3/4-COL VIEW) ================= -->
+        <div :class="(expandedHome || pingsModal) ? 'is-expanded' : ''"
              class="bc-home-middle">
             <div data-flip-well
-                 :class="expandedHome ? 'is-expanded' : ''"
+                 :class="(expandedHome || pingsModal) ? 'is-expanded' : ''"
                  class="bc-home-well">
                 
-                <!-- Expand / Collapse icon in top right -->
-                <div :class="expandedHome ? 'absolute top-1.5 right-1' : 'absolute top-3.5 right-3.5'" class="absolute top-3.5 right-3.5 z-10">
+                <!-- Expand / Collapse icon in top right (Hidden while Pings drawer auto-expands Home, matching Basecamp 5) -->
+                <div x-show="!pingsModal" :class="expandedHome ? 'absolute top-1.5 right-1' : 'absolute top-3.5 right-3.5'" class="absolute top-3.5 right-3.5 z-10">
                     <button type="button" @click="toggleExpandedHome()" class="p-1.5 text-[#283c46] hover:text-black hover:bg-black/5 rounded-lg transition-all duration-200 cursor-pointer" :title="expandedHome ? 'Collapse view' : 'Expand view'">
                         <!-- Maximize icon (shown when collapsed) -->
                         <svg x-show="!expandedHome" class="w-4 h-4 stroke-[2] transition-transform duration-200 hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -250,32 +250,37 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                         </span>
                     </button>
 
-                    <!-- Horizontal Action Buttons Row (Shown in Expanded Home View matching media_1793274322057_554955ce.jpg) -->
+                    <!-- Horizontal Action Buttons Row (Shown in Expanded Home OR when Pings Drawer is Open — 1:1 Basecamp 5 Match) -->
                     <div x-ref="expandedActions"
-                         x-show="expandedHome"
+                         x-show="expandedHome || pingsModal"
                          x-cloak
-                         class="flex flex-wrap items-center justify-center gap-2.5 mt-4 mb-3">
+                         class="flex flex-wrap items-center justify-center gap-2 mt-4 mb-3">
                         @if(in_array($userRole, ['OWNER', 'ADMIN', 'MEMBER']))
-                        <a href="{{ route('projects.create') }}" class="inline-flex items-center gap-1.5 py-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
-                            <span class="text-[#1b6ac9] font-normal text-[18px] leading-none -mt-0.5">+</span>
-                            <span>Make a new project</span>
+                        <a href="{{ route('projects.create') }}" class="inline-flex items-center gap-1.5 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
+                            <span class="text-[#1b6ac9] font-normal text-[16px] leading-none -mt-0.5">+</span>
+                            <span>New project</span>
                         </a>
                         @endif
 
-                        <button type="button" @click="addFolder()" class="inline-flex items-center gap-2 py-1.5 px-3.5 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-[#1b6ac9] focus:border-[#1b6ac9] focus:outline-none text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
+                        <button type="button" @click="addFolder()" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-[#1b6ac9] focus:border-[#1b6ac9] focus:outline-none text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
                             <i data-lucide="folder" class="w-4 h-4 text-[#1b6ac9] stroke-[2]"></i>
                             <span>Add a folder</span>
                         </button>
 
                         @if(in_array($userRole, ['OWNER', 'ADMIN']))
-                        <a href="{{ route('enrollments.create') }}" class="inline-flex items-center gap-2 py-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
+                        <a href="{{ route('enrollments.create') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
                             <i data-lucide="user-plus" class="w-4 h-4 text-[#1b6ac9] stroke-[2]"></i>
-                            <span>Invite people to the account</span>
+                            <span>Invite people</span>
                         </a>
 
-                        <a href="{{ route('adminland.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
+                        <a href="{{ route('adminland.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
                             <i data-lucide="key" class="w-4 h-4 text-[#1b6ac9] stroke-[2]"></i>
                             <span>Adminland</span>
+                        </a>
+
+                        <a href="{{ route('invoices.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
+                            <i data-lucide="receipt" class="w-4 h-4 text-[#4f46e5] stroke-[2]"></i>
+                            <span>Invoices &amp; Billing</span>
                         </a>
                         @endif
 
@@ -287,8 +292,8 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                     </div>
                 </div>
 
-                <!-- Project Cards Grid (2-Col in Normal View, 4-Col in Expanded View) -->
-                <div :class="expandedHome ? 'is-expanded' : ''"
+                <!-- Project Cards Grid (2-Col in Default Well, 3/4-Col Full-Width in Expanded & Pings-Open View) -->
+                <div :class="(expandedHome || pingsModal) ? 'is-expanded' : ''"
                      class="bc-home-grid">
                     <!-- Dynamic "New folder" Cards Matching media_1793274250796_8f7e9e01.jpg -->
                     <template x-for="folder in folders" :key="folder.id">
@@ -334,7 +339,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                     <div data-flip-card
                          @if($idx >= ($initialProjectCount ?? 22)) x-show="showAllProjects" x-cloak @endif
                          :class="cardColorClasses[cardColors[{{ $proj->id }}] || '{{ $initColor }}'] || 'bc-card-theme-white'"
-                         class="relative rounded-[10px] p-3.5 border shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:shadow-md transition-all flex flex-col justify-between min-h-[128px] group cursor-pointer"
+                         class="relative rounded-[10px] p-3.5 border shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:shadow-md transition-all flex flex-col justify-between min-h-[120px] group cursor-pointer"
                          onclick="if(!event.target.closest('button') && !event.target.closest('[data-user-badge]') && !event.target.closest('[data-color-picker]')) window.location.href='{{ route('projects.show', $proj->id) }}'">
                         
                         <!-- Basecamp 5 Corner Color Picker Triangle -->
@@ -364,7 +369,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                         <!-- Top: Title & Star Icon -->
                         <div>
                             <div class="flex items-start justify-between gap-2">
-                                <a href="{{ route('projects.show', $proj->id) }}" class="text-[16px] font-bold text-[#1d2d35] leading-[1.2] tracking-[-0.02em] line-clamp-2">
+                                <a href="{{ route('projects.show', $proj->id) }}" class="text-[14px] font-bold text-[#1d2d35] leading-[1.22] tracking-[-0.02em] line-clamp-2">
                                     {{ $proj->name }}
                                 </a>
 
@@ -381,7 +386,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                             </div>
 
                             @if(!empty($proj->display_subtitle) || $proj->client_subtitle || $proj->description)
-                            <p class="text-[12.5px] text-[#283c46] mt-1 leading-[1.32] line-clamp-2 font-normal">
+                            <p class="text-[11.5px] text-[#283c46] mt-1 leading-[1.32] line-clamp-2 font-normal">
                                 {{ $proj->display_subtitle ?? ($proj->client_subtitle ?: $proj->description) }}
                             </p>
                             @endif
@@ -465,15 +470,14 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
 
         <!-- ================= 3. RIGHT COLUMN (MOST RECENT ACTIVITY) ================= -->
         <div x-ref="rightCol"
-             x-show="!expandedHome"
-             :class="pingsModal ? 'lg:hidden 2xl:block' : ''"
+             x-show="!expandedHome && !pingsModal"
              class="bc-home-right">
             <div class="space-y-2.5">
                 <!-- Header ('Most recent activity – View all') -->
                 <div class="flex items-baseline gap-1.5">
-                    <h2 class="text-[17.5px] font-bold text-[#1d2d35] tracking-[-0.02em]">Most recent activity</h2>
-                    <span class="text-[#1d2d35] font-normal text-[15px]">–</span>
-                    <a href="{{ route('my.activity', ['scope' => 'all']) }}" class="text-[14px] text-[#1d2d35] underline hover:text-black font-normal">View all</a>
+                    <h2 class="text-[15.5px] font-bold text-[#1d2d35] tracking-[-0.02em]">Most recent activity</h2>
+                    <span class="text-[#1d2d35] font-normal text-[13px]">–</span>
+                    <a href="{{ route('my.activity', ['scope' => 'all']) }}" class="text-[12.5px] text-[#1d2d35] underline hover:text-black font-normal">View all</a>
                 </div>
 
                 <!-- Timeline Items -->
@@ -508,7 +512,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                         </div>
 
                         <!-- Content Row -->
-                        <div class="pl-5 text-[14px] leading-[1.35] text-[#1d2d35]">
+                        <div class="pl-5 text-[12.5px] leading-[1.35] text-[#1d2d35] break-words">
                             @if(isset($act->badge))
                             <button type="button"
                                     @click="openUserProfile({{ json_encode($act->badge) }})"

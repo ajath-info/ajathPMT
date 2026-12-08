@@ -207,14 +207,18 @@
         .w-6 { width: 1.5rem; } .h-6 { height: 1.5rem; }
         .w-7 { width: 1.75rem; } .h-7 { height: 1.75rem; }
         .h-11 { height: 2.75rem; }
-        header > div > div { display: flex; align-items: center; justify-content: space-between; height: 3.5rem; }
-        footer { position: fixed; bottom: 0; left: 0; right: 0; height: 2.5rem; }
+        header .bc-header-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; height: 3.5rem; position: relative; }
+        @media (min-width: 640px) {
+            header .bc-header-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+        }
+        footer { position: fixed; bottom: 0; left: 0; right: 0; height: 2.75rem; }
         footer > div { display: flex; align-items: center; justify-content: space-between; height: 100%; }
         .bc-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .bc-no-scrollbar::-webkit-scrollbar { display: none; }
-        .bc-home-shell { width: 100%; max-width: 1432px; margin-left: auto; margin-right: auto; padding-left: 0.75rem; padding-right: 0.75rem; padding-top: 0.25rem; }
+        .bc-home-shell { width: 100%; max-width: 1440px; margin-left: auto; margin-right: auto; padding-left: 0; padding-right: 0; padding-top: 0.25rem; }
         .bc-home-left {
             width: 100%;
+            min-width: 0;
             text-align: center;
             padding-top: 0.5rem;
             padding-bottom: 0.75rem;
@@ -224,84 +228,94 @@
         }
         .bc-home-right {
             width: 100%;
+            min-width: 0;
             margin-top: 1.5rem;
             padding-left: 0.25rem;
             padding-right: 0.25rem;
+            overflow-wrap: anywhere;
         }
         .bc-home-middle {
-            width: 480px;
-            max-width: 100%;
+            width: 100%;
+            max-width: 500px;
+            min-width: 0;
             margin-left: auto;
             margin-right: auto;
             container-type: inline-size;
             position: relative;
-            transition: width 320ms cubic-bezier(0.25, 1.35, 0.5, 1);
-            will-change: width;
+            transition: max-width 280ms cubic-bezier(0.25, 1.35, 0.5, 1);
         }
         .bc-home-middle.is-expanded {
-            width: 1088px;
-            max-width: 100%;
+            width: 100%;
+            max-width: 1120px;
         }
         @media (min-width: 1024px) {
-            .bc-home-shell { padding-left: 1rem; padding-right: 1rem; }
             .bc-home-row:not(.is-expanded) {
                 display: grid !important;
-                grid-template-columns: 1fr auto 1fr;
+                grid-template-columns: minmax(170px, 1fr) minmax(420px, 500px) minmax(220px, 1fr);
                 align-items: start;
-                gap: 0;
+                column-gap: clamp(16px, 2.2vw, 30px);
             }
             .bc-home-row.is-expanded {
                 display: flex !important;
                 flex-direction: column;
                 align-items: center;
+                width: 100%;
             }
             .bc-home-left {
-                width: auto;
-                max-width: 360px;
-                margin: 76px 0 auto auto;
-                padding: 0 30px 0 0;
+                width: 100%;
+                max-width: 260px;
+                margin: 68px 0 auto auto;
+                padding: 0;
                 display: flex;
                 flex-direction: column;
                 align-items: flex-end;
                 text-align: right;
             }
             .bc-home-right {
-                width: 360px;
-                max-width: 360px;
-                margin: 76px auto 0 30px;
+                width: 100%;
+                max-width: 340px;
+                margin: 68px auto 0 0;
                 padding: 0;
                 text-align: left;
             }
         }
         .bc-home-well {
-            background-color: #f2f0ec;
+            background-color: #f3f2ee;
             border-top-left-radius: 16px;
             border-top-right-radius: 16px;
             padding: 16px 16px 40px;
             position: relative;
-            min-height: calc(100vh - 88px);
-            transition: background-color 280ms ease, padding 280ms ease;
+            min-height: calc(100vh - 96px);
+            transition: background-color 260ms ease, padding 260ms ease;
         }
         .bc-home-well.is-expanded {
             background-color: transparent;
-            padding: 4px 4px 64px;
+            border-radius: 0;
+            padding: 4px 0 56px;
+            min-height: auto;
         }
         .bc-home-logo {
-            height: clamp(44px, 7.5cqi, 76px);
+            height: clamp(44px, 7.2cqi, 68px);
             width: auto;
-            transition: height 280ms cubic-bezier(0.25, 1.35, 0.5, 1), transform 280ms cubic-bezier(0.25, 1.35, 0.5, 1);
+            transition: height 260ms cubic-bezier(0.25, 1.35, 0.5, 1), transform 260ms cubic-bezier(0.25, 1.35, 0.5, 1);
         }
         .bc-home-prompt {
-            font-size: clamp(13px, 1.8cqi, 15px);
+            font-size: clamp(12.5px, 1.6cqi, 14px);
         }
         .bc-home-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(min(100%, max(calc(25% - 12px), 196px)), 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 10px;
             padding-top: 4px;
-            transition: gap 280ms ease;
+            transition: gap 260ms ease;
+        }
+        @media (max-width: 479px) {
+            .bc-home-grid {
+                grid-template-columns: 1fr;
+            }
         }
         .bc-home-grid.is-expanded {
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
             gap: 12px;
         }
 
@@ -419,6 +433,7 @@
         html.bc-theme-dark .hover\:bg-\[\#e6e3dd\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#e8ebf0\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#eceff3\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#efede8\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#dde1e8\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#f2f4f7\]:hover,
         html.bc-theme-dark .hover\:bg-slate-50:hover,
@@ -1291,25 +1306,15 @@
 @keydown.window="if (!['INPUT', 'TEXTAREA'].includes($event.target.tagName) && !$event.target.isContentEditable && ((($event.ctrlKey || $event.metaKey || $event.shiftKey) && ($event.key === 'J' || $event.key === 'j' || $event.code === 'KeyJ')) || $event.key === '/')) { $event.preventDefault(); navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus()); } if ($event.key === 'Escape') { navDropdown = false; pingsModal = false; profileModal = false; pingDocModal = false; }"
 class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 selection:text-slate-900">
 
-    <!-- Top Basecamp Header -->
-    <header class="bg-[#fbfaf8] sticky top-0 z-40 transition-all duration-150" :class="pingsModal ? 'sm:mr-[390px]' : ''">
-        <div class="w-full px-2 sm:px-5">
-            <div class="flex items-center justify-between gap-1.5 h-14">
+    <!-- Top Basecamp Header (Exact Basecamp 5 Alignment: Logo Left | Search Center | Pings Right) -->
+    <header class="bg-[#fbfaf8] sticky top-0 z-40 transition-all duration-150" :class="pingsModal ? 'sm:mr-[376px]' : ''">
+        <div class="w-full px-3 sm:px-5">
+            <div class="bc-header-bar">
                 
-                <!-- Left: Home link / Breadcrumb -->
-                <div class="flex items-center gap-1.5 shrink-0 sm:w-56">
-                    @if(!request()->routeIs('home') && !request()->routeIs('dashboard'))
-                    <a href="{{ route('home') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[12.5px] sm:text-[13px] font-medium text-[#1d2d35] bg-[#f2f0ec] hover:bg-[#e6e3dd] rounded-md transition-colors whitespace-nowrap" title="Go to Home">
-                        <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i>
-                        <span>Home</span>
-                    </a>
-                    @endif
-                </div>
-
-                <!-- Center: Basecamp Logo & Switcher Dropdown + Persistent Basecamp 5 Search Bar (Ctrl+J) -->
-                <div class="relative flex items-center justify-center flex-1 min-w-0 gap-1.5 sm:gap-2.5">
+                <!-- Left: Basecamp Logo & Switcher Dropdown + Sub-page Home Button -->
+                <div class="flex items-center gap-2 shrink-0 justify-self-start min-w-0">
                     <button @click="navDropdown = !navDropdown; navSelectedIndex = -1; if(navDropdown) $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())" 
-                            class="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 rounded-full border transition-all group cursor-pointer focus:outline-none min-w-0"
+                            class="flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 rounded-full border transition-all group cursor-pointer focus:outline-none min-w-0"
                             :class="navDropdown ? 'border-[#1d70b8] bg-white text-[#1d2d35] shadow-2xs' : 'border-transparent hover:bg-slate-200/50 text-[#1d2d35]'">
                         <!-- Basecamp Circular Mountain Icon -->
                         <span class="w-6 h-6 rounded-full bg-[#3cb371] flex items-center justify-center shadow-2xs shrink-0 overflow-hidden">
@@ -1318,10 +1323,20 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 <path d="M10.5 7.5L7.5 12L10 13L12 11L13.5 12L10.5 7.5Z" fill="#ffffff"/>
                             </svg>
                         </span>
-                        <span class="font-bold text-[16px] sm:text-[19px] tracking-[-0.02em] text-[#1d2d35] truncate">Basecamp</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#1d2d35] stroke-[2.2] transition-transform shrink-0" :class="navDropdown ? 'rotate-180 text-blue-600' : ''"></i>
+                        <span class="font-bold text-[15px] sm:text-[16.5px] tracking-[-0.02em] text-[#1d2d35] truncate">Basecamp</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-[#1d2d35] stroke-[2.2] transition-transform shrink-0" :class="navDropdown ? 'rotate-180 text-blue-600' : ''"></i>
                     </button>
 
+                    @if(!request()->routeIs('home') && !request()->routeIs('dashboard'))
+                    <a href="{{ route('home') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11.5px] sm:text-[12px] font-medium text-[#1d2d35] bg-[#f2f0ec] hover:bg-[#e6e3dd] rounded-md transition-colors whitespace-nowrap" title="Go to Home">
+                        <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span>Home</span>
+                    </a>
+                    @endif
+                </div>
+
+                <!-- Center: Persistent Basecamp 5 Search Bar (Ctrl+J) — Mathematically Centered -->
+                <div class="flex items-center justify-center justify-self-center min-w-0">
                     <!-- Mobile Search Icon Button -->
                     <button type="button"
                             @click="navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())"
@@ -1336,23 +1351,21 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     <!-- Persistent Basecamp 5 Top Search Pill (CTRL+J) -->
                     <button type="button"
                             @click="navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())"
-                            class="hidden md:inline-flex items-center justify-between gap-3 w-[235px] lg:w-[270px] h-[32px] px-3 rounded-full bg-white hover:bg-[#f7f5f2] border border-[#dcd8d0] text-[12.5px] text-[#6d6a65] transition-colors cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                            class="hidden md:inline-flex items-center justify-between gap-3 w-[235px] lg:w-[270px] h-[34px] px-3.5 rounded-[8px] bg-white hover:bg-[#f7f5f2] border border-[#dcd8d0] text-[12px] text-[#6d6a65] transition-colors cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
                             title="Search or jump anywhere (Ctrl+J or Shift+J)">
-                        <span class="inline-flex items-center gap-1.5 truncate">
-                            <svg class="w-3.5 h-3.5 text-[#8c8881] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <circle cx="11" cy="11" r="7"/>
-                                <path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
-                            </svg>
-                            <span class="truncate">Go, jump, or search...</span>
+                        <span class="truncate">Go, jump, or search...</span>
+                        <span class="inline-flex items-center gap-0.5 shrink-0">
+                            <kbd class="px-1 py-0.5 text-[9px] font-semibold font-sans bg-[#f4f2ee] text-[#6d6a65] border border-[#d6d2c9] rounded-[3px] leading-none">CTRL</kbd>
+                            <kbd class="px-1 py-0.5 text-[9px] font-semibold font-sans bg-[#f4f2ee] text-[#6d6a65] border border-[#d6d2c9] rounded-[3px] leading-none">J</kbd>
                         </span>
-                        <kbd class="px-1.5 py-0.5 text-[9.5px] font-bold font-sans bg-[#f4f2ee] text-[#6d6a65] border border-[#d6d2c9] rounded-[4px] leading-none shrink-0">CTRL+J</kbd>
                     </button>
+                </div>
 
-                    <!-- Basecamp Jump & Navigation Dropdown Menu (Centered on viewport on mobile, anchored on desktop) -->
-                    <div x-show="navDropdown" 
-                         x-cloak 
-                         @click.outside="navDropdown = false" 
-                         class="fixed inset-x-2 top-2 sm:absolute sm:inset-x-auto sm:top-0 sm:left-1/2 sm:-translate-x-1/2 bg-white rounded-[14px] shadow-[0_8px_32px_rgba(0,0,0,0.18)] border border-[#e5e2dc] px-3.5 py-3.5 w-auto sm:w-[492px] max-w-[96vw] max-h-[88vh] overflow-y-auto z-50 font-sans text-left">
+                <!-- Basecamp Jump & Navigation Dropdown Menu (Centered in header bar on desktop, full-width on mobile) -->
+                <div x-show="navDropdown" 
+                     x-cloak 
+                     @click.outside="navDropdown = false" 
+                     class="fixed inset-x-2 top-2 sm:absolute sm:inset-x-auto sm:top-2 sm:left-1/2 sm:-translate-x-1/2 bg-white rounded-[14px] shadow-[0_8px_32px_rgba(0,0,0,0.18)] border border-[#e5e2dc] px-3.5 py-3.5 w-auto sm:w-[492px] max-w-[96vw] max-h-[88vh] overflow-y-auto z-50 font-sans text-left">
                         <!-- Mobile Close Header -->
                         <div class="flex sm:hidden items-center justify-between pb-2.5 mb-2.5 border-b border-[#ece9e2]">
                             <span class="text-[14px] font-extrabold text-[#1d2d35]">Jump &amp; Search</span>
@@ -1673,26 +1686,28 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             </div>
                         </div>
 
-                    </div>
                 </div>
 
-                <!-- Right: Pings/Notifications (Compact on Mobile, Full Pill on Desktop) -->
-                <div class="flex items-center justify-end gap-1.5 shrink-0 sm:w-56">
+                <!-- Right: Clean Basecamp 5 Pings + Notifications Trigger -->
+                <div class="flex items-center justify-end gap-1.5 shrink-0 justify-self-end min-w-0">
                     <button x-show="!pingsModal"
                             @click="pingsModal = true"
-                            :class="silencingNotifications ? 'bg-[#f2f0ec] hover:bg-[#e8e5df] text-[#1d2d35] border-[#e5e2dc]' : 'bg-[#fcf0e1] hover:bg-[#f7e5ce] text-[#1d2d35] border-[#f5dec3]'"
-                            class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 font-semibold text-[12.5px] sm:text-[13.5px] rounded-[8px] border transition-all cursor-pointer whitespace-nowrap">
+                            :class="silencingNotifications ? 'bg-[#f2f0ec] hover:bg-[#e8e5df] text-[#1d2d35] border-[#e5e2dc]' : 'bg-transparent hover:bg-[#efede8] text-[#1d2d35] border-transparent'"
+                            class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 font-medium text-[11.5px] sm:text-[12px] rounded-[8px] border transition-all cursor-pointer whitespace-nowrap">
                         <template x-if="!silencingNotifications">
                             <span class="inline-flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-[#1d2d35] fill-current shrink-0" viewBox="0 0 24 24">
+                                    <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+                                </svg>
                                 <span class="hidden sm:inline">Pings +</span>
                                 <span class="sm:hidden">Pings</span>
                                 <template x-if="showUnreadCount && unreadCount > 0 && !allRead">
                                     <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-[#e53935] text-white text-[10px] font-bold inline-flex items-center justify-center leading-none" x-text="unreadCount > 99 ? '99+' : unreadCount"></span>
                                 </template>
                                 <template x-if="(!showUnreadCount || unreadCount === 0) && !allRead">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-[#e53935]"></span>
+                                    <span class="w-2 h-2 rounded-full bg-[#e53935]"></span>
                                 </template>
-                                <span class="hidden sm:inline">New for you</span>
+                                <span class="hidden sm:inline" x-text="!allRead && unreadCount > 0 ? 'New for you' : 'Notifications'">Notifications</span>
                             </span>
                         </template>
                         <template x-if="silencingNotifications">
@@ -1713,28 +1728,28 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
 
     <!-- Global Flash Alerts -->
     @if(session('success'))
-    <div class="bg-emerald-600 text-white text-xs font-semibold px-4 py-2 shadow-sm text-center flex items-center justify-center gap-2 animate-in fade-in" :class="pingsModal ? 'sm:mr-[390px]' : ''">
+    <div class="bg-emerald-600 text-white text-xs font-semibold px-4 py-2 shadow-sm text-center flex items-center justify-center gap-2 animate-in fade-in" :class="pingsModal ? 'sm:mr-[376px]' : ''">
         <i data-lucide="check-circle" class="w-4 h-4"></i>
         <span>{{ session('success') }}</span>
     </div>
     @endif
 
     @if(session('error'))
-    <div class="bg-rose-600 text-white text-xs font-semibold px-4 py-2 shadow-sm text-center flex items-center justify-center gap-2 animate-in fade-in" :class="pingsModal ? 'sm:mr-[390px]' : ''">
+    <div class="bg-rose-600 text-white text-xs font-semibold px-4 py-2 shadow-sm text-center flex items-center justify-center gap-2 animate-in fade-in" :class="pingsModal ? 'sm:mr-[376px]' : ''">
         <i data-lucide="alert-circle" class="w-4 h-4"></i>
         <span>{{ session('error') }}</span>
     </div>
     @endif
 
-    <!-- Main Content Container (Resizes Left When Right Pings Drawer Is Open) -->
-    <main class="flex-1 pt-0 pb-12 transition-all duration-150"
-          :class="pingsModal ? 'w-full sm:w-[calc(100%-390px)] sm:mr-[390px] px-3 sm:px-6' : 'max-w-[1400px] w-full mx-auto px-2 sm:px-4 lg:px-6'">
+    <!-- Main Content Container (Resizes Left Cleanly When Right Pings Drawer Is Open) -->
+    <main class="flex-1 pt-0 pb-14 min-w-0 transition-all duration-150"
+          :class="pingsModal ? 'w-full sm:w-auto sm:mr-[376px] px-3 sm:px-5 lg:px-6' : 'max-w-[1440px] w-full mx-auto px-3 sm:px-5 lg:px-6'">
         @yield('content')
     </main>
 
-    <!-- Basecamp Floating Bottom Dock: My Stuff (Matches Basecamp UI) -->
-    <div class="fixed bottom-0 left-0 z-40 bg-white border-t border-[#e5e2dc] px-3 sm:px-5 h-[40px] flex items-center transition-all duration-150"
-         :class="pingsModal ? 'right-0 sm:right-[390px]' : 'right-0'">
+    <!-- Basecamp Floating Bottom Dock: My Stuff (Matches Basecamp 5 Height & Border Alignment) -->
+    <div class="fixed bottom-0 left-0 z-40 bg-white border-t border-[#e4e7ec] px-3 sm:px-5 h-[44px] flex items-center transition-all duration-150"
+         :class="pingsModal ? 'right-0 sm:right-[376px]' : 'right-0'">
         <div class="w-full flex items-center justify-between">
             <!-- Left: Current User Avatar Profile & "My Account" Popover -->
             @auth
@@ -1806,7 +1821,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             @endauth
 
             <!-- Center: My Tasks, My Events, My Bookmarks, My Activity, My Notes -->
-            <nav class="flex items-center gap-2.5 sm:gap-4 text-[12.5px] sm:text-[13.5px] font-normal text-[#1d2d35] overflow-x-auto bc-no-scrollbar py-0.5 mx-2 min-w-0">
+            <nav class="flex items-center gap-2 sm:gap-3.5 text-[11.5px] sm:text-[12px] font-normal text-[#1d2d35] overflow-x-auto bc-no-scrollbar py-0.5 mx-2 min-w-0">
                 <a href="{{ request()->routeIs('my.tasks') ? route('home') : route('my.tasks') }}" class="transition-colors whitespace-nowrap {{ request()->routeIs('my.tasks') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline' }}">
                     My Tasks
                 </a>
@@ -2151,7 +2166,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
     </div>
 
     <!-- Pings & Notifications Right Panel (1:1 Basecamp 5 Docked Cool-Gray Sidebar) -->
-    <aside x-show="pingsModal" x-cloak class="fixed top-0 right-0 bottom-0 h-screen max-h-screen w-full sm:w-[390px] bg-[#f6f7f9] border-l border-[#e4e7ec] flex flex-col z-50 overflow-hidden" role="complementary" aria-label="Pings and Notifications">
+    <aside x-show="pingsModal" x-cloak class="fixed top-0 right-0 bottom-0 h-screen max-h-screen w-full sm:w-[376px] bg-[#f6f7f9] border-l border-[#e4e7ec] flex flex-col z-50 overflow-hidden" role="complementary" aria-label="Pings and Notifications">
             
             <!-- Top Header: Back Arrow (when in Ping chat or All Pings), Clean '🔔 Pings + Notifications' & Close X -->
             <div class="px-4 pt-3 pb-2.5 flex items-center justify-between flex-shrink-0 bg-[#f6f7f9]">
@@ -2456,7 +2471,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 </div>
 
                 <!-- Sticky Bottom Bar for All Pings: ← | Filter... | ✕ -->
-                <div class="px-3.5 py-2 border-t border-[#e4e7ec] bg-white flex items-center gap-2.5 flex-shrink-0">
+                <div class="h-[44px] px-3.5 border-t border-[#e4e7ec] bg-white flex items-center gap-2.5 flex-shrink-0">
                     <button type="button" @click="allPingsView = false; showArchivedPings = false" class="p-1 text-[#6d6a65] hover:text-[#1d2d35] transition-colors cursor-pointer" title="Back">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l6-6m-6 6l6 6"/>
@@ -2789,7 +2804,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             </div>
 
             <!-- Sticky Bottom Bar: Filter... & 🔔 Shhh... / 🔕 Silencing notifications -->
-            <div x-show="!activeDrawerPing && !allPingsView" class="px-3.5 py-2 border-t border-[#e4e7ec] bg-white flex items-center justify-between gap-2 flex-shrink-0">
+            <div x-show="!activeDrawerPing && !allPingsView" class="h-[44px] px-3.5 border-t border-[#e4e7ec] bg-white flex items-center justify-between gap-2 flex-shrink-0">
                 <input type="text" 
                        x-model="pingFilter" 
                        placeholder="Filter..." 
