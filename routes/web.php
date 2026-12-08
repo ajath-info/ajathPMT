@@ -30,6 +30,8 @@ Route::get('/clear-subpath-cookies', function (\Illuminate\Http\Request $request
 Route::get('/forgot_password', [AuthController::class, 'showForgotPassword'])->name('password.request');
 Route::get('/forgot-password', [AuthController::class, 'showForgotPassword']);
 Route::post('/forgot_password', [AuthController::class, 'sendResetLink'])->name('password.email');
+Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
 Route::get('/pricing', [AuthController::class, 'showPricing'])->name('pricing');
 
@@ -161,6 +163,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/projects/{id}/schedule', [ProjectController::class, 'schedule'])->name('projects.schedule');
     Route::get('/projects/{id}/calendar', [ProjectController::class, 'schedule'])->name('projects.calendar');
+    Route::post('/projects/{id}/schedule', [ProjectController::class, 'storeScheduleEvent'])->name('projects.schedule.store');
+    Route::delete('/projects/{id}/schedule/{eventId}', [ProjectController::class, 'destroyScheduleEvent'])->name('projects.schedule.destroy');
     Route::get('/projects/{id}/kanban', [ProjectController::class, 'kanban'])->name('projects.kanban');
     Route::get('/projects/{id}/card_tables', [ProjectController::class, 'kanban']);
     Route::get('/projects/{id}/gauge/needles', [ProjectController::class, 'gauge'])->name('projects.gauge');
@@ -204,6 +208,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/settings', [MyStuffController::class, 'settings'])->name('settings.index');
     Route::post('/my/settings', [MyStuffController::class, 'updateSettings'])->name('my.settings.update');
     Route::get('/my/notifications/settings/edit', [MyStuffController::class, 'notificationSettings'])->name('my.notifications.settings');
+    Route::post('/my/notifications/settings', [MyStuffController::class, 'updateNotificationSettings'])->name('my.notifications.settings.update');
+    Route::post('/my/notifications/mark-all-read', [MyStuffController::class, 'markAllNotificationsRead'])->name('my.notifications.read_all');
+    Route::post('/my/notifications/{id}/read', [MyStuffController::class, 'markNotificationRead'])->name('my.notifications.read');
+    Route::post('/my/notifications/{id}/bubble', [MyStuffController::class, 'toggleNotificationBubble'])->name('my.notifications.bubble');
+    Route::post('/my/notifications/silence', [MyStuffController::class, 'toggleSilenceNotifications'])->name('my.notifications.silence');
 
     Route::get('/my/tasks', [MyStuffController::class, 'tasks'])->name('my.tasks');
     Route::get('/my/events', [MyStuffController::class, 'events'])->name('my.events');
@@ -214,6 +223,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/my/notes', [MyStuffController::class, 'notes'])->name('my.notes');
     Route::post('/my/notes', [MyStuffController::class, 'saveNotes'])->name('my.notes.save');
     Route::get('/pings', [MyStuffController::class, 'pings'])->name('my.pings');
+    Route::get('/pings/{userId}/json', [MyStuffController::class, 'pingThreadJson'])->name('my.pings.json');
     Route::get('/pings/{userId}', [MyStuffController::class, 'showPing'])->name('my.pings.show');
     Route::post('/pings/{userId}', [MyStuffController::class, 'sendPing'])->name('my.pings.send');
     Route::get('/support', [MyStuffController::class, 'support'])->name('my.support');
@@ -287,6 +297,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/adminland/import/zip', [AdminlandController::class, 'importZip'])->name('adminland.import.zip');
     Route::post('/adminland/import/api', [AdminlandController::class, 'importApi'])->name('adminland.import.api');
     Route::post('/adminland/import/sync-delta', [AdminlandController::class, 'syncBasecampDelta'])->name('adminland.sync.delta');
+    Route::post('/adminland/smtp-test', [AdminlandController::class, 'sendSmtpTest'])->name('adminland.smtp.test');
     Route::post('/adminland/export', [AdminlandController::class, 'export'])->name('adminland.export');
 
     // Ajath BillBook Invoicing & GST Billing Integration (https://invoice.ajath.com)

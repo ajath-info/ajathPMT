@@ -239,11 +239,11 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
     <!-- Single Continuous White Paper Sheet (Exact Basecamp Match) -->
     <div class="bg-white rounded-t-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] overflow-visible {{ $isFirstRun ? 'min-h-[calc(100vh-88px)]' : '' }}">
 
-        <!-- Sticky Top Project Sub-Bar (Avatars on Left, Notifications on Right) -->
-        <div class="sticky top-14 z-30 bg-white/95 backdrop-blur-xs border-b border-[#ece9e2] px-4 py-1.5 flex items-center justify-between rounded-t-[10px]">
+        <!-- Sticky Top Project Sub-Bar (Responsive wrap on mobile, single row on desktop) -->
+        <div class="sticky top-14 z-30 bg-white/95 backdrop-blur-xs border-b border-[#ece9e2] px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 rounded-t-[10px]">
             
             <!-- Left: People Button + Overlapping Member Avatars + Move the needle gauge (or 'Invite people' pill on new projects) -->
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-wrap">
                 @if($isFirstRun)
                     <div class="flex items-center">
                         <a href="{{ route('projects.people', $project->id) }}" class="w-[26px] h-[26px] rounded-full border border-[#d8d4cc] bg-white hover:bg-slate-50 flex items-center justify-center text-[#1d2d35] mr-1.5 transition-colors" title="Set up who's on this project">
@@ -350,11 +350,11 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 </a>
             </div>
 
-            <!-- Right: Notifications on Popover & ••• Menu (Exact 1:1 Match to media_1793292992853_0dcf6574.jpg) -->
-            <div class="flex items-center gap-2 text-[#1d2d35] relative" @click.outside="projectMenuOpen = false; notifyMenuOpen = false">
+                <!-- Right: Notifications on Popover & ••• Menu -->
+            <div class="flex items-center gap-1.5 sm:gap-2 text-[#1d2d35] relative shrink-0 ml-auto" @click.outside="projectMenuOpen = false; notifyMenuOpen = false">
                 <!-- Quick Project Invoices & Billing Button -->
                 <a href="{{ route('projects.invoices', $project->id) }}"
-                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12.5px] font-semibold text-[#1b6ac9] bg-[#eef5fc] hover:bg-[#dcebfa] border border-[#c5ddf8] transition-colors"
+                   class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[12px] sm:text-[12.5px] font-semibold text-[#1b6ac9] bg-[#eef5fc] hover:bg-[#dcebfa] border border-[#c5ddf8] transition-colors whitespace-nowrap"
                    title="Create or view GST Invoices for {{ $project->name }}">
                     <span>🧾</span>
                     <span>Invoices</span>
@@ -363,14 +363,15 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 <div class="relative">
                     <button type="button"
                             @click="notifyMenuOpen = !notifyMenuOpen; projectMenuOpen = false"
-                            class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-normal text-[#1d2d35] border transition-colors cursor-pointer"
+                            class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[13px] font-normal text-[#1d2d35] border transition-colors cursor-pointer"
                             :class="notifyMenuOpen
                                 ? 'border-[#9da7b1] bg-[#f2f0ec]'
-                                : 'border-transparent hover:border-[#d6d2c9] hover:bg-[#f6f5f1]'">
+                                : 'border-transparent hover:border-[#d6d2c9] hover:bg-[#f6f5f1]'"
+                            title="Project notifications">
                         <svg class="w-3.5 h-3.5 fill-current text-[#283c46]" viewBox="0 0 24 24">
                             <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
                         </svg>
-                        <span x-text="notifyMode === 'all' ? 'Notifications on' : 'Notifications off'">Notifications on</span>
+                        <span class="hidden sm:inline" x-text="notifyMode === 'all' ? 'Notifications on' : 'Notifications off'">Notifications on</span>
                     </button>
 
                     <!-- Notifications Popover Dropdown (Exact 1:1 Match to media_1793292992853_0dcf6574.jpg) -->
@@ -1408,7 +1409,17 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                                             <span>Voice Note ({{ $previewVoiceDuration }})</span>
                                         </div>
                                     @elseif($previewAttachment)
-                                        <img src="/uploads/campfire/{{ $previewAttachment }}" alt="{{ $previewAttachment }}" class="mt-1 w-9 h-7 rounded border border-[#d8d4cc] bg-white object-cover">
+                                        @php
+                                            $previewExists = is_file(public_path('uploads/campfire/' . $previewAttachment)) || is_file(base_path('uploads/campfire/' . $previewAttachment));
+                                        @endphp
+                                        @if($previewExists)
+                                            <img src="/uploads/campfire/{{ rawurlencode($previewAttachment) }}" alt="{{ $previewAttachment }}" class="mt-1 w-9 h-7 rounded border border-[#d8d4cc] bg-white object-cover">
+                                        @else
+                                            <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#f2f0ec] border border-[#e5e2dc] text-[10.5px] text-[#4a4640] max-w-full truncate">
+                                                <span>📎</span>
+                                                <span class="truncate">{{ $previewAttachment }}</span>
+                                            </span>
+                                        @endif
                                     @else
                                         <p class="text-[11.5px] text-[#1d2d35] leading-[1.28] mt-0.5 line-clamp-2">
                                             {{ $msg->content }}
@@ -2415,10 +2426,10 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
 
     </div>
 
-    <!-- Bottom-Left "↑ Back to top" Pill Button (Matches media_1793345788794_f1b3ef7f.png) -->
+    <!-- Bottom-Left "↑ Back to top" Pill Button (Desktop only, shown after scroll) -->
     <button type="button"
             onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-            class="fixed bottom-12 left-7 z-30 px-3 py-1 rounded-full bg-[#f4f1ea]/95 hover:bg-white border border-[#dedad1] text-[12px] text-[#1d2d35] font-normal shadow-2xs inline-flex items-center gap-1 transition-colors cursor-pointer">
+            class="hidden lg:inline-flex fixed bottom-12 left-7 z-30 px-3 py-1 rounded-full bg-[#f4f1ea]/95 hover:bg-white border border-[#dedad1] text-[12px] text-[#1d2d35] font-normal shadow-2xs items-center gap-1 transition-colors cursor-pointer">
         <span>↑</span>
         <span>Back to top</span>
     </button>

@@ -291,10 +291,10 @@
 
     </div>
 
-    <!-- Floating Bottom-Left Back to top Pill -->
+    <!-- Floating Bottom-Left Back to top Pill (Desktop only) -->
     <button type="button"
             onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-            class="fixed bottom-12 left-4 z-30 inline-flex items-center gap-1 px-3 py-1.5 rounded-[6px] bg-white border border-[#e5e2dc] shadow-xs text-[12.5px] text-[#1d2d35] hover:bg-[#f6f4f0] transition-colors cursor-pointer">
+            class="hidden lg:inline-flex fixed bottom-12 left-4 z-30 items-center gap-1 px-3 py-1.5 rounded-[6px] bg-white border border-[#e5e2dc] shadow-xs text-[12.5px] text-[#1d2d35] hover:bg-[#f6f4f0] transition-colors cursor-pointer">
         <span>↑</span>
         <span>Back to top</span>
     </button>

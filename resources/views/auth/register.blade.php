@@ -38,7 +38,7 @@
                     placeholder="name@company.com">
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label for="password" class="block text-[14px] font-bold text-[#1d2d35] mb-1.5">Password</label>
                     <input type="password" id="password" name="password" required

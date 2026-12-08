@@ -148,8 +148,8 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                 {{ $greeting }}, {{ $firstName }}
             </h1>
 
-            <!-- Action Buttons Stack (Right-aligned, auto-width pills hugging content) -->
-            <div class="space-y-2 flex flex-col items-center lg:items-end">
+            <!-- Action Buttons Stack (Compact wrap on mobile, right-aligned stack on desktop) -->
+            <div class="flex flex-row flex-wrap justify-center gap-1.5 lg:flex-col lg:items-end lg:gap-2">
                 <!-- + Make a new project / + New project -->
                 @if(in_array($userRole, ['OWNER', 'ADMIN', 'MEMBER']))
                 <a href="{{ route('projects.create') }}" class="inline-flex items-center gap-1.5 py-1.5 px-3.5 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[14.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all cursor-pointer whitespace-nowrap">
@@ -233,15 +233,22 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                              title="Click to customize workspace logo">
                     </div>
 
-                    <!-- Search / Jump keyboard prompt -->
-                    <div data-flip-prompt
-                         class="bc-home-prompt mt-2.5 text-[#6d6a65] font-normal flex items-center justify-center gap-1 cursor-pointer hover:text-[#1d2d35]"
-                         @click="navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())">
-                        <span>Press</span>
-                        <kbd class="px-1.5 py-0.5 text-[10px] font-semibold font-sans bg-white text-[#6d6a65] border border-[#bfbcb4] rounded-[4px] shadow-[0_1px_0_rgba(0,0,0,0.08)] leading-none">SHIFT</kbd>
-                        <kbd class="px-1.5 py-0.5 text-[10px] font-semibold font-sans bg-white text-[#6d6a65] border border-[#bfbcb4] rounded-[4px] shadow-[0_1px_0_rgba(0,0,0,0.08)] leading-none">J</kbd>
-                        <span>anytime to search or jump</span>
-                    </div>
+                    <!-- Search / Jump prompt (keyboard hint on desktop, tappable search trigger on mobile) -->
+                    <button type="button"
+                            data-flip-prompt
+                            class="bc-home-prompt mt-2.5 text-[#6d6a65] font-normal flex items-center justify-center gap-1 cursor-pointer hover:text-[#1d2d35]"
+                            @click="navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())">
+                        <span class="hidden sm:inline-flex items-center gap-1">
+                            <span>Press</span>
+                            <kbd class="px-1.5 py-0.5 text-[10px] font-semibold font-sans bg-white text-[#6d6a65] border border-[#bfbcb4] rounded-[4px] shadow-[0_1px_0_rgba(0,0,0,0.08)] leading-none">SHIFT</kbd>
+                            <kbd class="px-1.5 py-0.5 text-[10px] font-semibold font-sans bg-white text-[#6d6a65] border border-[#bfbcb4] rounded-[4px] shadow-[0_1px_0_rgba(0,0,0,0.08)] leading-none">J</kbd>
+                            <span>anytime to search or jump</span>
+                        </span>
+                        <span class="sm:hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#dcd8d0] text-[12.5px] text-[#4a4640]">
+                            <svg class="w-3.5 h-3.5 text-[#8c8881]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                            <span>Tap to search or jump...</span>
+                        </span>
+                    </button>
 
                     <!-- Horizontal Action Buttons Row (Shown in Expanded Home View matching media_1793274322057_554955ce.jpg) -->
                     <div x-ref="expandedActions"
@@ -554,7 +561,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                     <p class="text-[14px] font-bold text-[#1d2d35]">
                         {{ count($activePeople) }} people active in the last 24 hours
                     </p>
-                    <div class="flex items-center gap-1">
+                    <div class="flex flex-wrap items-center gap-1">
                         @foreach($activePeople as $p)
                             <button type="button"
                                     @click="openUserProfile({{ json_encode($p) }})"

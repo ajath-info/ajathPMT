@@ -1,6 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Campfire - ' . $project->name)
+@php
+    $toolsCfg = is_array($project->tools_config) ? $project->tools_config : [];
+    $campfireTitle = $toolsCfg['campfire']['title'] ?? ($project->id == 29 ? 'Chat' : 'Campfire');
+@endphp
+@section('title', $campfireTitle . ' - ' . $project->name)
 
 @section('content')
 @php
@@ -195,11 +199,11 @@
     <!-- Basecamp White Paper Sheet + Right Vertical Privacy Tab -->
     <div class="relative">
         @if($project->id != 4 && $project->id != 5)
-        <!-- Right Vertical Privacy Tab (Matches media_1793339157521_028ad416.png & media_1793346486764_dd35dd2f.jpg) -->
+        <!-- Right Vertical Privacy Tab (Desktop lg+) -->
         <button type="button"
                 @click="draftVisibility = chatVisibility; switchView('privacy')"
                 :class="chatVisibility === 'client' ? 'bg-[#fbf0c4] hover:bg-[#f6e6a5]' : 'bg-[#cfe6f7] hover:bg-[#bddcf4]'"
-                class="inline-flex items-center gap-1.5 text-[#1d2d35] text-[11.5px] font-bold py-3 px-1.5 rounded-r-[6px] absolute top-1.5 -right-[29px] z-30 select-none transition-colors cursor-pointer shadow-[1px_1px_3px_rgba(0,0,0,0.08)]"
+                class="hidden lg:inline-flex items-center gap-1.5 text-[#1d2d35] text-[11.5px] font-bold py-3 px-1.5 rounded-r-[6px] absolute top-1.5 -right-[29px] z-30 select-none transition-colors cursor-pointer shadow-[1px_1px_3px_rgba(0,0,0,0.08)]"
                 style="writing-mode: vertical-rl;">
             <svg x-show="chatVisibility === 'team'" class="w-3 h-3 fill-current rotate-90 flex-shrink-0" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
@@ -216,33 +220,34 @@
         <div class="bg-white rounded-t-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] flex flex-col {{ $project->status === 'ARCHIVED' ? 'h-[calc(100vh-148px)]' : 'h-[calc(100vh-92px)]' }} overflow-hidden relative">
 
         <!-- Top Sub-Bar: Breadcrumb on Left, Bookmark + Notify me when people chat + ••• on Right -->
-        <div class="px-5 py-2 border-b border-[#ece9e2] flex items-center justify-between text-[13px] flex-shrink-0 bg-white relative z-20">
-            <div class="flex items-center gap-1.5">
-                <a href="{{ route('projects.show', $project->id) }}" class="font-bold text-[#1d2d35] hover:underline transition-colors">
+        <div class="px-3 sm:px-5 py-2 border-b border-[#ece9e2] flex flex-wrap items-center justify-between gap-2 text-[13px] flex-shrink-0 bg-white relative z-20">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <a href="{{ route('projects.show', $project->id) }}" class="font-bold text-[#1d2d35] hover:underline transition-colors truncate">
                     {{ $project->name }}
                 </a>
-                <span class="text-[#8c8881] text-[12px]">‹</span>
+                <span class="text-[#8c8881] text-[12px] shrink-0">‹</span>
                 <button type="button"
                         @click="switchView('chat')"
                         :class="activeView !== 'chat' ? 'hover:underline cursor-pointer' : ''"
-                        class="text-[#1d2d35]">
-                    Campfire
+                        class="text-[#1d2d35] whitespace-nowrap shrink-0">
+                    {{ $campfireTitle }}
                 </button>
             </div>
 
-            <div class="flex items-center gap-3.5 text-[#1d2d35] relative" x-show="activeView === 'chat'">
-                <button type="button" onclick="window.toggleBookmark && window.toggleBookmark(this)" class="inline-flex items-center gap-1 text-[12.5px] hover:underline transition-colors cursor-pointer">
-                    <svg class="w-3.5 h-3.5 text-[#4a4640]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <div class="flex items-center gap-2 sm:gap-3.5 text-[#1d2d35] relative shrink-0" x-show="activeView === 'chat'">
+                <button type="button" onclick="window.toggleBookmark && window.toggleBookmark(this)" class="inline-flex items-center gap-1 text-[12px] sm:text-[12.5px] hover:underline transition-colors cursor-pointer whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5 text-[#4a4640] shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
                     </svg>
-                    <span data-bookmark-label>Bookmark</span>
+                    <span class="hidden sm:inline" data-bookmark-label>Bookmark</span>
                 </button>
 
-                <button type="button" @click="notifying = !notifying" class="inline-flex items-center gap-1 text-[12.5px] hover:underline transition-colors cursor-pointer">
-                    <svg x-show="notifying" x-cloak class="w-3.5 h-3.5 text-[#1d2d35] fill-current" viewBox="0 0 20 20">
+                <button type="button" @click="notifying = !notifying" class="inline-flex items-center gap-1 text-[12px] sm:text-[12.5px] hover:underline transition-colors cursor-pointer whitespace-nowrap">
+                    <svg x-show="notifying" x-cloak class="w-3.5 h-3.5 text-[#1d2d35] fill-current shrink-0" viewBox="0 0 20 20">
                         <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z"/>
                     </svg>
-                    <span x-text="notifying ? 'Notifying' : 'Notify me when people chat'"></span>
+                    <span class="hidden sm:inline" x-text="notifying ? 'Notifying' : 'Notify me when people chat'"></span>
+                    <span class="sm:hidden" x-text="notifying ? 'Notifying' : 'Notify'"></span>
                 </button>
 
                 <!-- ••• Dropdown Menu Matching media_1793272345370_2fbc4e58.jpg & media_1793273747513_d4c708ed.jpg -->
@@ -388,7 +393,7 @@
                 <button type="button" @click="draftVisibility = chatVisibility; switchView('privacy')" class="underline font-bold cursor-pointer">Change</button>
             </div>
             <!-- Messages Stream -->
-            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-10 py-6 space-y-2.5 bg-white" id="chat-messages">
+            <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 sm:px-10 py-5 sm:py-6 space-y-2.5 bg-white" id="chat-messages">
                 @if($messages->isEmpty())
                     <!-- Basecamp Empty Campfire Callout Box Matching media_1793339157521_028ad416.png -->
                     <div class="pt-9 pb-8 flex justify-center">
@@ -597,9 +602,11 @@
                             $displayFileName = $imageFile;
                         }
                         $imageSizeLabel = ($imageFile === '1000099828.jpg') ? '348 KB' : (($imageFile === '1000099830.jpg') ? '352 KB' : ($isMgmtShield ? '28.4 KB' : ($isMgmtBanner ? '142 KB' : '40.3 KB')));
+                        $diskImageFile = ($displayFileName === 'DOC-20260918-WA0000.pdf') ? 'report_screenshot_1.png' : $imageFile;
+                        $imageFileExists = $diskImageFile && (is_file(public_path('uploads/campfire/' . $diskImageFile)) || is_file(base_path('uploads/campfire/' . $diskImageFile)));
                         $imageUrl = ($displayFileName === 'DOC-20260918-WA0000.pdf')
                             ? '/uploads/campfire/report_screenshot_1.png?v=20261031_3'
-                            : ($imageFile ? '/uploads/campfire/' . $imageFile . '?v=20261031_3' : null);
+                            : ($imageFile ? '/uploads/campfire/' . rawurlencode($imageFile) . '?v=20261031_3' : null);
                         $downloadUrl = ($displayFileName === 'DOC-20260918-WA0000.pdf')
                             ? '/uploads/campfire/DOC-20260918-WA0000.pdf?v=20261031_3'
                             : $imageUrl;
@@ -666,16 +673,21 @@
                                             </div>
                                         </div>
                                     </div>
-                                @elseif($imageUrl)
-                                    <div class="inline-block text-center relative group/img">
+                                @elseif($imageUrl && $imageFileExists)
+                                    <div class="inline-block text-center relative group/img max-w-full">
                                         <img src="{{ $imageUrl }}"
                                              alt="{{ $displayFileName }}"
                                              onload="const c = document.getElementById('chat-messages'); if(c && !window._userScrolledChat) c.scrollTop = c.scrollHeight;"
                                              @click="openLightbox('{{ $imageUrl }}', '{{ addslashes($displayFileName) }}', '{{ $imageSizeLabel }}', '{{ $downloadUrl }}')"
-                                             class="w-[237px] h-auto block rounded-[2px] cursor-pointer">
-                                        <div class="mt-2 text-[13px] text-[#1d2d35] text-center">
+                                             class="w-[237px] max-w-full h-auto block rounded-[2px] cursor-pointer">
+                                        <div class="mt-2 text-[13px] text-[#1d2d35] text-center break-all">
                                             <button type="button" @click="openLightbox('{{ $imageUrl }}', '{{ addslashes($displayFileName) }}', '{{ $imageSizeLabel }}', '{{ $downloadUrl }}')" class="hover:underline cursor-pointer">{{ $displayFileName }}</button>
                                         </div>
+                                    </div>
+                                @elseif($imageUrl)
+                                    <div class="inline-flex items-center gap-2 px-3 py-2 rounded-[7px] bg-white/80 border border-[#d8d4cc] text-[13px] text-[#1d2d35] max-w-full">
+                                        <span class="shrink-0">📎</span>
+                                        <span class="font-medium break-all">{{ $displayFileName }}</span>
                                     </div>
                                 @else
                                     <div class="text-[14.5px] leading-[1.45] whitespace-pre-line break-words">{!! $formattedHtml !!}</div>
@@ -777,10 +789,10 @@
                                         </div>
                                     </div>
                                 </div>
-                            @elseif($imageUrl)
+                            @elseif($imageUrl && $imageFileExists)
                                 <!-- Standalone Warm Beige Image Card + Top-Right Hover Action Pill -->
-                                <div class="flex items-center gap-3 group/row">
-                                    <div class="{{ ($isMgmtShield || $isMgmtBanner) ? 'bg-[#fcf8f4] p-3' : 'bg-[#faf6f0] p-2.5' }} rounded-[6px] inline-block text-center relative group/img">
+                                <div class="flex items-center gap-3 group/row min-w-0 max-w-full">
+                                    <div class="{{ ($isMgmtShield || $isMgmtBanner) ? 'bg-[#fcf8f4] p-3' : 'bg-[#faf6f0] p-2.5' }} rounded-[6px] inline-block text-center relative group/img max-w-full">
                                         @if(!$sameSenderAsPrev)
                                             <div class="flex items-baseline gap-1.5 mb-1.5 text-[12.5px] text-left">
                                                 <span class="font-bold text-[#1d2d35]">{{ $senderName }}</span>
@@ -788,17 +800,17 @@
                                             </div>
                                         @endif
 
-                                        <div class="relative inline-block">
+                                        <div class="relative inline-block max-w-full">
                                             <img src="{{ $imageUrl }}"
                                                  alt="{{ $displayFileName }}"
                                                  onload="const c = document.getElementById('chat-messages'); if(c && !window._userScrolledChat) c.scrollTop = c.scrollHeight;"
                                                  @click="openLightbox('{{ $imageUrl }}', '{{ addslashes($displayFileName) }}', '{{ $imageSizeLabel }}', '{{ $downloadUrl }}')"
-                                                 class="{{ $isMgmtShield ? 'w-[270px] h-[270px] bg-white object-contain' : ($isMgmtBanner ? 'w-[680px] max-w-[66vw] h-auto object-cover' : 'w-[237px] h-auto') }} block rounded-t-[2px] cursor-pointer">
+                                                 class="{{ $isMgmtShield ? 'w-[270px] max-w-full h-auto bg-white object-contain' : ($isMgmtBanner ? 'w-[680px] max-w-full h-auto object-cover' : 'w-[237px] max-w-full h-auto') }} block rounded-t-[2px] cursor-pointer">
                                             @if($displayFileName === 'DOC-20260918-WA0000.pdf')
                                                 <div class="h-[2.5px] w-full bg-[#1b6ac9]"></div>
                                             @endif
 
-                                            <!-- Top-Right Action Buttons (Open & Download Icons Matching media_1793336267097_5cea19df.jpg) -->
+                                            <!-- Top-Right Action Buttons -->
                                             <div class="opacity-0 group-hover/img:opacity-100 transition-opacity absolute top-2 right-2 flex items-center gap-1.5 text-[#1d2d35]">
                                                 <a href="{{ $downloadUrl }}"
                                                    target="_blank"
@@ -821,11 +833,25 @@
                                             </div>
                                         </div>
 
-                                        <div class="{{ ($isMgmtShield || $isMgmtBanner) ? 'mt-2 bg-[#f6f2ee] rounded-[3px] py-1.5 px-3 text-[12.5px]' : 'mt-2 text-[13px]' }} text-[#1d2d35] text-center">
+                                        <div class="{{ ($isMgmtShield || $isMgmtBanner) ? 'mt-2 bg-[#f6f2ee] rounded-[3px] py-1.5 px-3 text-[12.5px]' : 'mt-2 text-[13px]' }} text-[#1d2d35] text-center break-all">
                                             <button type="button" @click="openLightbox('{{ $imageUrl }}', '{{ addslashes($displayFileName) }}', '{{ $imageSizeLabel }}', '{{ $downloadUrl }}')" class="hover:underline cursor-pointer">{{ $displayFileName }}</button>
                                         </div>
                                     </div>
                                     <span class="{{ ($isMgmtShield || $isMgmtBanner) ? 'opacity-80 group-hover/row:opacity-100' : 'opacity-0 group-hover/row:opacity-100' }} transition-opacity text-[#1d2d35] font-bold tracking-widest text-[13px] select-none cursor-pointer">•••</span>
+                                </div>
+                            @elseif($imageUrl)
+                                <!-- Archived attachment chip (binary not present on local disk) -->
+                                <div class="bg-[#faf6f0] rounded-[10px] px-3.5 py-2.5 text-[#1d2d35] max-w-[82%]">
+                                    @if(!$sameSenderAsPrev)
+                                        <div class="flex items-baseline gap-1.5 mb-1 text-[12.5px]">
+                                            <span class="font-bold text-[#1d2d35]">{{ $senderName }}</span>
+                                            <span class="text-[#6d6a65] text-[11.5px]">{{ strtolower($msg->created_at->format('g:ia')) }}</span>
+                                        </div>
+                                    @endif
+                                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-[7px] bg-white border border-[#e5e2dc] text-[13px] text-[#1d2d35] max-w-full">
+                                        <span class="shrink-0">📎</span>
+                                        <span class="font-medium break-all">{{ $displayFileName }}</span>
+                                    </div>
                                 </div>
                             @else
                                 <!-- Text Bubble + Right ••• -->

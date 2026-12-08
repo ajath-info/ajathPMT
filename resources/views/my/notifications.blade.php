@@ -3,27 +3,66 @@
 @section('title', 'Notification settings and Work Can Wait')
 
 @section('content')
-<div class="max-w-[780px] mx-auto px-4 sm:px-6 pb-20 pt-2" x-data="{
-    notificationsOn: true,
-    browserEnabled: false,
-    whatChoice: 'everything',
-    remindEvents: true,
-    remindTasks: true,
-    sendEmail: true,
-    popupComputer: true,
-    showUnreadCount: false,
+<div class="max-w-[780px] mx-auto px-3 sm:px-6 pb-20 pt-2" x-data="{
+    notificationsOn: {{ !empty($prefs['notifications_on']) ? 'true' : 'false' }},
+    browserEnabled: (typeof Notification !== 'undefined' && Notification.permission === 'granted'),
+    whatChoice: '{{ $prefs['what_choice'] ?? 'everything' }}',
+    remindEvents: {{ !empty($prefs['remind_events']) ? 'true' : 'false' }},
+    remindTasks: {{ !empty($prefs['remind_tasks']) ? 'true' : 'false' }},
+    sendEmail: {{ !empty($prefs['send_email']) ? 'true' : 'false' }},
+    popupComputer: {{ !empty($prefs['popup_computer']) ? 'true' : 'false' }},
+    showUnreadCount: {{ !empty($prefs['show_unread_count']) ? 'true' : 'false' }},
     myDevicesChecked: true,
-    whenChoice: 'always',
+    whenChoice: '{{ $prefs['when_choice'] ?? 'always' }}',
+    workStart: '{{ $prefs['work_start'] ?? '09:00' }}',
+    workEnd: '{{ $prefs['work_end'] ?? '18:00' }}',
+    saving: false,
     savedToast: false,
+    errorToast: '',
     enableBrowserNotifications() {
         if ('Notification' in window) {
-            Notification.requestPermission().then(() => { this.browserEnabled = true; });
+            Notification.requestPermission().then((perm) => { this.browserEnabled = (perm === 'granted'); });
         } else {
             this.browserEnabled = true;
         }
+    },
+    async saveSettings() {
+        this.saving = true;
+        this.errorToast = '';
+        this.savedToast = false;
+        try {
+            const res = await fetch('{{ route('my.notifications.settings.update') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    notifications_on: this.notificationsOn ? 1 : 0,
+                    silenced: this.notificationsOn ? 0 : 1,
+                    what_choice: this.whatChoice,
+                    remind_events: this.remindEvents ? 1 : 0,
+                    remind_tasks: this.remindTasks ? 1 : 0,
+                    send_email: this.sendEmail ? 1 : 0,
+                    popup_computer: this.popupComputer ? 1 : 0,
+                    show_unread_count: this.showUnreadCount ? 1 : 0,
+                    when_choice: this.whenChoice,
+                    work_start: this.workStart,
+                    work_end: this.workEnd
+                })
+            });
+            if (!res.ok) throw new Error('Could not save settings.');
+            this.savedToast = true;
+            setTimeout(() => { this.savedToast = false; }, 3500);
+        } catch (e) {
+            this.errorToast = 'Could not save notification settings. Please try again.';
+        } finally {
+            this.saving = false;
+        }
     }
 }">
-    <div class="bc-sheet overflow-hidden min-h-[680px] px-8 sm:px-14 pt-9 pb-16">
+    <div class="bc-sheet overflow-hidden min-h-[680px] px-5 sm:px-14 pt-7 sm:pt-9 pb-16">
         <h1 class="text-[28px] sm:text-[32px] font-black text-[#1d1c1b] tracking-tight leading-tight mb-5">
             Notification settings and Work Can Wait
         </h1>
@@ -43,7 +82,7 @@
                 <button type="button" @click="enableBrowserNotifications()"
                         class="px-3 py-1 rounded-[5px] border border-[#d4d0c8] bg-white hover:bg-[#eff6ff] text-[#2563eb] font-medium transition-colors cursor-pointer"
                         x-text="browserEnabled ? 'Browser notifications enabled' : 'Enable notifications in Chrome'"></button>
-                <button type="button" @click="notificationsOn = !notificationsOn"
+                <button type="button" @click="notificationsOn = !notificationsOn; saveSettings()"
                         class="underline text-[#5c5955] hover:text-[#1d1c1b] cursor-pointer"
                         x-text="notificationsOn ? 'Turn notifications off' : 'Turn notifications back on'"></button>
             </div>
@@ -216,18 +255,26 @@
                            class="w-4 h-4 text-[#1d1c1b] focus:ring-0 cursor-pointer">
                     <span class="text-[14.5px] font-medium text-[#1d1c1b]">Work Can Wait! Only during my work hours...</span>
                 </label>
+
+                <div x-show="whenChoice === 'work_hours'" x-cloak class="pl-6 pt-2 flex flex-wrap items-center gap-2.5 text-[13.5px]">
+                    <span class="text-[#5c5955]">Mon–Fri, from</span>
+                    <input type="time" x-model="workStart" class="px-2.5 py-1 rounded-[5px] border border-[#d4d0c8] bg-white text-[#1d1c1b]">
+                    <span class="text-[#5c5955]">to</span>
+                    <input type="time" x-model="workEnd" class="px-2.5 py-1 rounded-[5px] border border-[#d4d0c8] bg-white text-[#1d1c1b]">
+                </div>
             </div>
         </div>
 
-        {{-- Saved Confirmation Banner --}}
+        {{-- Saved Confirmation / Error Banner --}}
         <div x-show="savedToast" x-cloak class="mb-4 px-4 py-2.5 rounded-[6px] border border-[#bfe3c8] bg-[#eef8f1] text-[13px] font-semibold text-[#1f883d]">
-            Your notification settings have been saved!
+            Your notification settings have been saved to your account!
         </div>
+        <div x-show="errorToast" x-cloak class="mb-4 px-4 py-2.5 rounded-[6px] border border-[#fecaca] bg-[#fef2f2] text-[13px] font-semibold text-[#b91c1c]" x-text="errorToast"></div>
 
         {{-- Save Button --}}
-        <button type="button" @click="savedToast = true"
-                class="px-4 py-2 rounded-[6px] bg-[#60a5fa] hover:bg-[#3b82f6] text-[#0f172a] text-[13.5px] font-semibold transition-colors shadow-xs cursor-pointer">
-            Save my settings
+        <button type="button" @click="saveSettings()" :disabled="saving"
+                class="px-5 py-2 rounded-[6px] bg-[#1b6ac9] hover:bg-[#1557a8] text-white text-[13.5px] font-bold transition-colors shadow-xs cursor-pointer disabled:opacity-60">
+            <span x-text="saving ? 'Saving...' : 'Save my settings'">Save my settings</span>
         </button>
     </div>
 </div>

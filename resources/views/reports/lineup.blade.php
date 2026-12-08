@@ -14,8 +14,8 @@
             <span class="text-[12.5px] text-[#6d6a65]">{{ $windowStart->format('M j') }} &ndash; {{ $windowEnd->format('M j, Y') }}</span>
         </div>
 
-        <div class="px-7 sm:px-10 pt-8 pb-16">
-            <h1 class="text-[28px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em]">The Lineup</h1>
+        <div class="px-4 sm:px-10 pt-6 sm:pt-8 pb-16">
+            <h1 class="text-[26px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em]">The Lineup</h1>
             <p class="text-[14px] text-[#6d6a65] mt-1">Bird&rsquo;s-eye view of active projects across time. Click dates on any project to schedule its start and end window.</p>
 
             @if(session('success'))
@@ -23,14 +23,20 @@
             @endif
 
             <div class="mt-6 rounded-[10px] border border-[#e5e2dc] overflow-hidden">
-                <!-- Timeline Header -->
-                <div class="grid grid-cols-12 bg-[#fbfaf8] border-b border-[#e5e2dc] px-4 py-2 text-[11.5px] font-bold uppercase tracking-wider text-[#6d6a65]">
+                <!-- Desktop Timeline Header -->
+                <div class="hidden sm:grid grid-cols-12 bg-[#fbfaf8] border-b border-[#e5e2dc] px-4 py-2 text-[11.5px] font-bold uppercase tracking-wider text-[#6d6a65]">
                     <div class="col-span-4">Project</div>
                     <div class="col-span-8 relative flex items-center justify-between">
                         <span>{{ $windowStart->format('M j') }}</span>
                         <span class="absolute -translate-x-1/2 text-[#ef4444] font-extrabold whitespace-nowrap" style="left: {{ $todayPercent }}%">Today ({{ now('Asia/Kolkata')->format('M j') }})</span>
                         <span>{{ $windowEnd->format('M j, Y') }}</span>
                     </div>
+                </div>
+                <!-- Mobile Timeline Legend Header -->
+                <div class="flex sm:hidden items-center justify-between gap-2 bg-[#fbfaf8] border-b border-[#e5e2dc] px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#6d6a65]">
+                    <span>{{ $windowStart->format('M j') }}</span>
+                    <span class="text-[#ef4444] font-extrabold">Today ({{ now('Asia/Kolkata')->format('M j') }})</span>
+                    <span>{{ $windowEnd->format('M j, Y') }}</span>
                 </div>
 
                 <div class="divide-y divide-[#ece9e2]">
@@ -49,18 +55,18 @@
                             }
                             $pctDone = $proj->tasks_count > 0 ? round(($proj->completed_tasks_count / $proj->tasks_count) * 100) : 0;
                         @endphp
-                        <div x-data="{ editing: false }" class="px-4 py-3 hover:bg-[#fdfcfa]">
-                            <div class="grid grid-cols-12 items-center gap-3">
-                                <div class="col-span-4 min-w-0">
+                        <div x-data="{ editing: false }" class="px-3.5 sm:px-4 py-3 hover:bg-[#fdfcfa]">
+                            <div class="flex flex-col gap-2 sm:grid sm:grid-cols-12 sm:items-center sm:gap-3">
+                                <div class="sm:col-span-4 min-w-0">
                                     <a href="{{ route('projects.show', $proj->id) }}" class="text-[14px] font-bold text-[#1d2d35] hover:text-[#1b6ac9] truncate block">{{ $proj->name }}</a>
-                                    <div class="flex items-center gap-2 text-[11.5px] text-[#6d6a65] mt-0.5">
+                                    <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-[#6d6a65] mt-0.5">
                                         <span>{{ $proj->completed_tasks_count }}/{{ $proj->tasks_count }} tasks ({{ $pctDone }}%)</span>
-                                        <button type="button" @click="editing = !editing" class="text-[#1b6ac9] hover:underline cursor-pointer">
+                                        <button type="button" @click="editing = !editing" class="text-[#1b6ac9] hover:underline cursor-pointer whitespace-nowrap">
                                             {{ $hasBar ? ($s->format('M j') . ' – ' . $e->format('M j')) : '+ Set dates' }}
                                         </button>
                                     </div>
                                 </div>
-                                <div class="col-span-8 relative h-8 bg-[#f7f5f0] rounded-[6px] overflow-hidden border border-[#ece9e2]">
+                                <div class="sm:col-span-8 relative h-8 bg-[#f7f5f0] rounded-[6px] overflow-hidden border border-[#ece9e2]">
                                     <div class="absolute top-0 bottom-0 w-[2px] bg-[#ef4444]/70 z-10" style="left: {{ $todayPercent }}%" title="Today"></div>
                                     @if($hasBar)
                                         <a href="{{ route('projects.show', $proj->id) }}"

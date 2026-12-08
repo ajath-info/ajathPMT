@@ -482,6 +482,24 @@ class AdminlandController extends Controller
         }
     }
 
+    public function sendSmtpTest(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $validated = $request->validate([
+            'test_email' => 'required|email',
+        ]);
+
+        $res = \App\Services\WorkspaceMailer::sendTestEmail($validated['test_email'], $user);
+        if ($res['ok']) {
+            return back()->with('success', 'Test email sent via ' . config('mail.default') . ' to ' . $validated['test_email'] . '.');
+        }
+        return back()->with('error', 'SMTP test failed: ' . ($res['error'] ?: 'Unknown mail error'));
+    }
+
     public function customToolNames(Request $request)
     {
         $user = Auth::user();

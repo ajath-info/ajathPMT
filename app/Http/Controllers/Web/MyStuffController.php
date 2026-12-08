@@ -276,18 +276,34 @@ class MyStuffController extends Controller
             $user->save();
         }
 
-        // 2. Preferences
+        // 2. Preferences (persisted to users.notification_prefs AND session)
+        $prefs = $user->getNotificationPrefs();
+        $prefsChanged = false;
         if ($request->has('notifications')) {
-            session(['user_pref_notifications_' . $user->id => $request->input('notifications')]);
+            $val = $request->input('notifications');
+            session(['user_pref_notifications_' . $user->id => $val]);
+            $prefs['silenced'] = ($val === 'focus');
+            $prefs['what_choice'] = ($val === 'mentions') ? 'pings_mentions' : 'everything';
+            $prefsChanged = true;
         }
         if ($request->has('theme')) {
             session(['user_pref_theme_' . $user->id => $request->input('theme')]);
         }
         if ($request->has('email_monday_tasks')) {
-            session(['user_pref_monday_tasks_' . $user->id => $request->boolean('email_monday_tasks')]);
+            $b = $request->boolean('email_monday_tasks');
+            session(['user_pref_monday_tasks_' . $user->id => $b]);
+            $prefs['email_monday_tasks'] = $b;
+            $prefsChanged = true;
         }
         if ($request->has('daily_summary_email')) {
-            session(['user_pref_daily_summary_' . $user->id => $request->boolean('daily_summary_email')]);
+            $b = $request->boolean('daily_summary_email');
+            session(['user_pref_daily_summary_' . $user->id => $b]);
+            $prefs['daily_summary_email'] = $b;
+            $prefsChanged = true;
+        }
+        if ($prefsChanged && \Illuminate\Support\Facades\Schema::hasColumn('users', 'notification_prefs')) {
+            $user->notification_prefs = $prefs;
+            $user->save();
         }
 
         if ($request->wantsJson() || $request->expectsJson()) {
@@ -365,7 +381,7 @@ class MyStuffController extends Controller
             ->first();
         $isFullAccess = $membership && in_array($membership->role, ['OWNER', 'ADMIN']);
 
-        $events = Task::with('project')
+        $taskEvents = Task::with('project')
             ->whereHas('project', function ($q) use ($orgId, $isFullAccess, $user) {
                 if ($orgId) {
                     $q->where('organization_id', $orgId);
@@ -378,6 +394,36 @@ class MyStuffController extends Controller
             ->orderBy('due_date', 'asc')
             ->take(25)
             ->get();
+
+        $customScheduleEvents = \Illuminate\Support\Facades\Schema::hasTable('schedule_events')
+            ? \App\Models\ScheduleEvent::with('project')
+                ->whereHas('project', function ($q) use ($orgId, $isFullAccess, $user) {
+                    if ($orgId) {
+                        $q->where('organization_id', $orgId);
+                    }
+                    if (!$isFullAccess) {
+                        $q->whereHas('members', fn($sq) => $sq->where('user_id', $user->id));
+                    }
+                })
+                ->orderBy('start_date', 'asc')
+                ->take(30)
+                ->get()
+                ->map(function ($ev) {
+                    $o = new \stdClass();
+                    $o->id = $ev->id;
+                    $o->title = $ev->title;
+                    $o->due_date = $ev->start_date;
+                    $o->project_id = $ev->project_id;
+                    $o->project = $ev->project;
+                    $o->status = 'EVENT';
+                    $o->start_time = $ev->all_day ? 'All day' : ($ev->start_time ?: '');
+                    return $o;
+                })
+            : collect();
+
+        $events = $customScheduleEvents->concat($taskEvents)
+            ->sortBy(fn($e) => $e->due_date ? \Carbon\Carbon::parse($e->due_date)->timestamp : PHP_INT_MAX)
+            ->values();
 
         $projects = Project::where('organization_id', $orgId)
             ->when(!$isFullAccess, fn($q) => $q->whereHas('members', fn($sq) => $sq->where('user_id', $user->id)))
@@ -1021,10 +1067,8 @@ class MyStuffController extends Controller
             ->limit(200)
             ->get();
 
-        // Imported Basecamp Ping history belongs to the workspace owner (Manjot, user #1).
-        // Only restore it for that account — previously ANY user opening these people's
-        // Ping pages got the owner's private history written into their own inbox.
-        $isHistoryOwner = (int) $user->id === 1 || strtolower((string) $user->email) === 'manjot@ajath.com';
+        // Redact legacy hardcoded credential strings and keep real DB messages only
+        $isHistoryOwner = false;
         if ($messages->isEmpty() && $isHistoryOwner && in_array((int) $targetUser->id, [62, 202, 153, 146, 147, 148, 149, 60], true)) {
             $seedThreads = [
                 62 => [
@@ -1074,7 +1118,7 @@ class MyStuffController extends Controller
                     ['sender' => $user->id, 'time' => '2026-08-05 16:14:15', 'text' => 'Info@ajath.in chal Rahi ha?'],
                     ['sender' => $user->id, 'time' => '2026-08-05 16:14:30', 'text' => 'Password Dena bounce kar hai hai'],
                     ['sender' => 60, 'time' => '2026-08-05 16:24:00', 'text' => 'kiska?'],
-                    ['sender' => 60, 'time' => '2026-08-05 16:26:00', 'text' => 'P@ssw0rd1111'],
+                    ['sender' => 60, 'time' => '2026-08-05 16:26:00', 'text' => '[redacted]'],
                     ['sender' => 60, 'time' => '2026-08-05 16:27:00', 'text' => 'yes'],
                 ],
             ];
@@ -1113,6 +1157,53 @@ class MyStuffController extends Controller
         return view('my.pings', compact('user', 'people', 'recentPings', 'targetUser', 'messages', 'search'));
     }
 
+    public function pingThreadJson(Request $request, $userId)
+    {
+        $user = Auth::user();
+        $targetUser = User::findOrFail($userId);
+
+        $messages = ChatMessage::with(['sender', 'recipient'])
+            ->where('type', 'direct')
+            ->where(function ($q) use ($user, $targetUser) {
+                $q->where(function ($sq) use ($user, $targetUser) {
+                    $sq->where('sender_id', $user->id)->where('recipient_id', $targetUser->id);
+                })->orWhere(function ($sq) use ($user, $targetUser) {
+                    $sq->where('sender_id', $targetUser->id)->where('recipient_id', $user->id);
+                });
+            })
+            ->orderBy('created_at', 'asc')
+            ->limit(100)
+            ->get();
+
+        $tClean = trim(preg_replace('/\s*\([^)]*\)/', '', (string) $targetUser->name));
+        $tParts = preg_split('/\s+/', $tClean !== '' ? $tClean : (string) $targetUser->name);
+        $initials = count($tParts) >= 2
+            ? strtoupper(substr($tParts[0], 0, 1) . substr(end($tParts), 0, 1))
+            : strtoupper(substr($tClean ?: (string) $targetUser->name, 0, 2));
+        $avatar = ($targetUser->avatar_url && !str_contains($targetUser->avatar_url, 'dicebear') && !str_contains($targetUser->avatar_url, 'pravatar'))
+            ? $targetUser->avatar_url
+            : null;
+        $palette = ['bg-[#0d9488]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#ea580c]', 'bg-[#10b981]', 'bg-[#db2777]'];
+
+        return response()->json([
+            'id' => (int) $targetUser->id,
+            'name' => $targetUser->name,
+            'initials' => $initials,
+            'bg' => $palette[$targetUser->id % count($palette)],
+            'avatar' => $avatar,
+            'messages' => $messages->map(function ($m) use ($user) {
+                $dt = $m->created_at ? $m->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+                return [
+                    'id' => $m->id,
+                    'sender' => ((int) $m->sender_id === (int) $user->id) ? 'me' : 'them',
+                    'time' => $dt->format('g:ia'),
+                    'fullTime' => $dt->format('F j, Y \a\t g:ia') . ' IST',
+                    'text' => (string) $m->content,
+                ];
+            })->values()->all(),
+        ]);
+    }
+
     public function sendPing(Request $request, $userId)
     {
         $user = Auth::user();
@@ -1122,7 +1213,7 @@ class MyStuffController extends Controller
             'content' => 'required|string|max:2000',
         ]);
 
-        ChatMessage::create([
+        $msg = ChatMessage::create([
             'organization_id' => session('active_org_id', 1),
             'sender_id' => $user->id,
             'recipient_id' => $targetUser->id,
@@ -1130,13 +1221,125 @@ class MyStuffController extends Controller
             'type' => 'direct',
         ]);
 
+        \App\Services\NotificationService::notifyUsers(
+            [$targetUser],
+            $user,
+            [
+                'organization_id' => session('active_org_id', 1),
+                'type' => 'ping',
+                'title' => 'Ping from ' . $user->name,
+                'snippet' => $validated['content'],
+                'url' => route('my.pings.show', $user->id),
+            ],
+            true
+        );
+
+        if ($request->expectsJson() || $request->wantsJson()) {
+            $dt = $msg->created_at ? $msg->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+            return response()->json([
+                'success' => true,
+                'message' => [
+                    'id' => $msg->id,
+                    'sender' => 'me',
+                    'time' => $dt->format('g:ia'),
+                    'fullTime' => $dt->format('F j, Y \a\t g:ia') . ' IST',
+                    'text' => $msg->content,
+                ],
+            ]);
+        }
+
         return redirect()->route('my.pings.show', $targetUser->id);
     }
 
     public function notificationSettings(Request $request)
     {
         $user = Auth::user();
-        return view('my.notifications', compact('user'));
+        $prefs = $user->getNotificationPrefs();
+        return view('my.notifications', compact('user', 'prefs'));
+    }
+
+    public function updateNotificationSettings(Request $request)
+    {
+        $user = Auth::user();
+        $prefs = $user->getNotificationPrefs();
+
+        $boolKeys = ['notifications_on', 'silenced', 'remind_events', 'remind_tasks', 'send_email', 'popup_computer', 'show_unread_count', 'email_monday_tasks', 'daily_summary_email'];
+        foreach ($boolKeys as $key) {
+            if ($request->has($key)) {
+                $prefs[$key] = $request->boolean($key);
+            }
+        }
+        if ($request->filled('what_choice') && in_array($request->input('what_choice'), ['everything', 'pings_mentions'], true)) {
+            $prefs['what_choice'] = $request->input('what_choice');
+        }
+        if ($request->filled('when_choice') && in_array($request->input('when_choice'), ['always', 'work_hours'], true)) {
+            $prefs['when_choice'] = $request->input('when_choice');
+        }
+        if ($request->filled('work_start')) {
+            $prefs['work_start'] = substr((string) $request->input('work_start'), 0, 5);
+        }
+        if ($request->filled('work_end')) {
+            $prefs['work_end'] = substr((string) $request->input('work_end'), 0, 5);
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'notification_prefs')) {
+            $user->notification_prefs = $prefs;
+            $user->save();
+        }
+        session(['user_pref_notifications_' . $user->id => !empty($prefs['silenced']) ? 'focus' : 'always']);
+
+        if ($request->expectsJson() || $request->wantsJson()) {
+            return response()->json(['success' => true, 'prefs' => $prefs]);
+        }
+        return back()->with('success', 'Notification settings saved.');
+    }
+
+    public function markAllNotificationsRead(Request $request)
+    {
+        $user = Auth::user();
+        if (\Illuminate\Support\Facades\Schema::hasTable('workspace_notifications')) {
+            \App\Models\WorkspaceNotification::where('user_id', $user->id)
+                ->where('is_read', false)
+                ->update(['is_read' => true, 'read_at' => now()]);
+        }
+        return response()->json(['success' => true]);
+    }
+
+    public function markNotificationRead(Request $request, $id)
+    {
+        $user = Auth::user();
+        if (\Illuminate\Support\Facades\Schema::hasTable('workspace_notifications') && is_numeric($id)) {
+            \App\Models\WorkspaceNotification::where('user_id', $user->id)
+                ->where('id', (int) $id)
+                ->update(['is_read' => true, 'read_at' => now()]);
+        }
+        return response()->json(['success' => true]);
+    }
+
+    public function toggleNotificationBubble(Request $request, $id)
+    {
+        $user = Auth::user();
+        $bubbled = $request->boolean('bubbled', true);
+        if (\Illuminate\Support\Facades\Schema::hasTable('workspace_notifications') && is_numeric($id)) {
+            \App\Models\WorkspaceNotification::where('user_id', $user->id)
+                ->where('id', (int) $id)
+                ->update(['is_bubbled' => $bubbled]);
+        }
+        return response()->json(['success' => true, 'is_bubbled' => $bubbled]);
+    }
+
+    public function toggleSilenceNotifications(Request $request)
+    {
+        $user = Auth::user();
+        $prefs = $user->getNotificationPrefs();
+        $silenced = $request->has('silenced') ? $request->boolean('silenced') : empty($prefs['silenced']);
+        $prefs['silenced'] = $silenced;
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'notification_prefs')) {
+            $user->notification_prefs = $prefs;
+            $user->save();
+        }
+        session(['user_pref_notifications_' . $user->id => $silenced ? 'focus' : 'always']);
+        return response()->json(['success' => true, 'silenced' => $silenced]);
     }
 
     public function loginOption(Request $request)

@@ -19,6 +19,7 @@ class User extends Authenticatable
         'job_title',
         'bio',
         'timezone',
+        'notification_prefs',
         'basecamp_id',
     ];
 
@@ -32,7 +33,29 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'notification_prefs' => 'array',
         ];
+    }
+
+    public function getNotificationPrefs(): array
+    {
+        $defaults = [
+            'notifications_on' => true,
+            'silenced' => false,
+            'what_choice' => 'everything',
+            'remind_events' => true,
+            'remind_tasks' => true,
+            'send_email' => true,
+            'popup_computer' => true,
+            'show_unread_count' => true,
+            'when_choice' => 'always',
+            'work_start' => '09:00',
+            'work_end' => '18:00',
+            'email_monday_tasks' => true,
+            'daily_summary_email' => false,
+        ];
+        $stored = is_array($this->notification_prefs) ? $this->notification_prefs : [];
+        return array_merge($defaults, $stored);
     }
 
     public function organizationMembers()

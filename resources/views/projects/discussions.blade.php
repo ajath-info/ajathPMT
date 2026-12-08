@@ -834,11 +834,11 @@
                                     ? strtoupper(substr($words[0], 0, 1) . substr(end($words), 0, 1))
                                     : strtoupper(substr($aName, 0, 1));
                                 $bg = $badgeColors[$inits] ?? '#d946ef';
-                                $searchBlob = strtolower(addslashes($disc->title . ' ' . $aName . ' ' . $snippet));
+                                $searchBlob = trim(preg_replace('/\s+/', ' ', strtolower($disc->title . ' ' . $aName . ' ' . $snippet)));
                             @endphp
 
                             <a href="{{ route('projects.discussions.show', [$project->id, $disc->id]) }}"
-                               x-show="(!filterCat || '{{ $disc->category }}' === filterCat) && (!msgFilter || '{{ $searchBlob }}'.includes(msgFilter.toLowerCase()))"
+                               x-show="(!filterCat || {{ \Illuminate\Support\Js::from((string) $disc->category) }} === filterCat) && (!msgFilter || {{ \Illuminate\Support\Js::from($searchBlob) }}.includes(msgFilter.toLowerCase()))"
                                class="py-5 flex items-start gap-4 hover:bg-[#fbfaf8] -mx-3 px-3 rounded-lg transition-colors group">
                                 @if(stripos($aName, 'Manjot') !== false)
                                     <img src="/uploads/avatars/22369668.png" alt="{{ $aName }}" class="w-[44px] h-[44px] rounded-full object-cover flex-shrink-0 mt-0.5 select-none">

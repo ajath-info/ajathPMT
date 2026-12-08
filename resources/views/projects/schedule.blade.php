@@ -4,42 +4,107 @@
 
 @section('content')
 @php
-    $dbEvents = $tasks->map(function ($t) {
+    $todayIst = \Carbon\Carbon::now('Asia/Kolkata');
+    $todayIso = $todayIst->format('Y-m-d');
+    $todayLabel = $todayIst->format('D, M j, Y');
+
+    $dbTaskEvents = $tasks->map(function ($t) {
         $dt = \Carbon\Carbon::parse($t->due_date);
         return [
             'id' => 'task-' . $t->id,
+            'db_id' => null,
+            'kind' => 'task',
             'title' => $t->title,
             'dateKey' => $dt->format('Y-m-d'),
             'dateLabel' => $dt->format('D, M j, Y'),
-            'startTime' => '9:00am',
-            'endTime' => '10:00am',
+            'startTime' => 'Due',
+            'endTime' => '',
             'allDay' => true,
             'circled' => false,
-            'assignee' => $t->assignee->name ?? 'Shachish Sneh',
+            'assignee' => $t->assignee->name ?? '',
+        ];
+    });
+
+    $dbCustomEvents = ($scheduleEvents ?? collect())->map(function ($ev) {
+        $dt = \Carbon\Carbon::parse($ev->start_date);
+        return [
+            'id' => 'ev-' . $ev->id,
+            'db_id' => (int) $ev->id,
+            'kind' => 'event',
+            'title' => $ev->title,
+            'dateKey' => $dt->format('Y-m-d'),
+            'dateLabel' => $dt->format('D, M j, Y'),
+            'startTime' => $ev->all_day ? 'All day' : ($ev->start_time ?: '9:00am'),
+            'endTime' => $ev->all_day ? '' : ($ev->end_time ?: ''),
+            'allDay' => (bool) $ev->all_day,
+            'circled' => false,
+            'assignee' => $ev->creator->name ?? '',
+            'notes' => $ev->notes ?? '',
+            'link_url' => $ev->link_url ?? '',
+        ];
+    });
+
+    $dbEvents = $dbCustomEvents->concat($dbTaskEvents)->values()->all();
+    $schedulePeople = $project->members->map(function ($m) {
+        $av = ($m->avatar_url && !str_contains($m->avatar_url, 'dicebear') && !str_contains($m->avatar_url, 'pravatar')) ? $m->avatar_url : null;
+        return [
+            'id' => (int) $m->id,
+            'name' => (string) $m->name,
+            'avatar' => $av,
+            'initials' => strtoupper(substr(trim((string) $m->name) ?: 'U', 0, 2)),
+            'bg' => '#00897b',
         ];
     })->values()->all();
 @endphp
 
 <script>
-window.bcScheduleApp = function (projectId, initialEvents) {
-    const storageKey = 'bc_schedule_events_' + projectId;
-    let saved = [];
-    try {
-        saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-    } catch (e) {
-        saved = [];
+window.bcScheduleApp = function (projectId, initialEvents, todayIso, todayLabel) {
+    function buildWeeks(offsetWeeks) {
+        const base = new Date(todayIso + 'T12:00:00');
+        const dow = (base.getDay() + 6) % 7; // Monday = 0
+        const monday = new Date(base);
+        monday.setDate(base.getDate() - dow + (offsetWeeks * 7));
+        const weeks = [];
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+        const firstMonth = monday.getMonth();
+        for (let w = 0; w < 4; w++) {
+            const row = [];
+            for (let d = 0; d < 7; d++) {
+                const dt = new Date(monday);
+                dt.setDate(monday.getDate() + (w * 7) + d);
+                const y = dt.getFullYear();
+                const m = String(dt.getMonth() + 1).padStart(2, '0');
+                const dd = String(dt.getDate()).padStart(2, '0');
+                const iso = y + '-' + m + '-' + dd;
+                const label = days[dt.getDay()] + ', ' + months[dt.getMonth()] + ' ' + dt.getDate() + ', ' + y;
+                const headerLabel = (dt.getDate() === 1 || (w === 0 && d === 0)) ? (months[dt.getMonth()] + ' ' + dt.getDate() + ', ' + y) : null;
+                row.push({
+                    day: dt.getDate(),
+                    isAltMonth: dt.getMonth() !== firstMonth,
+                    iso: iso,
+                    label: label,
+                    isToday: iso === todayIso,
+                    headerLabel: headerLabel
+                });
+            }
+            weeks.push(row);
+        }
+        return weeks;
     }
+
     return {
         viewTab: 'calendar',
+        weekOffset: 0,
         filterQuery: '',
         newEventOpen: new URLSearchParams(window.location.search).get('new_event') === '1',
         privacyMenuOpen: false,
         eventPrivacy: 'private',
         eventTitle: '',
-        startDateLabel: 'Fri, Oct 30, 2026',
-        endDateLabel: 'Fri, Oct 30, 2026',
-        startDateIso: '2026-10-30',
-        endDateIso: '2026-10-30',
+        startDateLabel: todayLabel,
+        endDateLabel: todayLabel,
+        startDateIso: todayIso,
+        endDateIso: todayIso,
         startTime: '1:00pm',
         endTime: '1:30pm',
         allDay: false,
@@ -50,59 +115,20 @@ window.bcScheduleApp = function (projectId, initialEvents) {
         showNotesField: false,
         eventNotes: '',
         circleEvent: false,
+        savingEvent: false,
         attendeeDropdownOpen: false,
-        attendees: [
-            { id: 60, name: 'Shachish Sneh', avatar: '/uploads/avatars/25036340.png', initials: 'SS', bg: '#00a884' }
-        ],
-        allPeople: [
-            { id: 60, name: 'Shachish Sneh', avatar: '/uploads/avatars/25036340.png', initials: 'SS', bg: '#00a884' },
-            { id: 1, name: 'Manjot Singh', avatar: '/uploads/avatars/22369668.png', initials: 'MS', bg: '#1d4ed8' },
-            { id: 4, name: 'Gaurav Khulbey', avatar: null, initials: 'GK', bg: '#e879f9' },
-            { id: 2, name: 'Pawandeep Kaur', avatar: null, initials: 'PK', bg: '#00897b' },
-            { id: 3, name: 'Prashant', avatar: '/uploads/avatars/22369670.png', initials: 'P', bg: '#0284c7' },
-            { id: 5, name: 'Rajesh Kumar', avatar: null, initials: 'RK', bg: '#e879f9' },
-            { id: 6, name: 'Rishabh Ojha', avatar: null, initials: 'RO', bg: '#00897b' },
-            { id: 62, name: 'Shiv Narayan', avatar: null, initials: 'SN', bg: '#9333ea' }
-        ],
-        events: initialEvents.concat(saved),
-        calendarWeeks: [
-            [
-                { day: 26, month: 'oct', iso: '2026-10-26', label: 'Mon, Oct 26, 2026' },
-                { day: 27, month: 'oct', iso: '2026-10-27', label: 'Tue, Oct 27, 2026' },
-                { day: 28, month: 'oct', iso: '2026-10-28', label: 'Wed, Oct 28, 2026' },
-                { day: 29, month: 'oct', iso: '2026-10-29', label: 'Thu, Oct 29, 2026' },
-                { day: 30, month: 'oct', iso: '2026-10-30', label: 'Fri, Oct 30, 2026', isToday: true },
-                { day: 31, month: 'oct', iso: '2026-10-31', label: 'Sat, Oct 31, 2026' },
-                { day: 1, month: 'nov', iso: '2026-11-01', label: 'Sun, Nov 1, 2026', headerLabel: 'Nov 1, 2026' }
-            ],
-            [
-                { day: 2, month: 'nov', iso: '2026-11-02', label: 'Mon, Nov 2, 2026' },
-                { day: 3, month: 'nov', iso: '2026-11-03', label: 'Tue, Nov 3, 2026' },
-                { day: 4, month: 'nov', iso: '2026-11-04', label: 'Wed, Nov 4, 2026' },
-                { day: 5, month: 'nov', iso: '2026-11-05', label: 'Thu, Nov 5, 2026' },
-                { day: 6, month: 'nov', iso: '2026-11-06', label: 'Fri, Nov 6, 2026' },
-                { day: 7, month: 'nov', iso: '2026-11-07', label: 'Sat, Nov 7, 2026' },
-                { day: 8, month: 'nov', iso: '2026-11-08', label: 'Sun, Nov 8, 2026' }
-            ],
-            [
-                { day: 9, month: 'nov', iso: '2026-11-09', label: 'Mon, Nov 9, 2026' },
-                { day: 10, month: 'nov', iso: '2026-11-10', label: 'Tue, Nov 10, 2026' },
-                { day: 11, month: 'nov', iso: '2026-11-11', label: 'Wed, Nov 11, 2026' },
-                { day: 12, month: 'nov', iso: '2026-11-12', label: 'Thu, Nov 12, 2026' },
-                { day: 13, month: 'nov', iso: '2026-11-13', label: 'Fri, Nov 13, 2026' },
-                { day: 14, month: 'nov', iso: '2026-11-14', label: 'Sat, Nov 14, 2026' },
-                { day: 15, month: 'nov', iso: '2026-11-15', label: 'Sun, Nov 15, 2026' }
-            ],
-            [
-                { day: 16, month: 'nov', iso: '2026-11-16', label: 'Mon, Nov 16, 2026' },
-                { day: 17, month: 'nov', iso: '2026-11-17', label: 'Tue, Nov 17, 2026' },
-                { day: 18, month: 'nov', iso: '2026-11-18', label: 'Wed, Nov 18, 2026' },
-                { day: 19, month: 'nov', iso: '2026-11-19', label: 'Thu, Nov 19, 2026' },
-                { day: 20, month: 'nov', iso: '2026-11-20', label: 'Fri, Nov 20, 2026' },
-                { day: 21, month: 'nov', iso: '2026-11-21', label: 'Sat, Nov 21, 2026' },
-                { day: 22, month: 'nov', iso: '2026-11-22', label: 'Sun, Nov 22, 2026' }
-            ]
-        ],
+        attendees: [],
+        allPeople: @json($schedulePeople),
+        events: initialEvents,
+        calendarWeeks: buildWeeks(0),
+        shiftWeeks(delta) {
+            this.weekOffset += delta;
+            this.calendarWeeks = buildWeeks(this.weekOffset);
+        },
+        jumpToToday() {
+            this.weekOffset = 0;
+            this.calendarWeeks = buildWeeks(0);
+        },
         openNewEventForCell(cell) {
             if (cell) {
                 this.startDateIso = cell.iso;
@@ -110,10 +136,10 @@ window.bcScheduleApp = function (projectId, initialEvents) {
                 this.startDateLabel = cell.label;
                 this.endDateLabel = cell.label;
             } else {
-                this.startDateIso = '2026-10-30';
-                this.endDateIso = '2026-10-30';
-                this.startDateLabel = 'Fri, Oct 30, 2026';
-                this.endDateLabel = 'Fri, Oct 30, 2026';
+                this.startDateIso = todayIso;
+                this.endDateIso = todayIso;
+                this.startDateLabel = todayLabel;
+                this.endDateLabel = todayLabel;
             }
             this.eventTitle = '';
             this.newEventOpen = true;
@@ -160,34 +186,76 @@ window.bcScheduleApp = function (projectId, initialEvents) {
             const q = (this.filterQuery || '').trim().toLowerCase();
             return this.events.filter(ev => !q || ev.title.toLowerCase().includes(q));
         },
-        postEvent() {
+        async postEvent() {
             const title = (this.eventTitle || '').trim() || 'Team Event';
+            this.savingEvent = true;
+            const dateKey = this.startDateIso || todayIso;
             const newEv = {
                 id: 'ev-' + Date.now(),
+                db_id: null,
+                kind: 'event',
                 title: title,
-                dateKey: this.startDateIso || '2026-10-30',
-                dateLabel: this.startDateLabel || 'Fri, Oct 30, 2026',
+                dateKey: dateKey,
+                dateLabel: this.startDateLabel || todayLabel,
                 startTime: this.allDay ? 'All day' : this.startTime,
                 endTime: this.allDay ? '' : this.endTime,
                 allDay: this.allDay,
                 circled: this.circleEvent,
                 assignee: this.attendees.map(a => a.name).join(', ')
             };
-            this.events.push(newEv);
             try {
-                const existing = JSON.parse(localStorage.getItem(storageKey) || '[]');
-                existing.push(newEv);
-                localStorage.setItem(storageKey, JSON.stringify(existing));
+                const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                const res = await fetch('/projects/' + projectId + '/schedule', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': token
+                    },
+                    body: JSON.stringify({
+                        title: title,
+                        start_date: dateKey,
+                        end_date: this.endDateIso || dateKey,
+                        start_time: this.startTime,
+                        end_time: this.endTime,
+                        all_day: this.allDay ? 1 : 0,
+                        link_url: this.eventLink || null,
+                        notes: this.eventNotes || null,
+                        repeat_rule: this.eventRepeat || 'Does not repeat',
+                        is_private: this.eventPrivacy === 'private' ? 1 : 0,
+                        attendee_ids: this.attendees.map(a => a.id)
+                    })
+                });
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json.event && json.event.id) {
+                        newEv.id = 'ev-' + json.event.id;
+                        newEv.db_id = json.event.id;
+                    }
+                }
             } catch (e) {}
+            this.events.push(newEv);
+            this.savingEvent = false;
             this.newEventOpen = false;
             this.eventTitle = '';
+            this.eventNotes = '';
+            this.eventLink = '';
+        },
+        async deleteEvent(ev) {
+            if (!ev || !ev.db_id) return;
+            this.events = this.events.filter(x => x.id !== ev.id);
+            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+            fetch('/projects/' + projectId + '/schedule/' + ev.db_id, {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
+            }).catch(() => {});
         }
     };
 };
 </script>
 
 <div class="w-full sm:w-[78vw] max-w-[1040px] mx-auto font-sans text-[#1d2d35] pb-16"
-     x-data="bcScheduleApp({{ $project->id }}, {{ json_encode($dbEvents) }})">
+     x-data="bcScheduleApp({{ $project->id }}, {{ json_encode($dbEvents) }}, '{{ $todayIso }}', '{{ $todayLabel }}')">
 
     <!-- Basecamp White Paper Sheet -->
     <div class="bg-white rounded-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] overflow-hidden min-h-[760px]">
@@ -216,13 +284,13 @@ window.bcScheduleApp = function (projectId, initialEvents) {
         </div>
 
         <!-- Main Schedule Body -->
-        <div class="px-8 sm:px-12 pt-8 pb-12">
-            <h1 class="text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em] leading-tight">
+        <div class="px-4 sm:px-12 pt-6 sm:pt-8 pb-12">
+            <h1 class="text-[28px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em] leading-tight">
                 Schedule
             </h1>
 
-            <!-- Toolbar: [+ New event] [Calendar | Agenda] [Filter...] -->
-            <div class="mt-3 flex flex-wrap items-center gap-2.5 pb-5 border-b border-[#ece9e2]">
+            <!-- Toolbar: [+ New event] [Calendar | Agenda] [← Today →] [Filter...] -->
+            <div class="mt-3 flex flex-wrap items-center gap-2 sm:gap-2.5 pb-5 border-b border-[#ece9e2]">
                 <button type="button"
                         @click="openNewEventForCell(null)"
                         class="px-3.5 py-1.5 rounded-[6px] bg-[#1b6ac9] hover:bg-[#1557a8] text-white font-bold text-[13.5px] inline-flex items-center gap-1 transition-colors cursor-pointer">
@@ -244,14 +312,21 @@ window.bcScheduleApp = function (projectId, initialEvents) {
                     </button>
                 </div>
 
+                <div x-show="viewTab === 'calendar'" class="inline-flex items-center rounded-[6px] border border-[#d8d4cc] bg-white overflow-hidden text-[12.5px]">
+                    <button type="button" @click="shiftWeeks(-4)" class="px-2.5 py-1.5 hover:bg-[#f2f0ec] cursor-pointer" title="Previous 4 weeks">&larr;</button>
+                    <button type="button" @click="jumpToToday()" class="px-2.5 py-1.5 border-x border-[#d8d4cc] font-semibold hover:bg-[#f2f0ec] cursor-pointer">Today</button>
+                    <button type="button" @click="shiftWeeks(4)" class="px-2.5 py-1.5 hover:bg-[#f2f0ec] cursor-pointer" title="Next 4 weeks">&rarr;</button>
+                </div>
+
                 <input type="text"
                        x-model="filterQuery"
                        placeholder="Filter..."
-                       class="px-3 py-1.5 rounded-[6px] border border-[#d8d4cc] bg-white text-[13px] text-[#1d2d35] placeholder-[#8c8881] w-[160px] focus:outline-none focus:border-[#1b6ac9]">
+                       class="px-3 py-1.5 rounded-[6px] border border-[#d8d4cc] bg-white text-[13px] text-[#1d2d35] placeholder-[#8c8881] w-[150px] sm:w-[160px] focus:outline-none focus:border-[#1b6ac9]">
             </div>
 
-            <!-- VIEW 1: 7-COLUMN BASECAMP CALENDAR GRID (Matches media_1793346493394_e42454a0.jpg 1:1) -->
-            <div x-show="viewTab === 'calendar'" class="mt-6">
+            <!-- VIEW 1: 7-COLUMN BASECAMP CALENDAR GRID (Dynamic from Today, scrollable cleanly on narrow screens) -->
+            <div x-show="viewTab === 'calendar'" class="mt-6 overflow-x-auto">
+                <div class="min-w-[560px]">
                 <!-- Day-of-Week Header Row -->
                 <div class="grid grid-cols-7 text-center text-[11px] font-semibold tracking-wider text-[#6d6a65] uppercase pb-2">
                     <div>MON</div>
@@ -269,19 +344,16 @@ window.bcScheduleApp = function (projectId, initialEvents) {
                         <div class="grid grid-cols-7">
                             <template x-for="cell in week" :key="cell.iso">
                                 <div @click="openNewEventForCell(cell)"
-                                     :class="cell.month === 'nov' ? 'bg-[#f4f1ea]' : 'bg-white'"
-                                     class="min-h-[124px] border-r border-b border-[#d8d4cc] flex flex-col cursor-pointer hover:bg-[#faf8f4] transition-colors relative">
-                                    <!-- Optional Month Transition Header Bar (e.g. Nov 1, 2026 in brown #7d6a55) -->
+                                     :class="cell.isAltMonth ? 'bg-[#f4f1ea]' : 'bg-white'"
+                                     class="min-h-[112px] sm:min-h-[124px] border-r border-b border-[#d8d4cc] flex flex-col cursor-pointer hover:bg-[#faf8f4] transition-colors relative">
                                     <template x-if="cell.headerLabel">
-                                        <div class="bg-[#7d6a55] text-white text-[11.5px] font-bold text-right px-2 py-0.5 leading-tight"
+                                        <div class="bg-[#7d6a55] text-white text-[11px] font-bold text-right px-2 py-0.5 leading-tight"
                                              x-text="cell.headerLabel"></div>
                                     </template>
-                                    <template x-if="!cell.headerLabel">
-                                        <div class="text-right px-2.5 pt-1.5 text-[12px] font-bold text-[#1d2d35]">
-                                            <span :class="cell.isToday ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1b6ac9] text-white' : ''"
-                                                  x-text="cell.day"></span>
-                                        </div>
-                                    </template>
+                                    <div class="text-right px-2 pt-1 text-[12px] font-bold text-[#1d2d35]">
+                                        <span :class="cell.isToday ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#1b6ac9] text-white' : ''"
+                                              x-text="cell.day"></span>
+                                    </div>
 
                                     <!-- Events in this Day Cell -->
                                     <div class="px-1.5 py-1 space-y-1 flex-1">
@@ -299,20 +371,22 @@ window.bcScheduleApp = function (projectId, initialEvents) {
                         </div>
                     </template>
                 </div>
+                </div>
             </div>
 
             <!-- VIEW 2: AGENDA LIST VIEW -->
             <div x-show="viewTab === 'agenda'" x-cloak class="mt-6 space-y-3">
                 <template x-for="ev in filteredEvents()" :key="'ag-' + ev.id">
-                    <div class="flex items-center justify-between py-3 px-4 rounded-[8px] border border-[#e5e2dc] bg-[#fbfaf8]">
-                        <div>
-                            <div class="text-[15px] font-bold text-[#1d2d35]" x-text="ev.title"></div>
+                    <div class="flex items-center justify-between gap-3 py-3 px-4 rounded-[8px] border border-[#e5e2dc] bg-[#fbfaf8]">
+                        <div class="min-w-0">
+                            <div class="text-[15px] font-bold text-[#1d2d35] break-words" x-text="ev.title"></div>
                             <div class="text-[12.5px] text-[#6d6a65]">
                                 <span x-text="ev.dateLabel"></span>
                                 <span x-show="ev.startTime" x-text="' · ' + ev.startTime + (ev.endTime ? ' - ' + ev.endTime : '')"></span>
                                 <span x-show="ev.assignee" x-text="' · ' + ev.assignee"></span>
                             </div>
                         </div>
+                        <button x-show="ev.db_id" type="button" @click="deleteEvent(ev)" class="text-[12px] text-[#c0392b] hover:underline shrink-0 cursor-pointer">Delete</button>
                     </div>
                 </template>
                 <div x-show="filteredEvents().length === 0" class="py-12 text-center text-[14.5px] text-[#6d6a65]">

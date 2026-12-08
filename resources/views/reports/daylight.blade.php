@@ -24,8 +24,9 @@
                 @foreach($members as $m)
                     @php
                         $pct = round((($m->hour * 60 + $m->minute) / 1440) * 100, 1);
+                        $daylightHay = strtolower(preg_replace('/\s+/', ' ', $m->user->name . ' ' . $m->company . ' ' . $m->timezone));
                     @endphp
-                    <div x-show="!filter.trim() || '{{ strtolower(addslashes($m->user->name . ' ' . $m->company . ' ' . $m->timezone)) }}'.includes(filter.trim().toLowerCase())"
+                    <div x-show="!filter.trim() || {{ \Illuminate\Support\Js::from($daylightHay) }}.includes(filter.trim().toLowerCase())"
                          class="py-3 grid grid-cols-12 items-center gap-3">
                         <div class="col-span-5 sm:col-span-4 min-w-0">
                             <div class="flex items-center gap-2">

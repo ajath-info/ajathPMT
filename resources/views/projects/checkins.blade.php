@@ -86,8 +86,8 @@
         <!-- ========================================================================= -->
         <!-- VIEW 1: AUTOMATIC CHECK-INS INDEX (Matches media_1793293476244_63b14609) -->
         <!-- ========================================================================= -->
-        <div x-show="mode === 'index'" class="px-8 sm:px-14 pt-7 pb-16">
-            <h1 class="text-[30px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.02em] leading-[1.15]">
+        <div x-show="mode === 'index'" class="px-4 sm:px-14 pt-6 sm:pt-7 pb-16">
+            <h1 class="text-[26px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.02em] leading-[1.15]">
                 Automatic Check-ins
             </h1>
 
@@ -103,14 +103,14 @@
                 <!-- Existing Check-in Questions List -->
                 <div class="mt-8 divide-y divide-[#ece9e2] border-t border-b border-[#ece9e2]">
                     @foreach($checkins as $q)
-                        <div class="py-5 flex items-start justify-between gap-4">
-                            <div>
+                        <div class="py-5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
+                            <div class="min-w-0 flex-1">
                                 <a href="{{ route('projects.checkins', ['id' => $project->id, 'question_id' => $q->id]) }}"
-                                   class="text-[18px] font-bold text-[#1d2d35] hover:text-[#1b6ac9] hover:underline">
+                                   class="text-[17px] sm:text-[18px] font-bold text-[#1d2d35] hover:text-[#1b6ac9] hover:underline break-words">
                                     {{ $q->question }}
                                 </a>
                                 <p class="text-[13.5px] text-[#6d6a65] mt-0.5">
-                                    {{ $q->frequency }} {{ $q->time ? 'at ' . $q->time : '' }} ·Asking everyone on the project
+                                    {{ $q->frequency }} {{ $q->time ? 'at ' . $q->time : '' }} &middot; Asking everyone on the project
                                 </p>
                                 @if($q->answers->isNotEmpty())
                                     <div class="mt-3 space-y-2">

@@ -23,6 +23,12 @@
             Log in to Basecamp
         </h1>
 
+        @if (session('status'))
+        <div class="mb-4 bg-[#ecfdf5] border border-[#a7f3d0] text-[#065f46] text-[12px] rounded-[6px] p-2.5 font-medium">
+            {{ session('status') }}
+        </div>
+        @endif
+
         @if ($errors->any())
         <div class="mb-4 bg-[#fef2f2] border border-[#fecaca] text-[#dc2626] text-[12px] rounded-[6px] p-2.5 space-y-0.5">
             @foreach ($errors->all() as $error)
@@ -84,6 +90,11 @@
                     <input type="password" id="bc-login-password" name="password" required
                            class="w-full h-[38px] px-3 rounded-[5px] border border-[#d4d0c8] bg-white text-[13.5px] text-[#1d1c1b] focus:outline-none focus:border-[#2563eb]">
                 </div>
+
+                <label class="flex items-center gap-2 text-[12.5px] text-[#4a4640] cursor-pointer select-none">
+                    <input type="checkbox" name="remember" value="1" checked class="w-3.5 h-3.5 rounded accent-[#1f883d]">
+                    <span>Keep me logged in on this device</span>
+                </label>
 
                 <button type="submit"
                         class="w-full h-[40px] rounded-[6px] bg-[#1f883d] hover:bg-[#1a7433] text-white text-[13.5px] font-bold transition-colors cursor-pointer">

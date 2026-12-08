@@ -286,6 +286,33 @@
             </div>
         </div>
 
+        <!-- Outbound Email & SMTP Diagnostics -->
+        <div class="mt-10 rounded-[10px] border border-[#e5e2dc] bg-[#fbfaf8] p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#e5e2dc]">
+                <div>
+                    <h3 class="text-[15px] font-extrabold text-[#1d2d35]">Outbound Email &amp; SMTP Health</h3>
+                    <p class="text-[12.5px] text-[#6d6a65] mt-0.5">
+                        Mailer: <strong>{{ config('mail.default') }}</strong>
+                        @if(config('mail.default') === 'smtp')
+                            &middot; Host: <strong>{{ config('mail.mailers.smtp.host') }}:{{ config('mail.mailers.smtp.port') }}</strong>
+                        @endif
+                        &middot; From: <strong>{{ config('mail.from.address') }}</strong>
+                    </p>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11.5px] font-bold {{ \App\Services\WorkspaceMailer::isConfigured() ? 'bg-[#dcfce7] text-[#166534]' : 'bg-[#fef2f2] text-[#b91c1c]' }}">
+                    {{ \App\Services\WorkspaceMailer::isConfigured() ? 'SMTP Ready' : 'Not Configured' }}
+                </span>
+            </div>
+            <form action="{{ route('adminland.smtp.test') }}" method="POST" class="mt-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                @csrf
+                <input type="email" name="test_email" value="{{ $user->email }}" required placeholder="recipient@company.com"
+                       class="flex-1 min-w-0 h-[36px] px-3 rounded-[6px] border border-[#d8d4cc] bg-white text-[13.5px] text-[#1d2d35] focus:outline-none focus:border-[#1b6ac9]">
+                <button type="submit" class="h-[36px] px-4 rounded-[6px] bg-[#1b6ac9] hover:bg-[#1557a8] text-white text-[13px] font-bold cursor-pointer whitespace-nowrap">
+                    Send test email
+                </button>
+            </form>
+        </div>
+
     </div>
 
     <!-- Rename Account Modal -->

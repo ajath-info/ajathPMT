@@ -210,7 +210,24 @@
         header > div > div { display: flex; align-items: center; justify-content: space-between; height: 3.5rem; }
         footer { position: fixed; bottom: 0; left: 0; right: 0; height: 2.5rem; }
         footer > div { display: flex; align-items: center; justify-content: space-between; height: 100%; }
-        .bc-home-shell { width: 100%; max-width: 1432px; margin-left: auto; margin-right: auto; padding-left: 1rem; padding-right: 1rem; padding-top: 0.25rem; }
+        .bc-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .bc-no-scrollbar::-webkit-scrollbar { display: none; }
+        .bc-home-shell { width: 100%; max-width: 1432px; margin-left: auto; margin-right: auto; padding-left: 0.75rem; padding-right: 0.75rem; padding-top: 0.25rem; }
+        .bc-home-left {
+            width: 100%;
+            text-align: center;
+            padding-top: 0.5rem;
+            padding-bottom: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .bc-home-right {
+            width: 100%;
+            margin-top: 1.5rem;
+            padding-left: 0.25rem;
+            padding-right: 0.25rem;
+        }
         .bc-home-middle {
             width: 480px;
             max-width: 100%;
@@ -226,6 +243,7 @@
             max-width: 100%;
         }
         @media (min-width: 1024px) {
+            .bc-home-shell { padding-left: 1rem; padding-right: 1rem; }
             .bc-home-row:not(.is-expanded) {
                 display: grid !important;
                 grid-template-columns: 1fr auto 1fr;
@@ -241,7 +259,7 @@
                 width: auto;
                 max-width: 360px;
                 margin: 76px 0 auto auto;
-                padding-right: 30px;
+                padding: 0 30px 0 0;
                 display: flex;
                 flex-direction: column;
                 align-items: flex-end;
@@ -251,6 +269,7 @@
                 width: 360px;
                 max-width: 360px;
                 margin: 76px auto 0 30px;
+                padding: 0;
                 text-align: left;
             }
         }
@@ -608,10 +627,13 @@
         }
     </style>
     @php
-        $navUserId = \Illuminate\Support\Facades\Auth::id();
+        $navUser = \Illuminate\Support\Facades\Auth::user();
+        $navUserId = $navUser ? (int) $navUser->id : null;
+        $navOrgId = (int) (session('active_org_id') ?: ($navUser?->organizations()->first()?->id ?? 1));
         $navUserRole = session('user_role');
         if (!$navUserRole && $navUserId) {
-            $navUserRole = \App\Models\OrganizationMember::where('user_id', $navUserId)->value('role') ?: 'MEMBER';
+            $navUserRole = \App\Models\OrganizationMember::where('organization_id', $navOrgId)
+                ->where('user_id', $navUserId)->value('role') ?: 'MEMBER';
         }
         $navIsFullAccess = in_array($navUserRole, ['OWNER', 'ADMIN']);
         $navAccessibleProjectIds = [];
@@ -621,71 +643,168 @@
                 ->map(fn($v) => (int) $v)
                 ->all();
         }
+        $navNotifPrefs = $navUser ? $navUser->getNotificationPrefs() : ['silenced' => false, 'show_unread_count' => true];
+        $navPalette = ['bg-[#0d9488]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#ea580c]', 'bg-[#10b981]', 'bg-[#db2777]', 'bg-[#eab308]'];
+        $navInitialsOf = function (?string $name): string {
+            $clean = trim(preg_replace('/\s*\([^)]*\)/', '', (string) $name));
+            $parts = preg_split('/\s+/', $clean !== '' ? $clean : (string) $name);
+            return count($parts) >= 2
+                ? strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1))
+                : strtoupper(substr($clean ?: 'U', 0, 2));
+        };
+        $navSafeAvatar = function ($u): ?string {
+            $av = $u?->avatar_url;
+            if (!$av || str_contains($av, 'dicebear') || str_contains($av, 'pravatar')) {
+                return null;
+            }
+            return $av;
+        };
 
-        $liveNotifs = \Illuminate\Support\Facades\Cache::get('bc_live_notifications', []);
-        if (!is_array($liveNotifs)) {
-            $liveNotifs = [];
-        }
-        if (!$navIsFullAccess) {
-            $liveNotifs = array_values(array_filter($liveNotifs, function ($n) use ($navAccessibleProjectIds) {
-                if (preg_match('#/projects/(\d+)#', $n['url'] ?? '', $m)) {
-                    return in_array((int) $m[1], $navAccessibleProjectIds, true);
-                }
-                return false;
-            }));
-        }
-        $seenNotifIds = collect($liveNotifs)->pluck('id')->all();
+        $liveNotifs = [];
+        $bubbledNotifs = [];
+        $navPingDirectory = [];
+        $navQuickPingUsers = [];
+        $navAllPingThreads = [];
+        $navUnreadCount = 0;
 
         try {
-            $recentDbComments = \App\Models\DiscussionComment::with(['author', 'discussion.project'])
-                ->orderByDesc('id')
-                ->limit(6)
-                ->get();
-            foreach ($recentDbComments as $rc) {
-                $nid = 'nfy_dc_' . $rc->id;
-                if (!in_array($nid, $seenNotifIds, true) && $rc->discussion && ($navIsFullAccess || in_array((int) $rc->discussion->project_id, $navAccessibleProjectIds, true))) {
-                    $cAuthor = $rc->author->name ?? 'Shachish Sneh';
-                    $cWords = preg_split('/\s+/', trim($cAuthor));
-                    $cInits = count($cWords) >= 2 ? strtoupper(substr($cWords[0], 0, 1) . substr(end($cWords), 0, 1)) : strtoupper(substr($cAuthor, 0, 1));
-                    $liveNotifs[] = [
-                        'id' => $nid,
-                        'initials' => $cInits,
-                        'bg' => 'bg-[#4f46e5]',
-                        'badge_type' => 'message',
-                        'title' => 'Re: ' . $rc->discussion->title,
-                        'snippet' => \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', trim($rc->content)), 100),
-                        'meta' => ($rc->created_at ? ($rc->created_at->timezone('Asia/Kolkata')->isToday() ? $rc->created_at->timezone('Asia/Kolkata')->format('g:ia') : $rc->created_at->timezone('Asia/Kolkata')->format('M j · g:ia')) : 'Just now') . ' · ' . $cAuthor . ' · ' . ($rc->discussion->project->name ?? 'Project'),
-                        'url' => route('projects.discussions.show', [$rc->discussion->project_id, $rc->discussion->id]),
-                        'unread' => true,
+            // 1. Real per-user WorkspaceNotifications from DB
+            if ($navUserId && \Illuminate\Support\Facades\Schema::hasTable('workspace_notifications')) {
+                $dbNotifs = \App\Models\WorkspaceNotification::with(['actor', 'project'])
+                    ->where('user_id', $navUserId)
+                    ->orderByDesc('id')
+                    ->limit(30)
+                    ->get();
+
+                foreach ($dbNotifs as $wn) {
+                    $actorName = $wn->actor?->name ?? 'Team Member';
+                    $dt = $wn->created_at ? $wn->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+                    $timeStr = $dt->isToday() ? $dt->format('g:ia') : $dt->format('M j · g:ia');
+                    $item = [
+                        'id' => 'wn_' . $wn->id,
+                        'db_id' => (int) $wn->id,
+                        'initials' => $navInitialsOf($actorName),
+                        'bg' => $navPalette[($wn->actor_id ?? $wn->id) % count($navPalette)],
+                        'badge_type' => $wn->type === 'file' ? 'file' : 'message',
+                        'title' => (string) $wn->title,
+                        'snippet' => $wn->snippet ? (string) $wn->snippet : null,
+                        'meta' => $timeStr . ' · ' . $actorName . ($wn->project ? (' · ' . $wn->project->name) : ''),
+                        'url' => (string) $wn->url,
+                        'unread' => !$wn->is_read,
                     ];
-                    $seenNotifIds[] = $nid;
+                    if ($wn->is_bubbled) {
+                        $bubbledNotifs[] = $item;
+                    } else {
+                        $liveNotifs[] = $item;
+                        if (!$wn->is_read) {
+                            $navUnreadCount++;
+                        }
+                    }
                 }
             }
 
-            $recentDbDiscs = \App\Models\Discussion::with(['author', 'project'])
-                ->where('id', '>=', 14982)
-                ->when(!$navIsFullAccess, fn($q) => $q->whereIn('project_id', $navAccessibleProjectIds))
-                ->orderByDesc('id')
-                ->limit(6)
-                ->get();
-            foreach ($recentDbDiscs as $rd) {
-                $nid = 'nfy_disc_' . $rd->id;
-                if (!in_array($nid, $seenNotifIds, true)) {
-                    $dAuthor = $rd->author->name ?? 'Shachish Sneh';
-                    $dWords = preg_split('/\s+/', trim($dAuthor));
-                    $dInits = count($dWords) >= 2 ? strtoupper(substr($dWords[0], 0, 1) . substr(end($dWords), 0, 1)) : strtoupper(substr($dAuthor, 0, 1));
+            // 2. Supplement with recent accessible DB activity if fewer than 8 notifications exist
+            if ($navUserId && count($liveNotifs) < 8) {
+                $seenUrls = collect($liveNotifs)->pluck('url')->all();
+                $recentDbDiscs = \App\Models\Discussion::with(['author', 'project'])
+                    ->whereHas('project', function ($q) use ($navOrgId, $navIsFullAccess, $navAccessibleProjectIds) {
+                        $q->where('organization_id', $navOrgId)->where('status', 'ACTIVE');
+                        if (!$navIsFullAccess) {
+                            $q->whereIn('id', $navAccessibleProjectIds ?: [0]);
+                        }
+                    })
+                    ->orderByDesc('created_at')
+                    ->limit(10)
+                    ->get();
+
+                foreach ($recentDbDiscs as $rd) {
+                    $u = route('projects.discussions.show', [$rd->project_id, $rd->id]);
+                    if (in_array($u, $seenUrls, true)) continue;
+                    $dAuthor = $rd->author?->name ?? 'Team Member';
+                    $dt = $rd->created_at ? $rd->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
                     $liveNotifs[] = [
-                        'id' => $nid,
-                        'initials' => $dInits,
-                        'bg' => 'bg-[#15b79e]',
+                        'id' => 'nfy_disc_' . $rd->id,
+                        'db_id' => null,
+                        'initials' => $navInitialsOf($dAuthor),
+                        'bg' => $navPalette[($rd->author_id ?? $rd->id) % count($navPalette)],
                         'badge_type' => 'message',
-                        'title' => $rd->title,
-                        'snippet' => \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', trim($rd->content)), 100),
-                        'meta' => ($rd->created_at ? ($rd->created_at->timezone('Asia/Kolkata')->isToday() ? $rd->created_at->timezone('Asia/Kolkata')->format('g:ia') : $rd->created_at->timezone('Asia/Kolkata')->format('M j · g:ia')) : 'Just now') . ' · ' . $dAuthor . ' · ' . ($rd->project->name ?? 'Project'),
-                        'url' => route('projects.discussions.show', [$rd->project_id, $rd->id]),
-                        'unread' => true,
+                        'title' => (string) $rd->title,
+                        'snippet' => \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', strip_tags((string) $rd->content)), 100),
+                        'meta' => ($dt->isToday() ? $dt->format('g:ia') : $dt->format('M j')) . ' · ' . $dAuthor . ' · ' . ($rd->project->name ?? 'Project'),
+                        'url' => $u,
+                        'unread' => false,
                     ];
-                    $seenNotifIds[] = $nid;
+                    $seenUrls[] = $u;
+                    if (count($liveNotifs) >= 12) break;
+                }
+            }
+
+            // 3. Real active org people for Ping directory (strictly current org, no hardcoded IDs)
+            if ($navUserId) {
+                $activeMembers = \App\Models\OrganizationMember::with('user')
+                    ->where('organization_id', $navOrgId)
+                    ->where('user_id', '!=', $navUserId)
+                    ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
+                    ->get()
+                    ->filter(fn($m) => $m->user !== null)
+                    ->sortBy(fn($m) => strtolower($m->user->name));
+
+                foreach ($activeMembers as $am) {
+                    $u = $am->user;
+                    $navPingDirectory[] = [
+                        'id' => (int) $u->id,
+                        'name' => (string) $u->name,
+                        'role' => (string) ($u->job_title ?: ($am->role ?: 'Team Member')),
+                        'initials' => $navInitialsOf($u->name),
+                        'bg' => $navPalette[$u->id % count($navPalette)],
+                        'avatar' => $navSafeAvatar($u),
+                    ];
+                }
+
+                // 4. Real private direct Ping conversations belonging ONLY to auth()->id()
+                $myDirectPings = \App\Models\ChatMessage::with(['sender', 'recipient'])
+                    ->where('type', 'direct')
+                    ->where(function ($q) use ($navUserId) {
+                        $q->where('sender_id', $navUserId)->orWhere('recipient_id', $navUserId);
+                    })
+                    ->orderByDesc('id')
+                    ->limit(80)
+                    ->get();
+
+                $groupedPings = [];
+                foreach ($myDirectPings as $mp) {
+                    $other = ((int) $mp->sender_id === $navUserId) ? $mp->recipient : $mp->sender;
+                    if (!$other) continue;
+                    $oid = (int) $other->id;
+                    if (isset($groupedPings[$oid])) continue;
+                    $dt = $mp->created_at ? $mp->created_at->timezone('Asia/Kolkata') : now('Asia/Kolkata');
+                    $prefix = ((int) $mp->sender_id === $navUserId) ? 'You: ' : '';
+                    $groupedPings[$oid] = (object)[
+                        'id' => $oid,
+                        'name' => (string) $other->name,
+                        'initials' => $navInitialsOf($other->name),
+                        'bg' => $navPalette[$oid % count($navPalette)],
+                        'avatar' => $navSafeAvatar($other),
+                        'snippet' => $prefix . \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', trim((string) $mp->content)), 70),
+                        'date' => $dt->isToday() ? $dt->format('g:ia') : $dt->format('M j, Y'),
+                    ];
+                }
+                $navAllPingThreads = array_values($groupedPings);
+
+                // Quick 7-circle Ping bar: recent partners first, then active team members
+                $quickSeen = [];
+                foreach ($navAllPingThreads as $th) {
+                    $navQuickPingUsers[] = $th;
+                    $quickSeen[$th->id] = true;
+                    if (count($navQuickPingUsers) >= 7) break;
+                }
+                if (count($navQuickPingUsers) < 7) {
+                    foreach ($navPingDirectory as $pd) {
+                        if (isset($quickSeen[$pd['id']])) continue;
+                        $navQuickPingUsers[] = (object) $pd;
+                        $quickSeen[$pd['id']] = true;
+                        if (count($navQuickPingUsers) >= 7) break;
+                    }
                 }
             }
         } catch (\Throwable $e) {
@@ -693,6 +812,8 @@
     @endphp
     <script>
         window.BC_LIVE_NOTIFS = @json($liveNotifs);
+        window.BC_BUBBLED_NOTIFS = @json($bubbledNotifs);
+        window.BC_PING_DIRECTORY = @json($navPingDirectory);
     </script>
 </head>
 <body x-data="{ 
@@ -710,25 +831,16 @@
         });
     },
     pingFilter: '',
-    allRead: false,
-    silencingNotifications: false,
+    allRead: {{ $navUnreadCount === 0 ? 'true' : 'false' }},
+    unreadCount: {{ (int) $navUnreadCount }},
+    showUnreadCount: {{ !empty($navNotifPrefs['show_unread_count']) ? 'true' : 'false' }},
+    silencingNotifications: {{ !empty($navNotifPrefs['silenced']) ? 'true' : 'false' }},
     allPingsView: false,
     newPingInputOpen: false,
     newPingQuery: '',
     newPingDropdownOpen: false,
     newPingSelectedUser: null,
-    newPingDirectory: [
-        { id: 62, name: 'Shiv Narayan', role: 'Developer', initials: 'SN', bg: 'bg-[#9333ea]', avatar: null },
-        { id: 202, name: 'Kashish', role: 'Team Member', initials: 'K', bg: 'bg-[#10b981]', avatar: null },
-        { id: 153, name: 'Tanu Shree', role: 'HR Recruiter', initials: 'TS', bg: 'bg-[#eab308]', avatar: null },
-        { id: 146, name: 'Anushka Garg', role: 'HR Recruiter', initials: 'AG', bg: 'bg-[#ea580c]', avatar: null },
-        { id: 60, name: 'Shachish Sneh', role: 'Solution Architect & Technology Master', initials: 'SS', bg: 'bg-[#4f46e5]', avatar: '/uploads/avatars/25036340.png' },
-        { id: 147, name: 'Nikhil Aneja', role: 'Project Manager', initials: 'NA', bg: 'bg-[#0284c7]', avatar: '/uploads/avatars/48443395.png' },
-        { id: 148, name: 'Nirdesh Verma', role: 'Senior Developer', initials: 'NV', bg: 'bg-[#0d9488]', avatar: '/uploads/avatars/48060513.png' },
-        { id: 149, name: 'Rudra Banger', role: 'Developer', initials: 'RB', bg: 'bg-[#92400e]', avatar: null },
-        { id: 2, name: 'Pawandeep Kaur', role: 'Manager', initials: 'PK', bg: 'bg-[#00897b]', avatar: null },
-        { id: 4, name: 'Gaurav Khulbey', role: 'Security & QA Lead', initials: 'GK', bg: 'bg-[#d946ef]', avatar: null }
-    ],
+    newPingDirectory: window.BC_PING_DIRECTORY || [],
     selectNewPingPerson(person) {
         if (!person) return;
         this.newPingSelectedUser = person;
@@ -744,106 +856,87 @@
         if (!target && q) {
             target = this.newPingDirectory.find(p => p.name.toLowerCase().includes(q));
         }
-        if (!target && !q) {
+        if (!target) {
             if (this.$refs.newPingSearchInput) this.$refs.newPingSearchInput.focus();
             return;
         }
-        if (target) {
-            if (!window.DRAWER_PINGS_DATA[target.id]) {
-                window.DRAWER_PINGS_DATA[target.id] = {
-                    id: target.id,
-                    name: target.name,
-                    initials: target.initials,
-                    bg: target.bg,
-                    avatar: target.avatar,
-                    messages: []
-                };
-            }
-            this.newPingInputOpen = false;
-            this.newPingQuery = '';
-            this.newPingSelectedUser = null;
-            this.newPingDropdownOpen = false;
-            this.openDrawerPing(target.id);
-        } else {
-            const customId = 'custom_' + Date.now();
-            const rawName = (this.newPingQuery || '').trim();
-            const parts = rawName.split(/\s+/);
-            const initials = parts.length > 1 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : rawName.slice(0, 2).toUpperCase();
-            window.DRAWER_PINGS_DATA[customId] = {
-                id: customId,
-                name: rawName,
-                initials: initials || 'U',
-                bg: 'bg-[#1b6ac9]',
-                avatar: null,
-                messages: []
-            };
-            this.newPingInputOpen = false;
-            this.newPingQuery = '';
-            this.newPingSelectedUser = null;
-            this.newPingDropdownOpen = false;
-            this.openDrawerPing(customId);
-        }
+        this.newPingInputOpen = false;
+        this.newPingQuery = '';
+        this.newPingSelectedUser = null;
+        this.newPingDropdownOpen = false;
+        this.openDrawerPing(target.id);
     },
     activeDrawerPing: null,
+    drawerPingLoading: false,
     drawerMessageInput: '',
     bubbleMenuKey: null,
-    bubbledItems: [
-        {
-            id: 'bub_default_1',
-            initials: 'S',
-            bg: 'bg-[#2ebd85]',
-            badge_type: null,
-            title: 'Re: Shubham Work log - October - 2021',
-            snippet: 'Work Log 25 Nov 2021 : • Working in mayadin superadmin Panel • Superadmin can edit...',
-            meta: 'Nov 25, 2021 · Shubham · Audit Team',
-            url: '{{ url('/projects/48/discussions/6013') }}',
-            done: false
+    bubbledItems: window.BC_BUBBLED_NOTIFS || [],
+    newForYouList: window.BC_LIVE_NOTIFS || [],
+    markAllNotificationsRead() {
+        this.allRead = true;
+        this.unreadCount = 0;
+        this.newForYouList.forEach(item => { item.unread = false; });
+        const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+        fetch('/my/notifications/mark-all-read', {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
+        }).catch(() => {});
+    },
+    markNotificationRead(item) {
+        if (!item || !item.unread) return;
+        item.unread = false;
+        this.unreadCount = Math.max(0, this.unreadCount - 1);
+        if (this.unreadCount === 0) this.allRead = true;
+        if (item.db_id) {
+            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+            fetch('/my/notifications/' + item.db_id + '/read', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
+            }).catch(() => {});
         }
-    ],
-    newForYouList: [
-        ...(window.BC_LIVE_NOTIFS || []),
-        { id: 'nfy_1', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'Copy of Commercial bid.pdf', snippet: null, meta: '12:00pm · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'Copy of Commercial bid.pdf']) }}', unread: true },
-        { id: 'nfy_2', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'Copy of UPDC Technical bid.pdf', snippet: null, meta: '12:00pm · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'Copy of UPDC Technical bid.pdf']) }}', unread: true },
-        { id: 'nfy_3', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'GeM-Bidding-10033548.pdf', snippet: null, meta: '12:00pm · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'GeM-Bidding-10033548.pdf']) }}', unread: true },
-        { id: 'nfy_4', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'UPDC Technical bid.docx.pdf', snippet: null, meta: '11:17am · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8176205', 'file' => 'UPDC Technical bid.docx.pdf']) }}', unread: true },
-        { id: 'nfy_5', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'Commercial bid.docx (1).pdf', snippet: null, meta: '11:17am · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8176205', 'file' => 'Commercial bid.docx (1).pdf']) }}', unread: true },
-        { id: 'nfy_6', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'GeM-Bidding-10033548.pdf', snippet: null, meta: '11:17am · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8176205', 'file' => 'GeM-Bidding-10033548.pdf']) }}', unread: true },
-        { id: 'nfy_7', initials: 'GK', bg: 'bg-[#d946ef]', badge_type: 'message', title: 'Worklog 26/10/2026', snippet: 'Today i submit the RAMS project to the developer and continue working now on...', meta: 'Oct 26 · Gaurav Khulbey · Ajath Infotech Pvt Ltd HQ', url: '{{ url('/projects/4/discussions/13829') }}', unread: true },
-        { id: 'nfy_8', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'JayaPaswan_Full_Stack.pdf', snippet: null, meta: 'Oct 21 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'JayaPaswan_Full_Stack.pdf']) }}', unread: true },
-        { id: 'nfy_9', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'GeM-Bidding-9902486.pdf', snippet: null, meta: 'Oct 21 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'GeM-Bidding-9902486.pdf']) }}', unread: true },
-        { id: 'nfy_10', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'DGMSTechnical.pdf', snippet: null, meta: 'Oct 21 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'DGMSTechnical.pdf']) }}', unread: true },
-        { id: 'nfy_11', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'AHDCCommercial.pdf', snippet: null, meta: 'Oct 21 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'AHDCCommercial.pdf']) }}', unread: true },
-        { id: 'nfy_12', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: '1791787160 (1).pdf', snippet: null, meta: 'Oct 21 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => '1791787160 (1).pdf']) }}', unread: true },
-        { id: 'nfy_13', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'Dhanbad technical bid.pdf', snippet: null, meta: 'Oct 19 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'Dhanbad technical bid.pdf']) }}', unread: true },
-        { id: 'nfy_14', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: '1791356501.pdf', snippet: null, meta: 'Oct 19 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => '1791356501.pdf']) }}', unread: true },
-        { id: 'nfy_15', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'GeM-Bidding-9996916.pdf', snippet: null, meta: 'Oct 19 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'GeM-Bidding-9996916.pdf']) }}', unread: true },
-        { id: 'nfy_16', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'ShudhakarJava4.pdf', snippet: null, meta: 'Oct 19 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'ShudhakarJava4.pdf']) }}', unread: true },
-        { id: 'nfy_17', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'GeM-Bidding-9834446.pdf', snippet: null, meta: 'Oct 19 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'GeM-Bidding-9834446.pdf']) }}', unread: true },
-        { id: 'nfy_18', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: '1788323133.pdf', snippet: null, meta: 'Oct 19 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => '1788323133.pdf']) }}', unread: true },
-        { id: 'nfy_19', initials: 'PK', bg: 'bg-[#00897b]', badge_type: 'file', title: 'Commercial bid.pdf', snippet: null, meta: 'Oct 19 · Pawandeep Kaur · Tender', url: '{{ route('projects.docs', ['id' => 29, 'folder' => '8159428', 'file' => 'Commercial bid.pdf']) }}', unread: true }
-    ],
+    },
+    toggleSilence() {
+        this.silencingNotifications = !this.silencingNotifications;
+        const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+        fetch('/my/notifications/silence', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+            body: JSON.stringify({ silenced: this.silencingNotifications ? 1 : 0 })
+        }).catch(() => {});
+    },
     bubbleUpFromNew(idx) {
         const item = this.newForYouList[idx];
         if (!item) return;
-        this.bubbledItems.unshift({
-            id: 'bub_' + Date.now() + '_' + idx,
-            initials: item.initials,
-            bg: item.bg,
-            badge_type: item.badge_type,
-            title: item.title,
-            snippet: item.snippet || null,
-            meta: item.meta,
-            url: item.url,
-            done: false
-        });
+        if (item.db_id) {
+            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+            fetch('/my/notifications/' + item.db_id + '/bubble', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                body: JSON.stringify({ bubbled: 1 })
+            }).catch(() => {});
+        }
+        this.bubbledItems.unshift(Object.assign({}, item, { done: false }));
         this.newForYouList.splice(idx, 1);
         this.bubbleMenuKey = null;
+    },
+    dismissBubbled(idx) {
+        const item = this.bubbledItems[idx];
+        if (item && item.db_id) {
+            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+            fetch('/my/notifications/' + item.db_id + '/bubble', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                body: JSON.stringify({ bubbled: 0 })
+            }).catch(() => {});
+        }
+        this.bubbledItems.splice(idx, 1);
     },
     bubbleUpCustom(obj) {
         if (!obj) return;
         this.bubbledItems.unshift({
             id: 'bub_' + Date.now(),
-            initials: obj.initials || 'PK',
+            db_id: null,
+            initials: obj.initials || 'TM',
             bg: obj.bg || 'bg-[#00897b]',
             badge_type: obj.badge_type || null,
             title: obj.title || 'Notification',
@@ -854,20 +947,41 @@
         });
         this.bubbleMenuKey = null;
     },
-    openDrawerPing(userId) {
-        const data = window.DRAWER_PINGS_DATA && window.DRAWER_PINGS_DATA[userId];
-        if (data) {
-            this.activeDrawerPing = data;
-            this.pingsModal = true;
-            this.$nextTick(() => {
-                const el = document.getElementById('drawer-ping-messages');
-                if (el) el.scrollTop = el.scrollHeight;
-                const inp = document.getElementById('drawer-ping-input');
-                if (inp) inp.focus();
-            });
+    async openDrawerPing(userId) {
+        if (!userId) return;
+        this.pingsModal = true;
+        this.allPingsView = false;
+        const cached = window.DRAWER_PINGS_DATA && window.DRAWER_PINGS_DATA[userId];
+        if (cached) {
+            this.activeDrawerPing = cached;
         } else {
-            window.location.href = '/pings/' + userId;
+            const dirMatch = (this.newPingDirectory || []).find(p => Number(p.id) === Number(userId));
+            this.activeDrawerPing = {
+                id: userId,
+                name: dirMatch ? dirMatch.name : 'Loading...',
+                initials: dirMatch ? dirMatch.initials : '?',
+                bg: dirMatch ? dirMatch.bg : 'bg-[#0d9488]',
+                avatar: dirMatch ? dirMatch.avatar : null,
+                messages: []
+            };
         }
+        this.drawerPingLoading = true;
+        try {
+            const res = await fetch('/pings/' + userId + '/json', { headers: { 'Accept': 'application/json' } });
+            if (res.ok) {
+                const payload = await res.json();
+                window.DRAWER_PINGS_DATA = window.DRAWER_PINGS_DATA || {};
+                window.DRAWER_PINGS_DATA[userId] = payload;
+                this.activeDrawerPing = payload;
+            }
+        } catch (e) {}
+        this.drawerPingLoading = false;
+        this.$nextTick(() => {
+            const el = document.getElementById('drawer-ping-messages');
+            if (el) el.scrollTop = el.scrollHeight;
+            const inp = document.getElementById('drawer-ping-input');
+            if (inp) inp.focus();
+        });
     },
     sendDrawerPing() {
         const text = (this.drawerMessageInput || '').trim();
@@ -890,14 +1004,15 @@
             const el = document.getElementById('drawer-ping-messages');
             if (el) el.scrollTop = el.scrollHeight;
         });
-        const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content');
+        const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
         fetch('/pings/' + targetId, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
-                'X-CSRF-TOKEN': token || ''
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': token
             },
-            body: new URLSearchParams({ content: text, _token: token || '' })
+            body: new URLSearchParams({ content: text, _token: token })
         }).catch(() => {});
     },
     profileModal: false,
@@ -1024,23 +1139,23 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
 
     <!-- Top Basecamp Header -->
     <header class="bg-[#fbfaf8] sticky top-0 z-40 transition-all duration-150" :class="pingsModal ? 'sm:mr-[360px]' : ''">
-        <div class="w-full px-3 sm:px-5">
-            <div class="flex items-center justify-between h-14">
+        <div class="w-full px-2 sm:px-5">
+            <div class="flex items-center justify-between gap-1.5 h-14">
                 
                 <!-- Left: Home link / Breadcrumb -->
-                <div class="w-44 sm:w-56 flex items-center gap-2">
+                <div class="flex items-center gap-1.5 shrink-0 sm:w-56">
                     @if(!request()->routeIs('home') && !request()->routeIs('dashboard'))
-                    <a href="{{ route('home') }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[13px] font-medium text-[#1d2d35] bg-[#f2f0ec] hover:bg-[#e6e3dd] rounded-md transition-colors" title="Go to Home">
-                        <i data-lucide="home" class="w-3.5 h-3.5"></i>
+                    <a href="{{ route('home') }}" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[12.5px] sm:text-[13px] font-medium text-[#1d2d35] bg-[#f2f0ec] hover:bg-[#e6e3dd] rounded-md transition-colors whitespace-nowrap" title="Go to Home">
+                        <i data-lucide="home" class="w-3.5 h-3.5 shrink-0"></i>
                         <span>Home</span>
                     </a>
                     @endif
                 </div>
 
                 <!-- Center: Basecamp Logo & Switcher Dropdown + Persistent Basecamp 5 Search Bar (Ctrl+J) -->
-                <div class="relative flex items-center justify-center flex-1 gap-2.5">
+                <div class="relative flex items-center justify-center flex-1 min-w-0 gap-1.5 sm:gap-2.5">
                     <button @click="navDropdown = !navDropdown; navSelectedIndex = -1; if(navDropdown) $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())" 
-                            class="flex items-center gap-2 px-3 py-1 rounded-full border transition-all group cursor-pointer focus:outline-none"
+                            class="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 rounded-full border transition-all group cursor-pointer focus:outline-none min-w-0"
                             :class="navDropdown ? 'border-[#1d70b8] bg-white text-[#1d2d35] shadow-2xs' : 'border-transparent hover:bg-slate-200/50 text-[#1d2d35]'">
                         <!-- Basecamp Circular Mountain Icon -->
                         <span class="w-6 h-6 rounded-full bg-[#3cb371] flex items-center justify-center shadow-2xs shrink-0 overflow-hidden">
@@ -1049,8 +1164,19 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 <path d="M10.5 7.5L7.5 12L10 13L12 11L13.5 12L10.5 7.5Z" fill="#ffffff"/>
                             </svg>
                         </span>
-                        <span class="font-bold text-[19px] tracking-[-0.02em] text-[#1d2d35]">Basecamp</span>
-                        <i data-lucide="chevron-down" class="w-4 h-4 text-[#1d2d35] stroke-[2.2] transition-transform" :class="navDropdown ? 'rotate-180 text-blue-600' : ''"></i>
+                        <span class="font-bold text-[16px] sm:text-[19px] tracking-[-0.02em] text-[#1d2d35] truncate">Basecamp</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#1d2d35] stroke-[2.2] transition-transform shrink-0" :class="navDropdown ? 'rotate-180 text-blue-600' : ''"></i>
+                    </button>
+
+                    <!-- Mobile Search Icon Button -->
+                    <button type="button"
+                            @click="navDropdown = true; navSelectedIndex = 0; $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())"
+                            class="md:hidden inline-flex items-center justify-center w-8 h-8 rounded-full bg-white hover:bg-[#f2f0ec] border border-[#dcd8d0] text-[#4a4640] shrink-0 cursor-pointer"
+                            title="Search or jump">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <circle cx="11" cy="11" r="7"/>
+                            <path stroke-linecap="round" d="M20 20l-3.5-3.5"/>
+                        </svg>
                     </button>
 
                     <!-- Persistent Basecamp 5 Top Search Pill (CTRL+J) -->
@@ -1068,11 +1194,20 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         <kbd class="px-1.5 py-0.5 text-[9.5px] font-bold font-sans bg-[#f4f2ee] text-[#6d6a65] border border-[#d6d2c9] rounded-[4px] leading-none shrink-0">CTRL+J</kbd>
                     </button>
 
-                    <!-- Basecamp Jump & Navigation Dropdown Menu (Matches Basecamp Screenshot media_1793274344519_1e749251.jpg) -->
+                    <!-- Basecamp Jump & Navigation Dropdown Menu (Centered on viewport on mobile, anchored on desktop) -->
                     <div x-show="navDropdown" 
                          x-cloak 
                          @click.outside="navDropdown = false" 
-                         class="absolute top-0 left-1/2 -translate-x-1/2 bg-white rounded-[14px] shadow-[0_8px_32px_rgba(0,0,0,0.16)] border border-[#e5e2dc] px-3.5 py-3.5 w-[492px] max-w-[95vw] z-50 font-sans text-left">
+                         class="fixed inset-x-2 top-2 sm:absolute sm:inset-x-auto sm:top-0 sm:left-1/2 sm:-translate-x-1/2 bg-white rounded-[14px] shadow-[0_8px_32px_rgba(0,0,0,0.18)] border border-[#e5e2dc] px-3.5 py-3.5 w-auto sm:w-[492px] max-w-[96vw] max-h-[88vh] overflow-y-auto z-50 font-sans text-left">
+                        <!-- Mobile Close Header -->
+                        <div class="flex sm:hidden items-center justify-between pb-2.5 mb-2.5 border-b border-[#ece9e2]">
+                            <span class="text-[14px] font-extrabold text-[#1d2d35]">Jump &amp; Search</span>
+                            <button type="button" @click="navDropdown = false" class="p-1.5 rounded-full hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" aria-label="Close navigation menu">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                                </svg>
+                            </button>
+                        </div>
                         
                         <!-- 1. Top 4 Navigation Tiles (Activity, Calendar, Reports, Everything) -->
                         <div class="grid grid-cols-4 gap-2 mb-3">
@@ -1323,9 +1458,10 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                     $isStarredProj = isset($pinnedOrder[$p->name]);
                                     $isArchivedProj = ($p->status === 'ARCHIVED');
                                     $navIdx = 5 + $loop->index;
+                                    $navProjSearch = strtolower(preg_replace('/\s+/', ' ', trim($p->name . ' ' . $sub)));
                                 @endphp
                                 <a href="{{ route('projects.show', $p->id) }}" 
-                                   x-show="({{ $isArchivedProj ? 'includeArchivedSearch' : 'true' }}) && ((navSearchQuery.trim() === '' && {{ $loop->index < 20 && !$isArchivedProj ? 'true' : 'false' }}) || (navSearchQuery.trim() !== '' && '{{ strtolower(addslashes($p->name . ' ' . $sub)) }}'.includes(navSearchQuery.toLowerCase())))"
+                                   x-show="({{ $isArchivedProj ? 'includeArchivedSearch' : 'true' }}) && ((navSearchQuery.trim() === '' && {{ $loop->index < 20 && !$isArchivedProj ? 'true' : 'false' }}) || (navSearchQuery.trim() !== '' && {{ \Illuminate\Support\Js::from($navProjSearch) }}.includes(navSearchQuery.toLowerCase())))"
                                    @mouseenter="navSelectedIndex = {{ $navIdx }}"
                                    :data-nav-active="navSelectedIndex === {{ $navIdx }}"
                                    :class="navSelectedIndex === {{ $navIdx }} ? 'bg-[#1b6ac9] text-white' : 'text-[#1d2d35] hover:bg-[#1b6ac9] hover:text-white'"
@@ -1386,18 +1522,23 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     </div>
                 </div>
 
-                <!-- Right: Pings/Notifications (Matches Basecamp UI) -->
-                <div class="w-44 sm:w-56 flex items-center justify-end gap-2">
-                    <!-- Pings + 🔴 New for you OR 🔕 Pings + Notifications -->
+                <!-- Right: Pings/Notifications (Compact on Mobile, Full Pill on Desktop) -->
+                <div class="flex items-center justify-end gap-1.5 shrink-0 sm:w-56">
                     <button x-show="!pingsModal"
                             @click="pingsModal = true"
                             :class="silencingNotifications ? 'bg-[#f2f0ec] hover:bg-[#e8e5df] text-[#1d2d35] border-[#e5e2dc]' : 'bg-[#fcf0e1] hover:bg-[#f7e5ce] text-[#1d2d35] border-[#f5dec3]'"
-                            class="flex items-center gap-1.5 px-3 py-1.5 font-semibold text-[13.5px] rounded-[8px] border transition-all cursor-pointer whitespace-nowrap">
+                            class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 font-semibold text-[12.5px] sm:text-[13.5px] rounded-[8px] border transition-all cursor-pointer whitespace-nowrap">
                         <template x-if="!silencingNotifications">
                             <span class="inline-flex items-center gap-1.5">
-                                <span>Pings +</span>
-                                <span class="w-2.5 h-2.5 rounded-full bg-[#e53935]"></span>
-                                <span>New for you</span>
+                                <span class="hidden sm:inline">Pings +</span>
+                                <span class="sm:hidden">Pings</span>
+                                <template x-if="showUnreadCount && unreadCount > 0 && !allRead">
+                                    <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-[#e53935] text-white text-[10px] font-bold inline-flex items-center justify-center leading-none" x-text="unreadCount > 99 ? '99+' : unreadCount"></span>
+                                </template>
+                                <template x-if="(!showUnreadCount || unreadCount === 0) && !allRead">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#e53935]"></span>
+                                </template>
+                                <span class="hidden sm:inline">New for you</span>
                             </span>
                         </template>
                         <template x-if="silencingNotifications">
@@ -1405,7 +1546,8 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 <svg class="w-3.5 h-3.5 text-[#c84b31]" fill="currentColor" viewBox="0 0 24 24">
                                     <path d="M3.28 2.22a.75.75 0 00-1.06 1.06l18.5 18.5a.75.75 0 101.06-1.06l-2.34-2.34H19a1 1 0 00.8-1.6l-1.3-1.73V10a6.5 6.5 0 00-5.25-6.38V3a1.25 1.25 0 10-2.5 0v.62c-.86.17-1.67.51-2.38.98L3.28 2.22zM6.5 10c0-.47.05-.93.15-1.37l9.22 9.22H5a1 1 0 01-.8-1.6l1.3-1.73V10zm3.05 9.5a2.5 2.5 0 004.9 0h-4.9z"/>
                                 </svg>
-                                <span>Pings + Notifications</span>
+                                <span class="hidden sm:inline">Pings + Notifications</span>
+                                <span class="sm:hidden">Silenced</span>
                             </span>
                         </template>
                     </button>
@@ -1510,7 +1652,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             @endauth
 
             <!-- Center: My Tasks, My Events, My Bookmarks, My Activity, My Notes -->
-            <nav class="flex items-center gap-3 sm:gap-4 text-[13.5px] font-normal text-[#1d2d35] overflow-x-auto py-0.5">
+            <nav class="flex items-center gap-2.5 sm:gap-4 text-[12.5px] sm:text-[13.5px] font-normal text-[#1d2d35] overflow-x-auto bc-no-scrollbar py-0.5 mx-2 min-w-0">
                 <a href="{{ request()->routeIs('my.tasks') ? route('home') : route('my.tasks') }}" class="transition-colors whitespace-nowrap {{ request()->routeIs('my.tasks') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline' }}">
                     My Tasks
                 </a>
@@ -2197,88 +2339,11 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     <!-- Section: Previously seen -->
                     <h4 class="text-[12px] font-bold text-[#1d2d35] mt-3.5 mb-2">Previously seen</h4>
 
-                    @php
-                        $allDrawerPingsList = [
-                            (object)[
-                                'id' => 62,
-                                'name' => 'Shiv Narayan',
-                                'initials' => 'SN',
-                                'bg' => 'bg-[#9333ea]',
-                                'avatar' => null,
-                                'snippet' => 'sir i have changed my password please s...',
-                                'date' => 'Aug 5',
-                            ],
-                            (object)[
-                                'id' => 202,
-                                'name' => 'Kashish',
-                                'initials' => 'K',
-                                'bg' => 'bg-[#14b8a6]',
-                                'avatar' => null,
-                                'snippet' => 'Commercial ..pdf',
-                                'date' => 'Dec 3, 2025',
-                            ],
-                            (object)[
-                                'id' => 153,
-                                'name' => 'Tanu Shree',
-                                'initials' => 'TS',
-                                'bg' => 'bg-[#eab308]',
-                                'avatar' => null,
-                                'snippet' => 'You: Nitin sharma - rkgit',
-                                'date' => 'Nov 12, 2025',
-                            ],
-                            (object)[
-                                'id' => 146,
-                                'name' => 'Anushka Garg',
-                                'initials' => 'AG',
-                                'bg' => 'bg-[#ea580c]',
-                                'avatar' => null,
-                                'snippet' => 'Okay sir',
-                                'date' => 'Nov 12, 2025',
-                            ],
-                            (object)[
-                                'id' => 60,
-                                'name' => 'Shachish Sneh',
-                                'initials' => 'SS',
-                                'bg' => 'bg-[#4f46e5]',
-                                'avatar' => '/uploads/avatars/25036340.png',
-                                'snippet' => 'P@sswOrd1111',
-                                'date' => 'Oct 24, 2025',
-                            ],
-                            (object)[
-                                'id' => 147,
-                                'name' => 'Nikhil Aneja',
-                                'initials' => 'NA',
-                                'bg' => 'bg-[#0284c7]',
-                                'avatar' => '/uploads/avatars/48443395.png',
-                                'snippet' => 'itramanmcd@gmail.com',
-                                'date' => 'Sep 10, 2025',
-                            ],
-                            (object)[
-                                'id' => 148,
-                                'name' => 'Nirdesh Verma',
-                                'initials' => 'NV',
-                                'bg' => 'bg-[#0d9488]',
-                                'avatar' => '/uploads/avatars/48060513.png',
-                                'snippet' => 'https://docs.google.com/spreadsheets/d...',
-                                'date' => 'Sep 10, 2025',
-                            ],
-                            (object)[
-                                'id' => 149,
-                                'name' => 'Rudra Banger',
-                                'initials' => 'RB',
-                                'bg' => 'bg-[#92400e]',
-                                'avatar' => null,
-                                'snippet' => 'You: Hnji aajao',
-                                'date' => 'Sep 8, 2025',
-                            ],
-                        ];
-                    @endphp
-
                     <div class="space-y-1">
-                        @foreach($allDrawerPingsList as $ap)
+                        @forelse($navAllPingThreads as $ap)
                         <a href="{{ route('my.pings.show', $ap->id) }}"
                            @click.prevent="openDrawerPing({{ $ap->id }})"
-                           x-show="!pingFilter || '{{ strtolower(addslashes($ap->name . ' ' . $ap->snippet)) }}'.includes(pingFilter.toLowerCase())"
+                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from(strtolower($ap->name . ' ' . $ap->snippet)) }}.includes(pingFilter.toLowerCase())"
                            class="flex items-start gap-2.5 py-2 px-1.5 -mx-1.5 rounded-lg hover:bg-[#f2f0ec] transition-colors cursor-pointer group">
                             <div class="flex-shrink-0 mt-0.5">
                                 @if($ap->avatar)
@@ -2293,7 +2358,9 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 <p class="text-[11.5px] text-[#6d6a65] mt-0.5">{{ $ap->date }}</p>
                             </div>
                         </a>
-                        @endforeach
+                        @empty
+                        <p class="py-6 text-center text-[13px] text-[#6d6a65]">No private Pings yet. Start a conversation from <a href="{{ route('my.pings') }}" class="text-[#1b6ac9] underline">All Pings</a>.</p>
+                        @endforelse
                     </div>
                 </div>
 
@@ -2344,47 +2411,17 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             <span class="text-[11px] text-[#1b6ac9] truncate w-full">Ping</span>
                         </button>
 
-                        <!-- Shiv (SN) -->
-                        <a href="{{ route('my.pings.show', 62) }}" @click.prevent="openDrawerPing(62)" class="flex flex-col items-center gap-1 group cursor-pointer" title="Shiv Narayan">
-                            <span class="w-[36px] h-[36px] rounded-full bg-[#9333ea] text-white font-bold text-[13px] flex items-center justify-center group-hover:opacity-90 transition-opacity">SN</span>
-                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">Shiv</span>
+                        @foreach($navQuickPingUsers as $qp)
+                        @php $qpFirst = explode(' ', trim($qp->name))[0]; @endphp
+                        <a href="{{ route('my.pings.show', $qp->id) }}" @click.prevent="openDrawerPing({{ $qp->id }})" class="flex flex-col items-center gap-1 group cursor-pointer" title="{{ $qp->name }}">
+                            @if(!empty($qp->avatar))
+                                <img src="{{ $qp->avatar }}" alt="{{ $qp->name }}" class="w-[36px] h-[36px] rounded-full object-cover group-hover:opacity-90 transition-opacity">
+                            @else
+                                <span class="w-[36px] h-[36px] rounded-full {{ $qp->bg }} text-white font-bold text-[13px] flex items-center justify-center group-hover:opacity-90 transition-opacity">{{ $qp->initials }}</span>
+                            @endif
+                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">{{ $qpFirst }}</span>
                         </a>
-
-                        <!-- Kashish (K) -->
-                        <a href="{{ route('my.pings.show', 202) }}" @click.prevent="openDrawerPing(202)" class="flex flex-col items-center gap-1 group cursor-pointer" title="Kashish">
-                            <span class="w-[36px] h-[36px] rounded-full bg-[#10b981] text-white font-bold text-[14px] flex items-center justify-center group-hover:opacity-90 transition-opacity">K</span>
-                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">Kash...</span>
-                        </a>
-
-                        <!-- Tanu (TS) -->
-                        <a href="{{ route('my.pings.show', 153) }}" @click.prevent="openDrawerPing(153)" class="flex flex-col items-center gap-1 group cursor-pointer" title="Tanu Shree">
-                            <span class="w-[36px] h-[36px] rounded-full bg-[#eab308] text-white font-bold text-[13px] flex items-center justify-center group-hover:opacity-90 transition-opacity">TS</span>
-                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">Tanu</span>
-                        </a>
-
-                        <!-- Anushka (AG) -->
-                        <a href="{{ route('my.pings.show', 146) }}" @click.prevent="openDrawerPing(146)" class="flex flex-col items-center gap-1 group cursor-pointer" title="Anushka Garg">
-                            <span class="w-[36px] h-[36px] rounded-full bg-[#ea580c] text-white font-bold text-[13px] flex items-center justify-center group-hover:opacity-90 transition-opacity">AG</span>
-                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">Anus...</span>
-                        </a>
-
-                        <!-- Shachish (Photo) -->
-                        <a href="{{ route('my.pings.show', 60) }}" @click.prevent="openDrawerPing(60)" class="flex flex-col items-center gap-1 group cursor-pointer" title="Shachish Sneh">
-                            <img src="/uploads/avatars/25036340.png" alt="Shachish" class="w-[36px] h-[36px] rounded-full object-cover group-hover:opacity-90 transition-opacity">
-                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">Shac...</span>
-                        </a>
-
-                        <!-- Nikhil (Photo) -->
-                        <a href="{{ route('my.pings.show', 147) }}" @click.prevent="openDrawerPing(147)" class="flex flex-col items-center gap-1 group cursor-pointer" title="Nikhil Aneja">
-                            <img src="/uploads/avatars/48443395.png" alt="Nikhil" class="w-[36px] h-[36px] rounded-full object-cover group-hover:opacity-90 transition-opacity">
-                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">Nikhil</span>
-                        </a>
-
-                        <!-- Nirdesh (Photo) -->
-                        <a href="{{ route('my.pings.show', 148) }}" @click.prevent="openDrawerPing(148)" class="flex flex-col items-center gap-1 group cursor-pointer" title="Nirdesh Verma">
-                            <img src="/uploads/avatars/48060513.png" alt="Nirdesh" class="w-[36px] h-[36px] rounded-full object-cover group-hover:opacity-90 transition-opacity">
-                            <span class="text-[11px] text-[#6d6a65] group-hover:text-[#1d2d35] truncate w-full">Nird...</span>
-                        </a>
+                        @endforeach
                     </div>
 
                     <!-- Inline "Start a private chat..." + "Ping 'em" Row (Matches media_1793338267392_3e0f38da.jpg) -->
@@ -2472,7 +2509,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             <!-- Blue Checkmark Circle -->
                             <div class="flex-shrink-0 self-center pl-1">
                                 <button type="button"
-                                        @click.prevent.stop="bubbledItems.splice(bIdx, 1)"
+                                        @click.prevent.stop="dismissBubbled(bIdx)"
                                         title="Mark done"
                                         class="w-[18px] h-[18px] rounded-full bg-[#1b6ac9] hover:bg-[#1557a8] text-white inline-flex items-center justify-center cursor-pointer transition-colors">
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
@@ -2488,11 +2525,12 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 <div class="space-y-1 pt-1">
                     <div class="flex items-center justify-between pb-1">
                         <h4 class="text-[12.5px] font-bold text-[#c25e00]">New for you</h4>
-                        <button type="button" @click="allRead = true" class="text-[12px] text-[#6d6a65] underline hover:text-[#1d2d35] cursor-pointer">Mark all read</button>
+                        <button type="button" @click="markAllNotificationsRead()" class="text-[12px] text-[#6d6a65] underline hover:text-[#1d2d35] cursor-pointer">Mark all read</button>
                     </div>
 
                     <template x-for="(nItem, nIdx) in newForYouList" :key="nItem.id">
                         <a :href="nItem.url"
+                           @click="markNotificationRead(nItem)"
                            x-show="!pingFilter || (nItem.title + ' ' + nItem.meta + ' ' + (nItem.snippet || '')).toLowerCase().includes(pingFilter.toLowerCase())"
                            class="flex items-start gap-2.5 py-2 px-1.5 -mx-1.5 rounded-lg hover:bg-[#e8e6e1] transition-colors group relative">
                             <!-- Avatar with Sub-badge -->
@@ -2579,11 +2617,23 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             $in = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
                             $pingMeta = ($ping->created_at ? $ping->created_at->format('M j, Y') : '') . ' · Ping';
                         @endphp
+                        @php
+                            $pingSearchHay = strtolower(preg_replace('/\s+/', ' ', $titlePair . ' ' . $ping->content));
+                            $pingBubbleObj = [
+                                'initials' => $in,
+                                'bg' => 'bg-[#0d9488]',
+                                'title' => $titlePair,
+                                'snippet' => \Illuminate\Support\Str::limit(preg_replace('/\s+/', ' ', (string) $ping->content), 90),
+                                'meta' => $pingMeta,
+                                'url' => route('my.pings.show', $otherUserId),
+                            ];
+                        @endphp
                         <a href="{{ route('my.pings.show', $otherUserId) }}"
-                           x-show="!pingFilter || '{{ strtolower(addslashes($titlePair . ' ' . $ping->content)) }}'.includes(pingFilter.toLowerCase())"
+                           @click.prevent="openDrawerPing({{ $otherUserId }})"
+                           x-show="!pingFilter || {{ \Illuminate\Support\Js::from($pingSearchHay) }}.includes(pingFilter.toLowerCase())"
                            class="flex items-start gap-2.5 py-2 px-1.5 -mx-1.5 rounded-lg hover:bg-[#e8e6e1] transition-colors group relative">
                             <div class="relative flex-shrink-0 mt-0.5">
-                                @if($pSender?->avatar_url)
+                                @if($pSender?->avatar_url && !str_contains($pSender->avatar_url, 'dicebear') && !str_contains($pSender->avatar_url, 'pravatar'))
                                     <img src="{{ $pSender->avatar_url }}" alt="{{ $sName }}" class="w-[34px] h-[34px] rounded-full object-cover">
                                 @else
                                     <span class="w-[34px] h-[34px] rounded-full bg-[#0d9488] text-white font-bold text-[12px] flex items-center justify-center">{{ $in }}</span>
@@ -2596,7 +2646,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             </div>
                             <div class="flex items-center gap-1.5 flex-shrink-0 self-center pl-1">
                                 <button type="button"
-                                        @click.prevent.stop="bubbleUpCustom({ initials: '{{ addslashes($in) }}', bg: 'bg-[#0d9488]', title: '{{ addslashes($titlePair) }}', snippet: '{{ addslashes(\Illuminate\Support\Str::limit($ping->content, 90)) }}', meta: '{{ addslashes($pingMeta) }}', url: '{{ route('my.pings.show', $otherUserId) }}' })"
+                                        @click.prevent.stop="bubbleUpCustom({{ \Illuminate\Support\Js::from($pingBubbleObj) }})"
                                         title="Bubble up..."
                                         class="w-[26px] h-[26px] rounded-[5px] bg-white hover:bg-[#f9f8f6] border border-[#e5e2dc] shadow-[0_1px_2px_rgba(0,0,0,0.08)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
                                     <svg class="w-[15px] h-[15px] text-[#1b6ac9] fill-current" viewBox="0 0 20 20">
@@ -2619,7 +2669,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                        placeholder="Filter..." 
                        class="flex-1 min-w-0 px-3 py-1 bg-white border border-[#d8d4cc] rounded-[6px] text-[13px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none focus:border-[#1b6ac9]">
                 <button type="button"
-                        @click="silencingNotifications = !silencingNotifications"
+                        @click="toggleSilence()"
                         :class="silencingNotifications ? 'bg-[#c84b31] hover:bg-[#b33f27] text-white font-bold px-3 py-1.5 rounded-[6px]' : 'bg-transparent hover:bg-black/5 text-[#1d2d35] font-normal px-2.5 py-1 rounded-[6px]'"
                         class="inline-flex items-center gap-1.5 text-[12.5px] transition-colors flex-shrink-0 cursor-pointer whitespace-nowrap">
                     <template x-if="!silencingNotifications">
@@ -2900,160 +2950,8 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
     <script>
         lucide.createIcons();
 
-        window.DRAWER_PINGS_DATA = {
-            62: {
-                id: 62,
-                name: 'Shiv Narayan',
-                initials: 'SN',
-                bg: 'bg-[#9333ea]',
-                avatar: null,
-                messages: [
-                    { sender: 'them', time: '11:01am', fullTime: 'August 5, 2026 at 11:01am IST', text: 'hii sir good morning' },
-                    { sender: 'them', time: '11:02am', fullTime: 'August 5, 2026 at 11:02am IST', text: 'sir apko kaun si id share krni hai @shachish sir ne btaya hai', hideAvatar: true, hideName: true },
-                    { sender: 'me', time: '11:04am', fullTime: 'August 5, 2026 at 11:04am IST', text: 'Kal hemant ko apni id login karwayi thi na iske laptop mein' },
-                    { sender: 'me', time: '11:04am', fullTime: 'August 5, 2026 at 11:04am IST', text: 'Ya to usda password badal do' },
-                    { sender: 'me', time: '11:04am', fullTime: 'August 5, 2026 at 11:04am IST', text: 'Ya doosri id de do fir anitgravity' },
-                    { sender: 'them', time: '11:13am', fullTime: 'August 5, 2026 at 11:13am IST', text: 'ok sir' },
-                    { sender: 'them', time: '11:25am', fullTime: 'August 5, 2026 at 11:25am IST', text: 'sir i have changed my password please sir add me on family group' }
-                ]
-            },
-            202: {
-                id: 202,
-                name: 'Kashish',
-                initials: 'K',
-                bg: 'bg-[#10b981]',
-                avatar: null,
-                messages: [
-                    { sender: 'me', time: '7:20am', fullTime: 'November 10, 2025 at 7:20am IST', text: 'No need to work from home.' },
-                    { sender: 'me', time: '7:20am', fullTime: 'November 10, 2025 at 7:20am IST', text: 'Studies are more important. We will manage.' },
-                    { sender: 'me', time: '7:20am', fullTime: 'November 10, 2025 at 7:20am IST', text: 'Don’t worry.' },
-                    { sender: 'them', time: '7:20am', fullTime: 'November 10, 2025 at 7:20am IST', text: 'Okay sir' },
-                    { sender: 'me', time: '7:21am', fullTime: 'November 10, 2025 at 7:21am IST', text: 'Send an email to HR for leave due to exams.' },
-                    { sender: 'them', time: '7:22am', fullTime: 'November 10, 2025 at 7:22am IST', text: 'Ok sir' },
-                    {
-                        sender: 'them',
-                        time: '4:15pm',
-                        fullTime: 'December 3, 2025 at 4:15pm IST',
-                        text: 'Commercial bid.docx (1).pdf (285 KB)',
-                        file: {
-                            name: 'Commercial bid.docx (1).pdf',
-                            size: '285 KB',
-                            type: 'PDF Document',
-                            url: '/uploads/docs/Commercial%20bid.docx%20(1).pdf?v=3',
-                            thumb: '/uploads/docs/thumb_commercial_bid.png'
-                        }
-                    }
-                ]
-            },
-            153: {
-                id: 153,
-                name: 'Tanu Shree',
-                initials: 'TS',
-                bg: 'bg-[#eab308]',
-                avatar: null,
-                messages: [
-                    { sender: 'me', time: '12:51pm', fullTime: 'November 12, 2025 at 12:51pm IST', text: 'Current CTC, expeditions and notice period?' },
-                    { sender: 'them', time: '1:06pm', fullTime: 'November 12, 2025 at 1:06pm IST', text: 'Candidate name : Akshay Chauhan | Total Experience : 1 Year 3 Months | Current In Hand : 19k | Expected : 30k | Notice period : 15 Days' },
-                    { sender: 'them', time: '1:06pm', fullTime: 'November 12, 2025 at 1:06pm IST', text: 'Candidate Name: Ankush Balhara | Total Experience: 1.3 years | Current In-Hand: 25k | Expected: 30k | Notice Period: Immediate', hideAvatar: true, hideName: true },
-                    { sender: 'me', time: '4:53pm', fullTime: 'November 12, 2025 at 4:53pm IST', text: '9899576211' },
-                    { sender: 'me', time: '4:54pm', fullTime: 'November 12, 2025 at 4:54pm IST', text: 'Nitin sharma - rkgit' }
-                ]
-            },
-            146: {
-                id: 146,
-                name: 'Anushka Garg',
-                initials: 'AG',
-                bg: 'bg-[#ea580c]',
-                avatar: null,
-                messages: [
-                    {
-                        sender: 'them',
-                        time: '2:29pm',
-                        fullTime: 'November 3, 2025 at 2:29pm IST',
-                        text: 'TritheshJainResume.pdf (405 KB) — this is for java developer',
-                        caption: 'this is for java developer',
-                        file: {
-                            name: 'TritheshJainResume.pdf',
-                            size: '405 KB',
-                            type: 'PDF Document',
-                            url: '/uploads/docs/TritheshJainResume.pdf?v=3',
-                            thumb: '/uploads/docs/thumb_updc_technical.png'
-                        }
-                    },
-                    { sender: 'them', time: '1:50pm', fullTime: 'November 6, 2025 at 1:50pm IST', text: 'sir when we can conduct the interview for college students?' },
-                    { sender: 'me', time: '11:02am', fullTime: 'November 12, 2025 at 11:02am IST', text: 'Kindly schedule for tomorrow 12-4 pm' },
-                    { sender: 'them', time: '11:03am', fullTime: 'November 12, 2025 at 11:03am IST', text: 'Okay sir' }
-                ]
-            },
-            60: {
-                id: 60,
-                name: 'Shachish Sneh',
-                initials: 'SS',
-                bg: 'bg-[#4f46e5]',
-                avatar: '/uploads/avatars/25036340.png',
-                messages: [
-                    { sender: 'them', time: '9:44pm', fullTime: 'October 2026 at 9:44pm IST', text: 'ohhh accha' },
-                    { sender: 'me', time: '9:44pm', fullTime: 'October 2026 at 9:44pm IST', text: 'Info@ajath.in chal Rahi ha?' },
-                    { sender: 'me', time: '9:44pm', fullTime: 'October 2026 at 9:44pm IST', text: 'Password Dena bounce kar hai hai' },
-                    { sender: 'them', time: '9:54pm', fullTime: 'October 2026 at 9:54pm IST', text: 'kiska?' },
-                    { sender: 'them', time: '9:56pm', fullTime: 'October 2026 at 9:56pm IST', text: 'P@ssw0rd1111', hideAvatar: true, hideName: true },
-                    { sender: 'them', time: '9:57pm', fullTime: 'October 2026 at 9:57pm IST', text: 'yes', hideAvatar: true, hideName: true }
-                ]
-            },
-            147: {
-                id: 147,
-                name: 'Nikhil Aneja',
-                initials: 'NA',
-                bg: 'bg-[#0284c7]',
-                avatar: '/uploads/avatars/48443395.png',
-                removed: true,
-                messages: [
-                    {
-                        sender: 'them',
-                        time: '6:22pm',
-                        fullTime: 'August 5, 2025 at 6:22pm IST',
-                        text: 'Video streaming app proposal.pdf (1.32 MB)',
-                        coverFile: {
-                            name: 'Video streaming app proposal.pdf',
-                            size: '1.32 MB',
-                            type: 'PDF Document',
-                            url: '/uploads/docs/1791962446.pdf?v=3',
-                            thumb: '/uploads/docs/thumb_1791962446.png'
-                        }
-                    },
-                    {
-                        sender: 'them',
-                        dateDivider: 'WEDNESDAY, SEPTEMBER 10 2025',
-                        time: '4:49pm',
-                        fullTime: 'September 10, 2025 at 4:49pm IST',
-                        text: 'itramanmcd@gmail.com',
-                        email: 'itramanmcd@gmail.com'
-                    }
-                ]
-            },
-            148: {
-                id: 148,
-                name: 'Nirdesh Verma',
-                initials: 'NV',
-                bg: 'bg-[#0d9488]',
-                avatar: '/uploads/avatars/48060513.png',
-                messages: [
-                    { sender: 'them', time: '10:15am', fullTime: 'September 10, 2025 at 10:15am IST', text: 'https://docs.google.com/spreadsheets/d/1x9K_vQpL7m3N8a2B4c6D/edit', linkUrl: 'https://docs.google.com/spreadsheets/d/1x9K_vQpL7m3N8a2B4c6D/edit' },
-                    { sender: 'me', time: '10:18am', fullTime: 'September 10, 2025 at 10:18am IST', text: 'Okay, make sure QA verifies all flows today.' }
-                ]
-            },
-            149: {
-                id: 149,
-                name: 'Rudra Banger',
-                initials: 'RB',
-                bg: 'bg-[#92400e]',
-                avatar: null,
-                messages: [
-                    { sender: 'them', time: '11:30am', fullTime: 'September 8, 2025 at 11:30am IST', text: 'Sir meeting room mein aana hai?' },
-                    { sender: 'me', time: '11:31am', fullTime: 'September 8, 2025 at 11:31am IST', text: 'Hnji aajao' }
-                ]
-            }
-        };
+        // Populated on demand from /pings/{userId}/json (strictly private to signed-in user)
+        window.DRAWER_PINGS_DATA = {};
 
         window.BC_USERS_BY_INITIALS = {
             'E': { id: 26, firstName: 'Edward', initials: 'E', bg: 'bg-[#e0522b]', name: 'Edward', roleBadge: 'Client', jobTitle: 'Project Owner at NDC Homes', avatar: null, docsUrl: '/projects/26/docs' },

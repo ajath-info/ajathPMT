@@ -42,7 +42,7 @@ class PeopleController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id');
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
 
         $currentMembership = OrganizationMember::where('organization_id', $org->id)
@@ -386,47 +386,18 @@ class PeopleController extends Controller
 </html>
 HTML;
 
-        try {
-            $senderDisplayName = "{$inviterName} (Basecamp)";
-            $replyToEmail = $inviter?->email ?: 'workspace@ajath.com';
+        $senderDisplayName = "{$inviterName} (Ajath Workspace)";
+        $replyToEmail = $inviter?->email ?: config('mail.from.address', 'workspace@ajath.com');
 
-            // SMTP credentials must come from .env (MAIL_PASSWORD etc.) — never from source code.
-            $smtpPassword = env('MAIL_PASSWORD');
-            if (empty($smtpPassword) || $smtpPassword === 'null') {
-                Log::error('Invitation email to ' . $invitedUser->email . ' not sent: MAIL_PASSWORD is not set in .env');
-                return;
-            }
-
-            config([
-                'mail.default' => 'smtp',
-                'mail.mailers.smtp.transport' => 'smtp',
-                'mail.mailers.smtp.host' => env('MAIL_HOST', 'mail.ajath.com'),
-                'mail.mailers.smtp.port' => (int) env('MAIL_PORT', 465),
-                'mail.mailers.smtp.encryption' => env('MAIL_ENCRYPTION', 'ssl'),
-                'mail.mailers.smtp.username' => env('MAIL_USERNAME', 'workspace@ajath.com'),
-                'mail.mailers.smtp.password' => $smtpPassword,
-                'mail.mailers.smtp.timeout' => 15,
-                'mail.mailers.smtp.local_domain' => env('MAIL_EHLO_DOMAIN', 'workspace.ajath.com'),
-                'mail.from.address' => 'workspace@ajath.com',
-                'mail.from.name' => $senderDisplayName,
-            ]);
-
-            Mail::purge('smtp');
-            Mail::mailer('smtp')->html($html, function ($message) use ($invitedUser, $inviterName, $orgName, $senderDisplayName, $replyToEmail) {
-                $message->from('workspace@ajath.com', $senderDisplayName)
-                    ->replyTo($replyToEmail, $inviterName)
-                    ->to($invitedUser->email, $invitedUser->name)
-                    ->subject("{$inviterName} invited you to their Basecamp ({$orgName})");
-
-                $headers = $message->getSymfonyMessage()->getHeaders();
-                if ($headers->has('Message-ID')) {
-                    $headers->remove('Message-ID');
-                }
-                $headers->addIdHeader('Message-ID', bin2hex(random_bytes(16)) . '@ajath.com');
-            });
-        } catch (\Throwable $e) {
-            Log::error('Failed to send invitation email to ' . $invitedUser->email . ': ' . $e->getMessage());
-        }
+        \App\Services\WorkspaceMailer::sendHtml(
+            $invitedUser->email,
+            $invitedUser->name ?? '',
+            "{$inviterName} invited you to their workspace ({$orgName})",
+            $html,
+            $replyToEmail,
+            $inviterName,
+            $senderDisplayName
+        );
     }
 
     public function declineJoin(Request $request, $userId)

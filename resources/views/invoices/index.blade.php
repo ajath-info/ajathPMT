@@ -26,12 +26,12 @@
 <div class="w-full pt-2 pb-6">
     <!-- Top Workspace Integration Ribbon -->
     <div class="bg-white border border-[#e5e2dc] rounded-t-[14px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div class="flex items-center gap-2.5">
-            <span class="w-7 h-7 rounded-lg bg-[#4f46e5] text-white font-bold text-xs inline-flex items-center justify-center shadow-2xs">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-[#4f46e5] text-white font-bold text-xs inline-flex items-center justify-center shadow-2xs shrink-0">
                 ₹
             </span>
-            <div>
-                <div class="flex items-center gap-2">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
                     <h1 class="text-[15px] font-bold text-[#1d2d35] leading-tight">
                         Ajath BillBook — GST Billing, Invoicing &amp; Inventory
                     </h1>

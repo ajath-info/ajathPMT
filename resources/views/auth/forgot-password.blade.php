@@ -43,7 +43,7 @@
         <div class="my-5 border-t border-[#e5e2dc]"></div>
 
         <p class="text-[12px] text-[#1d1c1b] leading-snug">
-            <strong class="font-bold">If you don&rsquo;t see your reset email</strong> be sure to check your spam filter for an email from <em class="italic">support@basecamp.com</em>
+            <strong class="font-bold">If you don&rsquo;t see your reset email</strong> be sure to check your spam filter for an email from <em class="italic">{{ config('mail.from.address', 'workspace@ajath.com') }}</em>
         </p>
     </div>
 

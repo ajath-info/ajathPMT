@@ -5,13 +5,18 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use App\Models\User;
 use App\Models\Organization;
 use App\Models\OrganizationMember;
+use App\Models\Project;
+use App\Models\ProjectMember;
+use App\Services\WorkspaceMailer;
 
 class AuthController extends Controller
 {
@@ -97,7 +102,68 @@ class AuthController extends Controller
             'email' => 'required|email',
         ]);
 
-        return back()->with('status', 'We have emailed your password reset instructions to ' . $request->email . '.');
+        $email = strtolower(trim((string) $request->input('email')));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if ($user && Schema::hasTable('password_reset_tokens')) {
+            $plainToken = Str::random(64);
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => strtolower($user->email)],
+                [
+                    'token' => Hash::make($plainToken),
+                    'created_at' => now(),
+                ]
+            );
+
+            $resetUrl = route('password.reset', ['token' => $plainToken]) . '?email=' . urlencode($user->email);
+            WorkspaceMailer::sendPasswordReset($user, $resetUrl);
+        }
+
+        return back()->with('status', 'If an account matches ' . $email . ', we have emailed password reset instructions. Please check your inbox and spam folder.');
+    }
+
+    public function showResetPassword(Request $request, string $token)
+    {
+        $email = (string) $request->query('email', '');
+        return view('auth.reset-password', compact('token', 'email'));
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $validated = $request->validate([
+            'token' => 'required|string',
+            'email' => 'required|email',
+            'password' => 'required|string|min:6|confirmed',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $record = Schema::hasTable('password_reset_tokens')
+            ? DB::table('password_reset_tokens')->whereRaw('LOWER(email) = ?', [$email])->first()
+            : null;
+
+        if (!$record || !Hash::check($validated['token'], $record->token)) {
+            return back()->withErrors(['email' => 'This password reset link is invalid or has already been used.'])->onlyInput('email');
+        }
+
+        if ($record->created_at && \Carbon\Carbon::parse($record->created_at)->lt(now()->subMinutes(60))) {
+            DB::table('password_reset_tokens')->whereRaw('LOWER(email) = ?', [$email])->delete();
+            return back()->withErrors(['email' => 'This password reset link has expired. Please request a new one.'])->onlyInput('email');
+        }
+
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
+        if (!$user) {
+            return back()->withErrors(['email' => 'We could not find an account for that email address.'])->onlyInput('email');
+        }
+
+        $user->password = Hash::make($validated['password']);
+        if (empty($user->email_verified_at)) {
+            $user->email_verified_at = now();
+        }
+        $user->save();
+
+        DB::table('password_reset_tokens')->whereRaw('LOWER(email) = ?', [$email])->delete();
+
+        return redirect()->route('login')->with('status', 'Your password has been reset. You can now log in with your new password.');
     }
 
     public function showPricing()
@@ -124,11 +190,12 @@ class AuthController extends Controller
 
         $user = User::create([
             'name' => $validated['name'],
-            'email' => $validated['email'],
+            'email' => strtolower(trim($validated['email'])),
             'password' => Hash::make($validated['password']),
-            'avatar_url' => 'https://api.dicebear.com/7.x/initials/svg?seed=' . urlencode($validated['name']),
+            'avatar_url' => null,
             'timezone' => 'Asia/Kolkata',
         ]);
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         $slug = Str::slug($validated['company_name']) . '-' . Str::random(4);
         $org = Organization::create([
@@ -143,7 +210,28 @@ class AuthController extends Controller
             'user_id' => $user->id,
             'role' => 'OWNER',
             'department' => 'Executive',
+            'is_active' => true,
+            'joined_at' => now(),
         ]);
+
+        try {
+            $hq = Project::create([
+                'organization_id' => $org->id,
+                'name' => $org->name . ' HQ',
+                'slug' => Str::slug($org->name . '-hq') . '-' . Str::random(4),
+                'description' => 'Company-wide announcements and stuff everyone needs to know.',
+                'status' => 'ACTIVE',
+                'is_pinned' => true,
+                'created_by' => $user->id,
+            ]);
+            ProjectMember::firstOrCreate(
+                ['project_id' => $hq->id, 'user_id' => $user->id],
+                ['role' => 'OWNER']
+            );
+        } catch (\Throwable $e) {
+        }
+
+        WorkspaceMailer::sendWelcome($user, $org);
 
         Auth::login($user, true);
         $request->session()->regenerate();

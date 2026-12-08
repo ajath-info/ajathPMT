@@ -411,10 +411,10 @@ html.bc-theme-dark .bc-needle-privacy-ribbon {
 
     </div>
 
-    <!-- Floating "↑ Back to top" Pill -->
+    <!-- Floating "↑ Back to top" Pill (Desktop only) -->
     <button type="button"
             onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-            class="fixed bottom-12 left-5 z-30 px-3 py-1 rounded-full bg-[#f2f0ec] hover:bg-[#e6e3dd] border border-[#e5e2dc] shadow-2xs text-[12px] text-[#1d2d35] transition-colors cursor-pointer">
+            class="hidden lg:inline-flex fixed bottom-12 left-5 z-30 px-3 py-1 rounded-full bg-[#f2f0ec] hover:bg-[#e6e3dd] border border-[#e5e2dc] shadow-2xs text-[12px] text-[#1d2d35] transition-colors cursor-pointer">
         ↑ Back to top
     </button>
 </div>

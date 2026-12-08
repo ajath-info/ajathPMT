@@ -36,8 +36,8 @@
         return $b . ' B';
     };
 
-    // Determine active vault/folder for Tender (project 29) or general projects
-    if ($project->id == 29 && !$viewRoot && !$activeDoc) {
+    // Determine active vault/folder for Tender (project 29) when a specific folder/file is requested
+    if ($project->id == 29 && ($folderParam || $fileParam) && !$viewRoot && !$activeDoc) {
         if ($folderParam && str_contains((string) $folderParam, '8256474')) {
             $vaultCode = '8256474';
             $vaultTitle = 'GEM/2026/B/8256474';
@@ -2191,10 +2191,10 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
         </div>
     </div>
 
-    <!-- Floating Bottom-Left "↑ Back to top" Pill Button (Matches media_1793346008975_cf0b4e19.png) -->
+    <!-- Floating Bottom-Left "↑ Back to top" Pill Button (Desktop only) -->
     <button type="button"
             @click="window.scrollTo({ top: 0, behavior: 'smooth' })"
-            class="fixed bottom-11 left-12 z-30 inline-flex items-center gap-1 px-2.5 py-1 rounded-[5px] bg-[#fbfaf8] hover:bg-white border border-[#d8d4cc] shadow-2xs text-[12px] text-[#1d2d35] cursor-pointer transition-colors">
+            class="hidden lg:inline-flex fixed bottom-11 left-12 z-30 items-center gap-1 px-2.5 py-1 rounded-[5px] bg-[#fbfaf8] hover:bg-white border border-[#d8d4cc] shadow-2xs text-[12px] text-[#1d2d35] cursor-pointer transition-colors">
         <span>↑</span>
         <span>Back to top</span>
     </button>

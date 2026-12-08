@@ -1577,19 +1577,18 @@ class ProjectController extends Controller
             'content' => $validated['content'],
         ]);
 
-        $uWords = preg_split('/\s+/', trim($user->name ?? 'Manjot Singh'));
-        $uInits = count($uWords) >= 2 ? strtoupper(substr($uWords[0], 0, 1) . substr(end($uWords), 0, 1)) : strtoupper(substr($user->name ?? 'M', 0, 1));
-        $this->pushWorkspaceNotification([
-            'id' => 'nfy_tc_' . $comment->id,
-            'initials' => $uInits,
-            'bg' => 'bg-[#4f46e5]',
-            'badge_type' => 'message',
-            'title' => 'Re: ' . $task->title,
-            'snippet' => Str::limit(trim($validated['content']), 100),
-            'meta' => now()->timezone('Asia/Kolkata')->format('g:ia') . ' · ' . ($user->name ?? 'Team Member') . ' · ' . $project->name,
-            'url' => route('projects.tasks.show', [$project->id, $task->id]),
-            'unread' => true,
-        ]);
+        \App\Services\NotificationService::notifyProjectMembers(
+            $project,
+            $user,
+            [
+                'type' => 'comment',
+                'title' => 'Re: ' . $task->title,
+                'snippet' => $validated['content'],
+                'url' => route('projects.tasks.show', [$project->id, $task->id]),
+            ],
+            $task->assigned_to ? [(int) $task->assigned_to] : null,
+            $validated['content']
+        );
 
         return back()->with('success', 'Comment posted!');
     }
@@ -1615,7 +1614,7 @@ class ProjectController extends Controller
             $assignedTo = $worker ? $worker->id : ($user->id != 1 ? $user->id : 60);
         }
 
-        Task::create([
+        $task = Task::create([
             'project_id' => $project->id,
             'title' => $validated['title'],
             'list_name' => !empty($validated['list_name']) ? $validated['list_name'] : ($project->id == 4 ? 'Birthday List' : 'To-dos'),
@@ -1626,6 +1625,21 @@ class ProjectController extends Controller
             'status' => 'TODO',
             'created_by' => ($user->id != 1) ? $user->id : ($assignedTo ?: $user->id),
         ]);
+
+        if (!empty($assignedTo) && (int) $assignedTo !== (int) $user->id) {
+            \App\Services\NotificationService::notifyProjectMembers(
+                $project,
+                $user,
+                [
+                    'type' => 'task',
+                    'title' => 'Assigned to-do: ' . $task->title,
+                    'snippet' => $task->description ?: ('List: ' . $task->list_name . ($task->due_date ? ' · Due ' . \Carbon\Carbon::parse($task->due_date)->format('M j') : '')),
+                    'url' => route('projects.tasks.show', [$project->id, $task->id]),
+                ],
+                [(int) $assignedTo],
+                (string) ($task->title . ' ' . $task->description)
+            );
+        }
 
         return back()->with('success', 'Task created successfully!');
     }
@@ -1739,19 +1753,21 @@ class ProjectController extends Controller
             'author_id' => $user->id,
         ]);
 
-        $uWords = preg_split('/\s+/', trim($user->name ?? 'Manjot Singh'));
-        $uInits = count($uWords) >= 2 ? strtoupper(substr($uWords[0], 0, 1) . substr(end($uWords), 0, 1)) : strtoupper(substr($user->name ?? 'M', 0, 1));
-        $this->pushWorkspaceNotification([
-            'id' => 'nfy_disc_' . $disc->id,
-            'initials' => $uInits,
-            'bg' => 'bg-[#15b79e]',
-            'badge_type' => 'message',
-            'title' => $disc->title,
-            'snippet' => Str::limit(preg_replace('/\s+/', ' ', trim($disc->content)), 100),
-            'meta' => now()->timezone('Asia/Kolkata')->format('g:ia') . ' · ' . ($user->name ?? 'Team Member') . ' · ' . $project->name,
-            'url' => route('projects.discussions.show', [$project->id, $disc->id]),
-            'unread' => true,
-        ]);
+        $notifyOpt = (string) $request->input('notify_option', 'project');
+        if ($notifyOpt !== 'none') {
+            \App\Services\NotificationService::notifyProjectMembers(
+                $project,
+                $user,
+                [
+                    'type' => 'message',
+                    'title' => $disc->title,
+                    'snippet' => $disc->content,
+                    'url' => route('projects.discussions.show', [$project->id, $disc->id]),
+                ],
+                null,
+                $disc->title . ' ' . $disc->content
+            );
+        }
 
         return redirect()->route('projects.discussions.show', [$project->id, $disc->id])->with('success', 'Discussion message posted!');
     }
@@ -1787,19 +1803,18 @@ class ProjectController extends Controller
             'content' => $validated['content'],
         ]);
 
-        $uWords = preg_split('/\s+/', trim($user->name ?? 'Manjot Singh'));
-        $uInits = count($uWords) >= 2 ? strtoupper(substr($uWords[0], 0, 1) . substr(end($uWords), 0, 1)) : strtoupper(substr($user->name ?? 'M', 0, 1));
-        $this->pushWorkspaceNotification([
-            'id' => 'nfy_dc_' . $comment->id,
-            'initials' => $uInits,
-            'bg' => 'bg-[#4f46e5]',
-            'badge_type' => 'message',
-            'title' => 'Re: ' . $discussion->title,
-            'snippet' => Str::limit(preg_replace('/\s+/', ' ', trim($validated['content'])), 100),
-            'meta' => now()->timezone('Asia/Kolkata')->format('g:ia') . ' · ' . ($user->name ?? 'Team Member') . ' · ' . $project->name,
-            'url' => route('projects.discussions.show', [$project->id, $discussion->id]),
-            'unread' => true,
-        ]);
+        \App\Services\NotificationService::notifyProjectMembers(
+            $project,
+            $user,
+            [
+                'type' => 'comment',
+                'title' => 'Re: ' . $discussion->title,
+                'snippet' => $validated['content'],
+                'url' => route('projects.discussions.show', [$project->id, $discussion->id]),
+            ],
+            null,
+            $validated['content']
+        );
 
         return back()->with('success', 'Comment added and notifications sent.');
     }
@@ -1862,7 +1877,7 @@ class ProjectController extends Controller
             $title = 'Untitled Document';
         }
 
-        Document::create([
+        $doc = Document::create([
             'project_id' => $project->id,
             'title' => $title,
             'content' => $validated['content'] ?? '',
@@ -1872,6 +1887,19 @@ class ProjectController extends Controller
             'mime_type' => $mimeType,
             'author_id' => $user->id,
         ]);
+
+        \App\Services\NotificationService::notifyProjectMembers(
+            $project,
+            $user,
+            [
+                'type' => 'file',
+                'title' => $doc->title,
+                'snippet' => $filePath ? ('Uploaded to ' . ($doc->folder_name ?: 'Docs & Files')) : ($doc->content ?: 'New document'),
+                'url' => route('projects.docs', ['id' => $project->id, 'doc_id' => $doc->id]),
+            ],
+            null,
+            $doc->title . ' ' . $doc->content
+        );
 
         return back()->with('success', $filePath ? 'File uploaded!' : 'Document created!');
     }
@@ -2159,7 +2187,85 @@ class ProjectController extends Controller
             ->orderBy('due_date', 'asc')
             ->get();
 
-        return view('projects.schedule', compact('project', 'user', 'userRole', 'tasks'));
+        $scheduleEvents = \Illuminate\Support\Facades\Schema::hasTable('schedule_events')
+            ? \App\Models\ScheduleEvent::with('creator')
+                ->where('project_id', $project->id)
+                ->orderBy('start_date', 'asc')
+                ->get()
+            : collect();
+
+        return view('projects.schedule', compact('project', 'user', 'userRole', 'tasks', 'scheduleEvents'));
+    }
+
+    public function storeScheduleEvent(Request $request, $id)
+    {
+        $user = Auth::user();
+        $project = Project::with('members')->findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'start_date' => 'required|date',
+            'end_date' => 'nullable|date',
+            'start_time' => 'nullable|string|max:24',
+            'end_time' => 'nullable|string|max:24',
+            'all_day' => 'nullable|boolean',
+            'link_url' => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:4000',
+            'repeat_rule' => 'nullable|string|max:40',
+            'is_private' => 'nullable|boolean',
+            'attendee_ids' => 'nullable|array',
+        ]);
+
+        $event = \App\Models\ScheduleEvent::create([
+            'organization_id' => $project->organization_id ?: session('active_org_id', 1),
+            'project_id' => $project->id,
+            'created_by' => $user->id,
+            'title' => $validated['title'],
+            'start_date' => $validated['start_date'],
+            'end_date' => $validated['end_date'] ?? $validated['start_date'],
+            'start_time' => $validated['start_time'] ?? '9:00am',
+            'end_time' => $validated['end_time'] ?? '10:00am',
+            'all_day' => (bool) ($validated['all_day'] ?? false),
+            'link_url' => $validated['link_url'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+            'repeat_rule' => $validated['repeat_rule'] ?? 'Does not repeat',
+            'is_private' => (bool) ($validated['is_private'] ?? false),
+            'attendee_ids' => $validated['attendee_ids'] ?? [],
+        ]);
+
+        \App\Services\NotificationService::notifyProjectMembers(
+            $project,
+            $user,
+            [
+                'type' => 'event',
+                'title' => 'Scheduled: ' . $event->title,
+                'snippet' => \Carbon\Carbon::parse($event->start_date)->format('D, M j, Y') . ($event->all_day ? ' (All day)' : (' · ' . $event->start_time)),
+                'url' => route('projects.schedule', $project->id),
+            ],
+            !empty($event->attendee_ids) ? array_map('intval', $event->attendee_ids) : null,
+            (string) ($event->title . ' ' . $event->notes)
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'event' => $event]);
+        }
+        return back()->with('success', 'Event added to schedule!');
+    }
+
+    public function destroyScheduleEvent(Request $request, $id, $eventId)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('schedule_events')) {
+            \App\Models\ScheduleEvent::where('project_id', $project->id)->where('id', $eventId)->delete();
+        }
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true]);
+        }
+        return back()->with('success', 'Event removed.');
     }
 
     // AUTOMATIC CHECK-INS
@@ -2251,11 +2357,25 @@ class ProjectController extends Controller
             'answer' => 'required|string|max:5000',
         ]);
 
-        \App\Models\CheckinAnswer::create([
+        $ans = \App\Models\CheckinAnswer::create([
             'checkin_id' => $validated['checkin_id'],
             'user_id' => $user->id,
             'answer' => $validated['answer'],
         ]);
+
+        $checkinQ = \App\Models\Checkin::find($validated['checkin_id']);
+        \App\Services\NotificationService::notifyProjectMembers(
+            $project,
+            $user,
+            [
+                'type' => 'checkin',
+                'title' => 'Check-in: ' . ($checkinQ->question ?? 'Automatic Check-in'),
+                'snippet' => $validated['answer'],
+                'url' => route('projects.checkins', ['id' => $project->id, 'question_id' => $validated['checkin_id']]),
+            ],
+            null,
+            $validated['answer']
+        );
 
         return back()->with('success', 'Check-in response posted!');
     }
