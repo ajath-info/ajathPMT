@@ -243,13 +243,22 @@ class AuthController extends Controller
         return redirect()->route('dashboard')->with('success', 'Welcome to ' . $org->name . '! Your workspace is ready.');
     }
 
+    public function showLogout()
+    {
+        if (!Auth::check()) {
+            return redirect()->route('login')->with('status', 'You have been logged out.');
+        }
+
+        return view('auth.logout', ['user' => Auth::user()]);
+    }
+
     public function logout(Request $request)
     {
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('success', 'You have been logged out.');
+        return redirect()->route('login')->with('status', 'You have been logged out.');
     }
 
     /**

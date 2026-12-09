@@ -37,6 +37,7 @@ Route::get('/pricing', [AuthController::class, 'showPricing'])->name('pricing');
 
 Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
 Route::post('/register', [AuthController::class, 'register']);
+Route::get('/logout', [AuthController::class, 'showLogout'])->name('logout.confirm');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Public invitation acceptance / join routes

@@ -23,9 +23,15 @@
             Log in to Basecamp
         </h1>
 
-        @if (session('status'))
+        @if (session('status') || session('success'))
         <div class="mb-4 bg-[#ecfdf5] border border-[#a7f3d0] text-[#065f46] text-[12px] rounded-[6px] p-2.5 font-medium">
-            {{ session('status') }}
+            {{ session('status') ?: session('success') }}
+        </div>
+        @endif
+
+        @if (session('error'))
+        <div class="mb-4 bg-[#fef2f2] border border-[#fecaca] text-[#dc2626] text-[12px] rounded-[6px] p-2.5 font-medium">
+            {{ session('error') }}
         </div>
         @endif
 
