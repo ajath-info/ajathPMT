@@ -263,7 +263,7 @@
                 <div class="mt-5">
                     <button type="button"
                             x-show="!showNote"
-                            @click="showNote = true; $nextTick(() => $refs.personalNoteInput && $refs.personalNoteInput.focus())"
+                            @click="showNote = true; $nextTick(() => { const el = document.getElementById('bc-enroll-note-editor'); if (el) el.focus(); })"
                             class="text-[13.5px] text-[#6d6a65] underline hover:text-[#1d2d35] cursor-pointer">
                         Add a personal note to the invitation email
                     </button>
@@ -273,52 +273,12 @@
                             Add a personal note to the invitation email
                         </div>
 
-                        <div class="rounded-[6px] border border-[#d6d2c9] bg-white overflow-hidden">
-                            <!-- Basecamp Trix Formatting Toolbar -->
-                            <div class="px-3 py-2 border-b border-[#ece9e2] flex items-center justify-between text-[#1d2d35] text-[13.5px] select-none">
-                                <div class="flex items-center gap-3.5">
-                                    <button type="button" class="font-bold hover:opacity-70">B</button>
-                                    <button type="button" class="italic font-serif hover:opacity-70">I</button>
-                                    <button type="button" class="line-through hover:opacity-70">S</button>
-                                    <button type="button" class="inline-flex items-center gap-0.5 text-[12px] font-bold hover:opacity-70">
-                                        <span>TT</span>
-                                        <span class="text-[9px]">▾</span>
-                                    </button>
-                                    <button type="button" class="inline-flex items-center gap-0.5 text-[12px] hover:opacity-70">
-                                        <span>✎</span>
-                                        <span class="text-[9px]">▾</span>
-                                    </button>
-                                    <button type="button" class="hover:opacity-70">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                                    </button>
-                                    <button type="button" class="font-serif font-bold text-[15px] leading-none hover:opacity-70">”</button>
-                                    <button type="button" class="text-[12px] font-mono font-bold hover:opacity-70">&lt;&gt;</button>
-                                    <button type="button" class="hover:opacity-70">
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><circle cx="2.5" cy="3.5" r="1.2"/><rect x="5" y="2.8" width="9" height="1.4"/><circle cx="2.5" cy="8" r="1.2"/><rect x="5" y="7.3" width="9" height="1.4"/><circle cx="2.5" cy="12.5" r="1.2"/><rect x="5" y="11.8" width="9" height="1.4"/></svg>
-                                    </button>
-                                    <button type="button" class="hover:opacity-70">
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><text x="1" y="5" font-size="4.5" font-weight="bold">1</text><rect x="5" y="2.8" width="9" height="1.4"/><text x="1" y="9.5" font-size="4.5" font-weight="bold">2</text><rect x="5" y="7.3" width="9" height="1.4"/><text x="1" y="14" font-size="4.5" font-weight="bold">3</text><rect x="5" y="11.8" width="9" height="1.4"/></svg>
-                                    </button>
-                                    <button type="button" class="hover:opacity-70">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>
-                                    </button>
-                                    <button type="button" class="hover:opacity-70">
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="12" height="1.3"/><rect x="4" y="7.3" width="8" height="1.3"/><rect x="2" y="11.6" width="12" height="1.3"/></svg>
-                                    </button>
-                                </div>
-
-                                <div class="flex items-center gap-2 text-[#b5b1a8]">
-                                    <span>↶</span>
-                                    <span>↷</span>
-                                </div>
-                            </div>
-
-                            <textarea name="custom_message"
-                                      x-ref="personalNoteInput"
-                                      x-model="noteText"
-                                      placeholder="Type your note here..."
-                                      class="w-full h-[145px] p-3 text-[14.5px] text-[#1d2d35] placeholder-[#8c8881] border-0 focus:outline-none resize-none"></textarea>
-                        </div>
+                        <x-rich-editor name="custom_message"
+                                       inputId="bc-enroll-note-editor"
+                                       placeholder="Type your note here..."
+                                       minHeight="135px"
+                                       :media="false"
+                                       onChange="noteText = $event.detail.value" />
                     </div>
                 </div>
 

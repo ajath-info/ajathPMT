@@ -104,6 +104,371 @@
     </script>
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@1.79.0/dist/umd/lucide.min.js"></script>
+    <!-- Basecamp 5 WYSIWYG Rich Text Editor Engine (Must register before Alpine.js defers) -->
+    <script>
+        window.bcRichEditor = function (opts) {
+            opts = opts || {};
+            return {
+                editableEl: null,
+                hiddenEl: null,
+                rootEl: null,
+                required: !!opts.required,
+                uploadUrl: opts.uploadUrl || '/editor/upload',
+                savedRange: null,
+                openMenu: null,
+                linkUrl: '',
+                linkLabel: '',
+                statusMsg: '',
+                statusError: false,
+                recording: false,
+                recordSec: 0,
+                recordTimer: null,
+                mediaRecorder: null,
+                mediaStream: null,
+                audioChunks: [],
+                active: { bold: false, italic: false, strike: false, heading: false, quote: false, code: false, ul: false, ol: false },
+                textColors: [
+                    { name: 'Default', hex: '#1d2d35' },
+                    { name: 'Red', hex: '#dc2626' },
+                    { name: 'Orange', hex: '#ea580c' },
+                    { name: 'Amber', hex: '#b45309' },
+                    { name: 'Green', hex: '#15803d' },
+                    { name: 'Blue', hex: '#1b6ac9' },
+                    { name: 'Purple', hex: '#7c3aed' },
+                    { name: 'Gray', hex: '#6d6a65' }
+                ],
+                highlightColors: [
+                    { name: 'None', hex: 'transparent' },
+                    { name: 'Yellow', hex: '#fef08a' },
+                    { name: 'Green', hex: '#bbf7d0' },
+                    { name: 'Blue', hex: '#bfdbfe' },
+                    { name: 'Pink', hex: '#fbcfe8' },
+                    { name: 'Orange', hex: '#fed7aa' }
+                ],
+                init(editable, hidden, root) {
+                    this.editableEl = editable;
+                    this.hiddenEl = hidden;
+                    this.rootEl = root;
+                    if (opts.initialHtml && this.editableEl) {
+                        this.editableEl.innerHTML = opts.initialHtml;
+                    }
+                    this.sync(true);
+                    const form = root && root.closest('form');
+                    if (form) {
+                        form.__bcRichEditors = form.__bcRichEditors || [];
+                        form.__bcRichEditors.push(this);
+                        if (form.__bcRichEditors.length === 1) {
+                            form.addEventListener('submit', (e) => {
+                                let firstInvalid = null;
+                                form.__bcRichEditors.forEach((ed) => {
+                                    ed.sync(true);
+                                    if (!firstInvalid && ed.required && ed.isEffectivelyEmpty()) {
+                                        firstInvalid = ed;
+                                    }
+                                });
+                                if (firstInvalid) {
+                                    e.preventDefault();
+                                    firstInvalid.setStatus('Please enter some text or attach a file before submitting.', true);
+                                    if (firstInvalid.editableEl) firstInvalid.editableEl.focus();
+                                }
+                            });
+                        }
+                    }
+                    document.addEventListener('selectionchange', () => {
+                        if (this.editableEl && document.activeElement === this.editableEl) {
+                            this.updateActiveStates();
+                        }
+                    });
+                },
+                isEffectivelyEmpty() {
+                    if (!this.editableEl) return true;
+                    const text = (this.editableEl.innerText || '').replace(/\u00A0/g, ' ').trim();
+                    if (text.length > 0) return false;
+                    return !this.editableEl.querySelector('img, table, hr, audio, a');
+                },
+                setStatus(msg, isErr) {
+                    this.statusMsg = msg || '';
+                    this.statusError = !!isErr;
+                    if (msg && !isErr) {
+                        setTimeout(() => { if (this.statusMsg === msg) this.statusMsg = ''; }, 3000);
+                    }
+                },
+                saveSelection() {
+                    const sel = window.getSelection();
+                    if (sel && sel.rangeCount > 0 && this.editableEl && this.editableEl.contains(sel.anchorNode)) {
+                        this.savedRange = sel.getRangeAt(0).cloneRange();
+                    }
+                },
+                restoreSelection() {
+                    if (!this.editableEl) return;
+                    this.editableEl.focus();
+                    if (this.savedRange) {
+                        const sel = window.getSelection();
+                        sel.removeAllRanges();
+                        sel.addRange(this.savedRange);
+                    }
+                },
+                sync(silent) {
+                    if (!this.editableEl || !this.hiddenEl) return;
+                    const empty = this.isEffectivelyEmpty();
+                    const html = empty ? '' : this.editableEl.innerHTML.trim();
+                    this.hiddenEl.value = html;
+                    if (empty && this.editableEl.innerHTML === '<br>') {
+                        this.editableEl.innerHTML = '';
+                    }
+                    if (!silent) {
+                        if (this.statusError && !empty) this.statusMsg = '';
+                        this.$dispatch('bc-rich-change', { value: html, text: (this.editableEl.innerText || '').trim() });
+                    }
+                },
+                updateActiveStates() {
+                    try {
+                        this.active.bold = document.queryCommandState('bold');
+                        this.active.italic = document.queryCommandState('italic');
+                        this.active.strike = document.queryCommandState('strikeThrough');
+                        this.active.ul = document.queryCommandState('insertUnorderedList');
+                        this.active.ol = document.queryCommandState('insertOrderedList');
+                        const block = String(document.queryCommandValue('formatBlock') || '').toLowerCase();
+                        this.active.heading = ['h1', 'h2', 'h3', 'h4'].includes(block);
+                        this.active.quote = block === 'blockquote';
+                        const sel = window.getSelection();
+                        let node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
+                        this.active.code = !!(node && node.closest && (node.closest('code') || node.closest('pre')));
+                    } catch (e) {}
+                },
+                exec(cmd, val) {
+                    if (!this.editableEl) return;
+                    this.editableEl.focus();
+                    try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+                    document.execCommand(cmd, false, val === undefined ? null : val);
+                    this.updateActiveStates();
+                    this.sync();
+                },
+                applyHeading(tag) {
+                    this.openMenu = null;
+                    this.restoreSelection();
+                    document.execCommand('formatBlock', false, tag);
+                    this.updateActiveStates();
+                    this.sync();
+                },
+                applyColor(cmd, hex) {
+                    this.openMenu = null;
+                    this.restoreSelection();
+                    try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+                    if (cmd === 'hiliteColor' && hex === 'transparent') {
+                        document.execCommand('hiliteColor', false, 'transparent');
+                        try { document.execCommand('backColor', false, 'transparent'); } catch (e) {}
+                    } else {
+                        document.execCommand(cmd, false, hex);
+                    }
+                    this.updateActiveStates();
+                    this.sync();
+                },
+                openLinkPopover() {
+                    this.saveSelection();
+                    const sel = window.getSelection();
+                    let existingHref = '';
+                    let selText = sel ? sel.toString() : '';
+                    if (sel && sel.anchorNode) {
+                        const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+                        const a = el && el.closest ? el.closest('a') : null;
+                        if (a) {
+                            existingHref = a.getAttribute('href') || '';
+                            if (!selText) selText = a.textContent || '';
+                        }
+                    }
+                    this.linkUrl = existingHref || 'https://';
+                    this.linkLabel = selText;
+                    this.openMenu = (this.openMenu === 'link' ? null : 'link');
+                    if (this.openMenu === 'link') {
+                        this.$nextTick(() => {
+                            if (this.$refs.linkUrlInput) {
+                                this.$refs.linkUrlInput.focus();
+                                this.$refs.linkUrlInput.select();
+                            }
+                        });
+                    }
+                },
+                applyLink() {
+                    let url = (this.linkUrl || '').trim();
+                    if (!url || url === 'https://') {
+                        this.openMenu = null;
+                        return;
+                    }
+                    if (!/^(https?:\/\/|mailto:|\/)/i.test(url)) {
+                        url = 'https://' + url;
+                    }
+                    const label = (this.linkLabel || '').trim();
+                    this.openMenu = null;
+                    this.restoreSelection();
+                    const sel = window.getSelection();
+                    const hasSelection = sel && !sel.isCollapsed;
+                    if (hasSelection && (!label || label === sel.toString())) {
+                        document.execCommand('createLink', false, url);
+                        const node = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+                        const a = node && node.closest ? node.closest('a') : null;
+                        if (a) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer'); }
+                    } else {
+                        const safeText = this.escapeHtml(label || url);
+                        const safeUrl = this.escapeHtml(url);
+                        document.execCommand('insertHTML', false, '<a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer">' + safeText + '</a>&nbsp;');
+                    }
+                    this.sync();
+                },
+                removeLink() {
+                    this.openMenu = null;
+                    this.restoreSelection();
+                    document.execCommand('unlink', false, null);
+                    this.sync();
+                },
+                toggleQuote() {
+                    this.editableEl.focus();
+                    const block = String(document.queryCommandValue('formatBlock') || '').toLowerCase();
+                    document.execCommand('formatBlock', false, block === 'blockquote' ? 'P' : 'BLOCKQUOTE');
+                    this.updateActiveStates();
+                    this.sync();
+                },
+                toggleCode() {
+                    this.editableEl.focus();
+                    const sel = window.getSelection();
+                    const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
+                    const existingPre = node && node.closest ? node.closest('pre') : null;
+                    if (existingPre) {
+                        document.execCommand('formatBlock', false, 'P');
+                    } else if (sel && !sel.isCollapsed && !sel.toString().includes('\n')) {
+                        const txt = this.escapeHtml(sel.toString());
+                        document.execCommand('insertHTML', false, '<code>' + txt + '</code>&nbsp;');
+                    } else {
+                        const txt = sel && !sel.isCollapsed ? this.escapeHtml(sel.toString()) : 'code...';
+                        document.execCommand('insertHTML', false, '<pre><code>' + txt + '</code></pre><p><br></p>');
+                    }
+                    this.updateActiveStates();
+                    this.sync();
+                },
+                insertTable(rows, cols) {
+                    this.openMenu = null;
+                    this.restoreSelection();
+                    let html = '<table><thead><tr>';
+                    for (let c = 0; c < cols; c++) html += '<th>Header ' + (c + 1) + '</th>';
+                    html += '</tr></thead><tbody>';
+                    for (let r = 0; r < rows - 1; r++) {
+                        html += '<tr>';
+                        for (let c = 0; c < cols; c++) html += '<td>&nbsp;</td>';
+                        html += '</tr>';
+                    }
+                    html += '</tbody></table><p><br></p>';
+                    document.execCommand('insertHTML', false, html);
+                    this.sync();
+                },
+                insertDivider() {
+                    this.editableEl.focus();
+                    document.execCommand('insertHTML', false, '<hr><p><br></p>');
+                    this.sync();
+                },
+                async handleFileSelect(ev, imageOnly) {
+                    const file = ev && ev.target && ev.target.files ? ev.target.files[0] : null;
+                    if (!file) return;
+                    ev.target.value = '';
+                    await this.uploadAndInsert(file, imageOnly);
+                },
+                async handleDrop(ev) {
+                    const files = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files) : [];
+                    if (!files.length) return;
+                    this.saveSelection();
+                    for (const f of files) {
+                        await this.uploadAndInsert(f, f.type && f.type.startsWith('image/'));
+                    }
+                },
+                async handlePaste(ev) {
+                    const items = ev.clipboardData && ev.clipboardData.items ? Array.from(ev.clipboardData.items) : [];
+                    const imgItem = items.find((i) => i.type && i.type.startsWith('image/'));
+                    if (imgItem) {
+                        ev.preventDefault();
+                        const f = imgItem.getAsFile();
+                        if (f) {
+                            this.saveSelection();
+                            await this.uploadAndInsert(f, true);
+                        }
+                    }
+                },
+                async uploadAndInsert(file, imageOnly) {
+                    this.setStatus('Uploading ' + (file.name || 'file') + '...', false);
+                    const fd = new FormData();
+                    fd.append('file', file, file.name || 'upload.bin');
+                    const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                    try {
+                        const res = await fetch(this.uploadUrl, {
+                            method: 'POST',
+                            headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
+                            body: fd
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.success) {
+                            this.setStatus(data.message || 'Upload failed. Please check file type/size (max 15 MB).', true);
+                            return;
+                        }
+                        this.restoreSelection();
+                        const safeUrl = this.escapeHtml(data.url);
+                        const safeName = this.escapeHtml(data.name || 'Attachment');
+                        const safeSize = this.escapeHtml(data.size || '');
+                        if (data.is_image || imageOnly) {
+                            document.execCommand('insertHTML', false, '<p><img src="' + safeUrl + '" alt="' + safeName + '"></p><p><br></p>');
+                        } else if (data.is_audio) {
+                            document.execCommand('insertHTML', false, '<p><audio controls src="' + safeUrl + '"></audio></p><p><br></p>');
+                        } else {
+                            document.execCommand('insertHTML', false, '<p><a href="' + safeUrl + '" download="' + safeName + '" target="_blank" rel="noopener noreferrer" class="bc-attachment-pill">📎 ' + safeName + (safeSize ? ' (' + safeSize + ')' : '') + '</a></p><p><br></p>');
+                        }
+                        this.sync();
+                        this.setStatus('Uploaded ' + (data.name || 'file'), false);
+                    } catch (err) {
+                        this.setStatus('Could not upload file. Please try again.', true);
+                    }
+                },
+                async startRecording() {
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                        this.setStatus('Voice recording is not supported in this browser.', true);
+                        return;
+                    }
+                    try {
+                        this.mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        this.audioChunks = [];
+                        this.mediaRecorder = new MediaRecorder(this.mediaStream);
+                        this.mediaRecorder.ondataavailable = (e) => {
+                            if (e.data && e.data.size > 0) this.audioChunks.push(e.data);
+                        };
+                        this.mediaRecorder.start();
+                        this.recording = true;
+                        this.recordSec = 0;
+                        this.recordTimer = setInterval(() => { this.recordSec++; }, 1000);
+                    } catch (e) {
+                        this.setStatus('Microphone access denied or unavailable.', true);
+                    }
+                },
+                stopRecording(shouldInsert) {
+                    if (!this.mediaRecorder) { this.recording = false; return; }
+                    clearInterval(this.recordTimer);
+                    this.recording = false;
+                    const rec = this.mediaRecorder;
+                    const stream = this.mediaStream;
+                    this.mediaRecorder = null;
+                    this.mediaStream = null;
+                    rec.onstop = async () => {
+                        if (stream) stream.getTracks().forEach((t) => t.stop());
+                        if (!shouldInsert || !this.audioChunks.length) return;
+                        const mime = rec.mimeType || 'audio/webm';
+                        const ext = mime.includes('ogg') ? 'ogg' : (mime.includes('mp4') ? 'm4a' : 'webm');
+                        const blob = new Blob(this.audioChunks, { type: mime });
+                        const file = new File([blob], 'voice-note-' + Date.now() + '.' + ext, { type: mime });
+                        await this.uploadAndInsert(file, false);
+                    };
+                    try { rec.stop(); } catch (e) { if (stream) stream.getTracks().forEach((t) => t.stop()); }
+                },
+                escapeHtml(str) {
+                    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                }
+            };
+        };
+    </script>
     <!-- Alpine.js CDN -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
     <!-- Firebase SDK (workspace-bb7f2) -->
@@ -318,6 +683,65 @@
             grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
             gap: 12px;
         }
+        /* =========================================================================
+           Basecamp 5 WYSIWYG Rich-Text Editor & Rendered Content Styles
+           ========================================================================= */
+        .bc-rich-editable:empty::before {
+            content: attr(data-placeholder);
+            color: #8c8881;
+            pointer-events: none;
+            display: block;
+        }
+        .bc-rich-content p { margin: 0.25em 0; }
+        .bc-rich-content p:first-child { margin-top: 0; }
+        .bc-rich-content p:last-child { margin-bottom: 0; }
+        .bc-rich-content h1, .bc-rich-content h2 { font-size: 1.35em; font-weight: 800; line-height: 1.25; margin: 0.55em 0 0.3em; }
+        .bc-rich-content h3, .bc-rich-content h4 { font-size: 1.12em; font-weight: 700; line-height: 1.3; margin: 0.45em 0 0.25em; }
+        .bc-rich-content strong, .bc-rich-content b { font-weight: 700; }
+        .bc-rich-content em, .bc-rich-content i { font-style: italic; }
+        .bc-rich-content s, .bc-rich-content del, .bc-rich-content strike { text-decoration: line-through; }
+        .bc-rich-content a { color: #1b6ac9; text-decoration: underline; }
+        .bc-rich-content a:hover { color: #124b8f; }
+        .bc-rich-content a.bc-attachment-pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 10px; border-radius: 7px;
+            background: #f4f2ee; border: 1px solid #dcd8d0;
+            color: #1d2d35; text-decoration: none; font-size: 0.88em; font-weight: 600;
+            margin: 4px 0;
+        }
+        .bc-rich-content a.bc-attachment-pill:hover { background: #e8e5df; }
+        .bc-rich-content ul { list-style-type: disc; padding-left: 1.5rem; margin: 0.4em 0; }
+        .bc-rich-content ol { list-style-type: decimal; padding-left: 1.5rem; margin: 0.4em 0; }
+        .bc-rich-content li { margin: 0.2em 0; }
+        .bc-rich-content blockquote {
+            border-left: 3px solid #c5c0b7; padding: 0.25em 0 0.25em 0.9em;
+            margin: 0.5em 0; color: #4a4640; font-style: italic;
+        }
+        .bc-rich-content code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.88em; background: #f2f0ec; color: #b91c1c;
+            padding: 0.1em 0.35em; border-radius: 4px;
+        }
+        .bc-rich-content pre {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.86em; background: #f4f3ef; border: 1px solid #e5e2dc;
+            border-radius: 6px; padding: 0.7em 0.9em; margin: 0.5em 0; overflow-x: auto;
+        }
+        .bc-rich-content pre code { background: transparent; color: inherit; padding: 0; }
+        .bc-rich-content table { width: 100%; border-collapse: collapse; margin: 0.6em 0; font-size: 0.94em; }
+        .bc-rich-content th, .bc-rich-content td { border: 1px solid #d6d2c9; padding: 6px 10px; text-align: left; vertical-align: top; }
+        .bc-rich-content th { background: #f6f4f0; font-weight: 700; }
+        .bc-rich-content hr { border: 0; border-top: 1px solid #d8d4cc; margin: 0.85em 0; }
+        .bc-rich-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 0.4em 0; display: block; }
+        .bc-rich-content audio { max-width: 100%; margin: 0.4em 0; height: 38px; }
+        html.bc-theme-dark .bc-rich-content a { color: #58a6ff; }
+        html.bc-theme-dark .bc-rich-content a.bc-attachment-pill { background: #28343d; border-color: #3b4954; color: #e6eaed; }
+        html.bc-theme-dark .bc-rich-content blockquote { border-left-color: #4b5e69; color: #cbd5e1; }
+        html.bc-theme-dark .bc-rich-content code { background: #28343d; color: #fca5a5; }
+        html.bc-theme-dark .bc-rich-content pre { background: #182229; border-color: #34414b; color: #e6eaed; }
+        html.bc-theme-dark .bc-rich-content th { background: #28343d; }
+        html.bc-theme-dark .bc-rich-content th, html.bc-theme-dark .bc-rich-content td { border-color: #3b4954; }
+        html.bc-theme-dark .bc-rich-content hr { border-top-color: #3b4954; }
 
         /* =========================================================================
            Basecamp 1:1 Dark Theme (.bc-theme-dark)

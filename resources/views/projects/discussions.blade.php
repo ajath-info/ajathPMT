@@ -135,6 +135,26 @@
                 }
             }
         } catch (e) {}
+        this.$watch('newMsgOpen', (open) => {
+            if (open && this.draftContent) {
+                this.$nextTick(() => {
+                    const ed = document.getElementById('bc-new-msg-body');
+                    if (ed && !ed.innerHTML.trim()) {
+                        ed.innerHTML = this.draftContent;
+                        ed.dispatchEvent(new Event('input'));
+                    }
+                });
+            }
+        });
+        if (this.newMsgOpen && this.draftContent) {
+            this.$nextTick(() => {
+                const ed = document.getElementById('bc-new-msg-body');
+                if (ed && !ed.innerHTML.trim()) {
+                    ed.innerHTML = this.draftContent;
+                    ed.dispatchEvent(new Event('input'));
+                }
+            });
+        }
     },
     persistDraft(openState = null) {
         try {
@@ -347,117 +367,15 @@
                            class="mt-3 w-full bg-transparent border-0 p-0 text-[30px] sm:text-[34px] font-extrabold text-[#1d2d35] placeholder-[#9e9a93] tracking-[-0.025em] leading-[1.15] focus:outline-none focus:ring-0">
                 </div>
 
-                <!-- Sticky Basecamp Rich Text Formatting Toolbar (Matches media_1793345369741_fb358d4f.png) -->
-                <div class="px-8 sm:px-14 py-2.5 border-b border-[#ece9e2] flex flex-wrap items-center justify-between gap-2 text-[#1d2d35] bg-white sticky top-[45px] z-20">
-                    <div class="flex flex-wrap items-center gap-1 sm:gap-1.5">
-                        <!-- Image -->
-                        <button type="button" @click="insertFormat('[Image: ', ']')" class="p-1.5 rounded hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" title="Insert image">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <rect x="3" y="4" width="18" height="16" rx="2"/>
-                                <circle cx="8.5" cy="9.5" r="1.5"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 20"/>
-                            </svg>
-                        </button>
-                        <!-- Paperclip -->
-                        <button type="button" @click="insertFormat('[Attachment: ', ']')" class="p-1.5 rounded hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" title="Attach a file">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
-                            </svg>
-                        </button>
-
-                        <span class="h-4 w-px bg-[#e5e2dc] mx-1"></span>
-
-                        <!-- Bold -->
-                        <button type="button" @click="insertFormat('**', '**')" class="px-2 py-1 rounded hover:bg-[#f2f0ec] font-extrabold text-[14px] text-[#1d2d35] cursor-pointer" title="Bold">B</button>
-                        <!-- Italic -->
-                        <button type="button" @click="insertFormat('_', '_')" class="px-2 py-1 rounded hover:bg-[#f2f0ec] italic font-serif text-[14.5px] text-[#1d2d35] cursor-pointer" title="Italic">I</button>
-                        <!-- Strikethrough -->
-                        <button type="button" @click="insertFormat('~~', '~~')" class="px-2 py-1 rounded hover:bg-[#f2f0ec] line-through text-[14px] font-semibold text-[#1d2d35] cursor-pointer" title="Strikethrough">S</button>
-                        <!-- Heading Tt v -->
-                        <button type="button" @click="insertFormat('### ')" class="px-1.5 py-1 rounded hover:bg-[#f2f0ec] inline-flex items-center gap-0.5 text-[13px] font-bold text-[#1d2d35] cursor-pointer" title="Heading">
-                            <span>Tt</span>
-                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                        </button>
-                        <!-- Color droplet v -->
-                        <button type="button" class="px-1.5 py-1 rounded hover:bg-[#f2f0ec] inline-flex items-center gap-0.5 text-[#1d2d35] cursor-pointer" title="Text color">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/>
-                            </svg>
-                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                        </button>
-                        <!-- Link -->
-                        <button type="button" @click="insertFormat('[', '](https://)')" class="p-1.5 rounded hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" title="Link">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                            </svg>
-                        </button>
-
-                        <span class="h-4 w-px bg-[#e5e2dc] mx-1"></span>
-
-                        <!-- Quote -->
-                        <button type="button" @click="insertFormat('> ')" class="px-2 py-1 rounded hover:bg-[#f2f0ec] font-serif font-black text-[16px] leading-none text-[#1d2d35] cursor-pointer" title="Quote">”</button>
-                        <!-- Code -->
-                        <button type="button" @click="insertFormat('`', '`')" class="px-1.5 py-1 rounded hover:bg-[#f2f0ec] font-mono text-[12.5px] font-bold text-[#1d2d35] cursor-pointer" title="Code">&lt;&gt;</button>
-                        <!-- Bullet list -->
-                        <button type="button" @click="insertFormat('• ')" class="p-1.5 rounded hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" title="Bulleted list">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
-                            </svg>
-                        </button>
-                        <!-- Numbered list -->
-                        <button type="button" @click="insertFormat('1. ')" class="p-1.5 rounded hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" title="Numbered list">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>
-                            </svg>
-                        </button>
-                        <!-- Table -->
-                        <button type="button" class="p-1.5 rounded hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" title="Insert table">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                <path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>
-                            </svg>
-                        </button>
-                        <!-- Divider -->
-                        <button type="button" @click="insertFormat('\n---\n')" class="p-1.5 rounded hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" title="Horizontal divider">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" d="M4 12h16M8 8h8M8 16h8"/>
-                            </svg>
-                        </button>
-                        <!-- Microphone -->
-                        <button type="button" class="p-1.5 rounded hover:bg-[#f2f0ec] text-[#1d2d35] cursor-pointer" title="Record audio clip">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4m-4 0h8"/>
-                            </svg>
-                        </button>
-                    </div>
-
-                    <!-- Right Undo / Redo -->
-                    <div class="flex items-center gap-1 text-[#b0aca5]">
-                        <button type="button" onclick="document.execCommand('undo')" class="p-1.5 rounded hover:bg-[#f2f0ec] hover:text-[#1d2d35] cursor-pointer" title="Undo">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4"/>
-                            </svg>
-                        </button>
-                        <button type="button" onclick="document.execCommand('redo')" class="p-1.5 rounded hover:bg-[#f2f0ec] hover:text-[#1d2d35] cursor-pointer" title="Redo">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 00-5 5v2m15-7l-4-4m4 4l-4 4"/>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Write away... Body (Auto-saved in localStorage on input) -->
-                <div class="px-8 sm:px-14 pt-6 pb-8 flex-1 flex flex-col">
-                    <textarea id="bc-new-msg-body"
-                              name="content"
-                              rows="11"
-                              required
-                              x-model="draftContent"
-                              @input="persistDraft(true)"
-                              placeholder="Write away..."
-                              class="w-full flex-1 bg-transparent border-0 p-0 text-[16.5px] text-[#1d2d35] placeholder-[#8c8881] leading-relaxed focus:outline-none focus:ring-0 resize-none"></textarea>
-                </div>
+                <!-- Full Working Basecamp 5 Sticky WYSIWYG Rich Text Editor -->
+                <x-rich-editor name="content"
+                               inputId="bc-new-msg-body"
+                               placeholder="Write away..."
+                               minHeight="280px"
+                               :required="true"
+                               :stickyToolbar="true"
+                               :borderless="true"
+                               onChange="draftContent = $event.detail.value; persistDraft(true)" />
 
                 <!-- Bottom "Who should see this?" & "When I post this, notify..." Box (Matches media_1793436418688_ed559614.jpg - media_1793436447828_bbfac25d.jpg) -->
                 <div class="mx-8 sm:mx-14 mb-12 rounded-[10px] bg-[#faf7f2] px-6 py-5">
@@ -827,7 +745,7 @@
                                         : $parsedDate;
                                     $snippet = trim($m[3]);
                                 }
-                                $snippet = mb_convert_encoding((string) $snippet, 'UTF-8', 'UTF-8');
+                                $snippet = \App\Support\RichText::plainSnippet($snippet, 220);
                                 $snippet = preg_replace('/^[\s•·]+/u', '', $snippet) ?? '';
 
                                 $words = preg_split('/\s+/u', trim($aName));

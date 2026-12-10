@@ -225,7 +225,7 @@ class ProjectController extends Controller
             'organization_id' => $org->id,
             'name' => $validated['name'],
             'slug' => $slug,
-            'description' => $validated['description'] ?? null,
+            'description' => isset($validated['description']) ? \App\Support\RichText::sanitize($validated['description']) : null,
             'client_subtitle' => $validated['client_subtitle'] ?? null,
             'color_theme' => $validated['color_theme'] ?? 'white',
             'is_pinned' => false,
@@ -1542,7 +1542,7 @@ class ProjectController extends Controller
             $task->list_name = $validated['list_name'] ?: 'To-dos';
         }
         if ($request->has('description')) {
-            $task->description = $validated['description'];
+            $task->description = \App\Support\RichText::sanitize($validated['description']);
         }
         if ($request->has('due_date')) {
             $task->due_date = $validated['due_date'] ?: null;
@@ -1571,23 +1571,29 @@ class ProjectController extends Controller
             'content' => 'required|string',
         ]);
 
+        $cleanContent = \App\Support\RichText::sanitize($validated['content']);
+        if ($cleanContent === '') {
+            return back()->withErrors(['content' => 'Please enter a comment before posting.']);
+        }
+
         $comment = TaskComment::create([
             'task_id' => $task->id,
             'author_id' => $user->id,
-            'content' => $validated['content'],
+            'content' => $cleanContent,
         ]);
 
+        $plainSnippet = \App\Support\RichText::plainSnippet($cleanContent, 160);
         \App\Services\NotificationService::notifyProjectMembers(
             $project,
             $user,
             [
                 'type' => 'comment',
                 'title' => 'Re: ' . $task->title,
-                'snippet' => $validated['content'],
+                'snippet' => $plainSnippet,
                 'url' => route('projects.tasks.show', [$project->id, $task->id]),
             ],
             $task->assigned_to ? [(int) $task->assigned_to] : null,
-            $validated['content']
+            $plainSnippet
         );
 
         return back()->with('success', 'Comment posted!');
@@ -1618,7 +1624,7 @@ class ProjectController extends Controller
             'project_id' => $project->id,
             'title' => $validated['title'],
             'list_name' => !empty($validated['list_name']) ? $validated['list_name'] : ($project->id == 4 ? 'Birthday List' : 'To-dos'),
-            'description' => $validated['description'] ?? null,
+            'description' => isset($validated['description']) ? \App\Support\RichText::sanitize($validated['description']) : null,
             'priority' => $validated['priority'] ?? 'MEDIUM',
             'due_date' => $validated['due_date'] ?? null,
             'assigned_to' => $assignedTo,
@@ -1633,7 +1639,7 @@ class ProjectController extends Controller
                 [
                     'type' => 'task',
                     'title' => 'Assigned to-do: ' . $task->title,
-                    'snippet' => $task->description ?: ('List: ' . $task->list_name . ($task->due_date ? ' · Due ' . \Carbon\Carbon::parse($task->due_date)->format('M j') : '')),
+                    'snippet' => $task->description ? \App\Support\RichText::plainSnippet($task->description, 140) : ('List: ' . $task->list_name . ($task->due_date ? ' · Due ' . \Carbon\Carbon::parse($task->due_date)->format('M j') : '')),
                     'url' => route('projects.tasks.show', [$project->id, $task->id]),
                 ],
                 [(int) $assignedTo],
@@ -1745,14 +1751,20 @@ class ProjectController extends Controller
             'content' => 'required|string',
         ]);
 
+        $cleanContent = \App\Support\RichText::sanitize($validated['content']);
+        if ($cleanContent === '') {
+            return back()->withErrors(['content' => 'Please enter message content before posting.']);
+        }
+
         $disc = Discussion::create([
             'project_id' => $project->id,
             'title' => $validated['title'],
             'category' => $validated['category'],
-            'content' => $validated['content'],
+            'content' => $cleanContent,
             'author_id' => $user->id,
         ]);
 
+        $plainSnippet = \App\Support\RichText::plainSnippet($cleanContent, 160);
         $notifyOpt = (string) $request->input('notify_option', 'project');
         if ($notifyOpt !== 'none') {
             \App\Services\NotificationService::notifyProjectMembers(
@@ -1761,11 +1773,11 @@ class ProjectController extends Controller
                 [
                     'type' => 'message',
                     'title' => $disc->title,
-                    'snippet' => $disc->content,
+                    'snippet' => $plainSnippet,
                     'url' => route('projects.discussions.show', [$project->id, $disc->id]),
                 ],
                 null,
-                $disc->title . ' ' . $disc->content
+                $disc->title . ' ' . $plainSnippet
             );
         }
 
@@ -1797,23 +1809,29 @@ class ProjectController extends Controller
 
         $discussion = Discussion::where('project_id', $project->id)->findOrFail($discId);
 
+        $cleanContent = \App\Support\RichText::sanitize($validated['content']);
+        if ($cleanContent === '') {
+            return back()->withErrors(['content' => 'Please type a comment before posting.']);
+        }
+
         $comment = DiscussionComment::create([
             'discussion_id' => $discId,
             'author_id' => $user->id,
-            'content' => $validated['content'],
+            'content' => $cleanContent,
         ]);
 
+        $plainSnippet = \App\Support\RichText::plainSnippet($cleanContent, 160);
         \App\Services\NotificationService::notifyProjectMembers(
             $project,
             $user,
             [
                 'type' => 'comment',
                 'title' => 'Re: ' . $discussion->title,
-                'snippet' => $validated['content'],
+                'snippet' => $plainSnippet,
                 'url' => route('projects.discussions.show', [$project->id, $discussion->id]),
             ],
             null,
-            $validated['content']
+            $plainSnippet
         );
 
         return back()->with('success', 'Comment added and notifications sent.');
@@ -3051,7 +3069,7 @@ class ProjectController extends Controller
             'title' => $validated['title'],
             'url' => $validated['url'],
             'service_name' => $host,
-            'description' => $validated['description'] ?? null,
+            'description' => isset($validated['description']) ? \App\Support\RichText::sanitize($validated['description']) : null,
             'created_by' => $user->id,
         ]);
 

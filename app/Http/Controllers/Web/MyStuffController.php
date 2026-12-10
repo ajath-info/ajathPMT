@@ -1454,6 +1454,59 @@ class MyStuffController extends Controller
         return response()->json(['success' => true, 'silenced' => $silenced]);
     }
 
+    public function uploadEditorMedia(Request $request)
+    {
+        $user = Auth::user();
+        $request->validate([
+            'file' => 'required|file|max:15360',
+        ]);
+
+        $file = $request->file('file');
+        $origName = (string) $file->getClientOriginalName();
+        $ext = strtolower((string) ($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'bin'));
+
+        $blockedExts = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'exe', 'dll', 'com', 'bat', 'cmd', 'sh', 'bash', 'zsh', 'js', 'mjs', 'cjs', 'html', 'htm', 'xhtml', 'svg', 'xml', 'htaccess', 'cgi', 'pl', 'py', 'rb', 'jsp', 'asp', 'aspx'];
+        if (in_array($ext, $blockedExts, true) || preg_match('/\.(php|phtml|phar|html?|svg|js|exe|sh)\./i', $origName)) {
+            return response()->json(['success' => false, 'message' => 'This file type is not allowed for security reasons.'], 422);
+        }
+
+        $safeExt = preg_replace('/[^a-z0-9]/', '', $ext) ?: 'bin';
+        $filename = 'ed_' . $user->id . '_' . time() . '_' . Str::random(6) . '.' . $safeExt;
+        $sizeBytes = (int) ($file->getSize() ?: 0);
+        $mime = (string) ($file->getMimeType() ?: 'application/octet-stream');
+
+        $uploadDir = public_path('uploads/attachments');
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0775, true);
+        }
+        $file->move($uploadDir, $filename);
+
+        $rootUploadDir = base_path('uploads/attachments');
+        if (realpath($rootUploadDir) !== realpath($uploadDir)) {
+            if (!is_dir($rootUploadDir)) {
+                @mkdir($rootUploadDir, 0775, true);
+            }
+            @copy($uploadDir . '/' . $filename, $rootUploadDir . '/' . $filename);
+        }
+
+        $sizeLabel = $sizeBytes >= 1048576
+            ? number_format($sizeBytes / 1048576, 2) . ' MB'
+            : max(1, (int) round($sizeBytes / 1024)) . ' KB';
+
+        $isImage = in_array($safeExt, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true) && str_starts_with($mime, 'image/');
+        $isAudio = in_array($safeExt, ['webm', 'ogg', 'mp3', 'wav', 'm4a', 'amr'], true) || str_starts_with($mime, 'audio/');
+
+        return response()->json([
+            'success' => true,
+            'url' => '/uploads/attachments/' . $filename,
+            'name' => Str::limit(trim(strip_tags($origName)) ?: $filename, 140, ''),
+            'size' => $sizeLabel,
+            'mime' => $mime,
+            'is_image' => $isImage,
+            'is_audio' => $isAudio,
+        ]);
+    }
+
     public function loginOption(Request $request)
     {
         $user = Auth::user();

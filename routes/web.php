@@ -93,8 +93,16 @@ Route::get('/uploads/{folder}/{filename}', function (string $folder, string $fil
                 'wav' => 'audio/wav',
                 'mp4' => 'video/mp4',
                 'webm' => 'video/webm',
+                'ogg' => 'audio/ogg',
+                'doc' => 'application/msword',
                 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'xls' => 'application/vnd.ms-excel',
                 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'ppt' => 'application/vnd.ms-powerpoint',
+                'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                'csv' => 'text/csv; charset=UTF-8',
+                'txt' => 'text/plain; charset=UTF-8',
+                'zip' => 'application/zip',
             ];
             return response()->file($real, [
                 'Content-Type' => $mimeMap[$ext] ?? 'application/octet-stream',
@@ -111,6 +119,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/switch-org/{id}', [DashboardController::class, 'switchOrg'])->name('switch-org');
     Route::post('/organization/logo', [DashboardController::class, 'updateLogo'])->name('organization.logo');
+    Route::post('/editor/upload', [MyStuffController::class, 'uploadEditorMedia'])->name('editor.upload');
 
     // Projects
     Route::get('/projects', [ProjectController::class, 'index'])->name('projects.index');

@@ -46,10 +46,10 @@
     ];
     $authorBadgeBg = $badgeColors[$authorInitials] ?? '#15b79e';
 
-    // Split bullet points if body contains "•"
+    // Split legacy plain-text bullet points ONLY if body is not rich HTML and contains "•"
     $bodyLines = [];
     $bodyHeading = null;
-    if (str_contains($cleanedBody, '•')) {
+    if (!\App\Support\RichText::isHtml($cleanedBody) && str_contains($cleanedBody, '•')) {
         $segments = array_values(array_filter(array_map('trim', explode('•', $cleanedBody))));
         if (!empty($segments)) {
             if (str_ends_with($segments[0], ':')) {
@@ -516,7 +516,7 @@
                                     @endforeach
                                 </ul>
                             @else
-                                <div class="text-[16.5px] text-[#1d2d35] leading-[1.45] whitespace-pre-line">{!! $formatMentions($cleanedBody) !!}</div>
+                                <div class="text-[16.5px] text-[#1d2d35] leading-[1.45]">{!! \App\Support\RichText::render($cleanedBody, $formatMentions) !!}</div>
                             @endif
 
                             <!-- Basecamp Boost Rocket Row + Emoji Pill + 10x5 Full Emoji Grid Popover (Matches media_1793328896802 - 8905134) -->
@@ -645,7 +645,7 @@
                                     </button>
                                 </div>
                                 <div class="mt-1.5 flex items-end justify-between gap-4">
-                                    <div class="text-[16px] text-[#1d2d35] leading-[1.45] whitespace-pre-line">{!! $formatMentions($comment->content) !!}</div>
+                                    <div class="text-[16px] text-[#1d2d35] leading-[1.45] flex-1 min-w-0">{!! \App\Support\RichText::render($comment->content, $formatMentions) !!}</div>
 
                                     <!-- Comment Reply + Boost Controls -->
                                     <div class="flex items-center gap-1.5 flex-shrink-0 relative">
@@ -662,7 +662,7 @@
 
                                         <button type="button"
                                                 x-show="!commentBoostOpen[{{ $comment->id }}]"
-                                                @click="commenting = true; $nextTick(() => $refs.commentInput && $refs.commentInput.focus())"
+                                                @click="commenting = true; $nextTick(() => { const el = document.getElementById('bc-discussion-comment-editor'); if (el) el.focus(); })"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f5f1ea] hover:bg-[#ebe5da] text-[12.5px] text-[#1d2d35] transition-colors cursor-pointer">
                                             <span>↩</span>
                                             <span>Reply</span>
@@ -728,119 +728,21 @@
                         </span>
                     </span>
 
-                    <!-- Add your comment... Box / Expandable Rich Text Form (Matches media_1793328896802_8ceeb03d.png) -->
+                    <!-- Add your comment... Box / Expandable Working Basecamp 5 WYSIWYG Rich Text Form -->
                     <div class="flex-1 min-w-0">
                         <div x-show="!commenting"
-                             @click="commenting = true; $nextTick(() => $refs.commentInput.focus())"
+                             @click="commenting = true; $nextTick(() => { const el = document.getElementById('bc-discussion-comment-editor'); if (el) el.focus(); })"
                              class="w-full rounded-[8px] border border-[#d8d4cc] bg-white px-4 py-3 text-[16px] text-[#8c8881] cursor-text hover:border-[#b8b4ac] transition-colors">
                             Add your comment...
                         </div>
 
                         <form x-show="commenting" x-cloak action="{{ route('projects.discussions.comment', [$project->id, $discussion->id]) }}" method="POST" class="space-y-3">
                             @csrf
-                            <div class="rounded-[8px] border border-[#d8d4cc] focus-within:border-[#1b6ac9] bg-white overflow-hidden">
-                                <!-- Basecamp 17-Icon Monochrome SVG Rich Text Toolbar (Exact match to media_1793328896802_8ceeb03d.png) -->
-                                <div class="px-3.5 py-2.5 border-b border-[#ece9e2] flex flex-wrap items-center justify-between gap-2 text-[#1d2d35]">
-                                    <div class="flex flex-wrap items-center gap-3.5 text-[#1d2d35]">
-                                        <!-- 1. Image -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center" title="Insert image">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
-                                                <rect x="3" y="4" width="18" height="16" rx="2"/>
-                                                <circle cx="8.5" cy="9.5" r="1.5"/>
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 20"/>
-                                            </svg>
-                                        </button>
-                                        <!-- 2. Paperclip Attachment -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center" title="Attach file">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
-                                            </svg>
-                                        </button>
-                                        <span class="h-4 w-px bg-[#e5e2dc]"></span>
-                                        <!-- 3. Bold -->
-                                        <button type="button" class="font-extrabold text-[14.5px] hover:opacity-70 cursor-pointer leading-none">B</button>
-                                        <!-- 4. Italic -->
-                                        <button type="button" class="italic font-serif font-semibold text-[15px] hover:opacity-70 cursor-pointer leading-none">I</button>
-                                        <!-- 5. Strikethrough -->
-                                        <button type="button" class="line-through font-semibold text-[14.5px] hover:opacity-70 cursor-pointer leading-none">S</button>
-                                        <!-- 6. Heading Tt -->
-                                        <button type="button" class="font-semibold text-[13.5px] hover:opacity-70 cursor-pointer inline-flex items-center gap-0.5 leading-none">
-                                            <span>Tt</span>
-                                            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                                        </button>
-                                        <!-- 7. Color/Highlight Paint Bucket -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center gap-0.5" title="Color">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11l-8-8-8.6 8.6a2 2 0 000 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11zM5 2l5 5M2 13h15M20 16s2 2.2 2 3.5a2 2 0 11-4 0c0-1.3 2-3.5 2-3.5z"/>
-                                            </svg>
-                                            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                                        </button>
-                                        <!-- 8. Link -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center" title="Link">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                                            </svg>
-                                        </button>
-                                        <span class="h-4 w-px bg-[#e5e2dc]"></span>
-                                        <!-- 9. Quote -->
-                                        <button type="button" class="font-serif font-extrabold text-[17px] hover:opacity-70 cursor-pointer leading-none" title="Quote">”</button>
-                                        <!-- 10. Code -->
-                                        <button type="button" class="font-mono text-[12.5px] font-bold hover:opacity-70 cursor-pointer leading-none" title="Code">&lt;&gt;</button>
-                                        <!-- 11. Bullet list -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center" title="Bullet list">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
-                                            </svg>
-                                        </button>
-                                        <!-- 12. Numbered list -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center" title="Numbered list">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>
-                                            </svg>
-                                        </button>
-                                        <!-- 13. Table -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center" title="Table">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
-                                                <rect x="3" y="3" width="18" height="18" rx="2"/>
-                                                <path d="M3 12h18M12 3v18"/>
-                                            </svg>
-                                        </button>
-                                        <!-- 14. Divider Line -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center" title="Horizontal line">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" d="M6 7h12M3 12h18M6 17h12"/>
-                                            </svg>
-                                        </button>
-                                        <!-- 15. Microphone -->
-                                        <button type="button" class="hover:opacity-70 cursor-pointer inline-flex items-center" title="Voice recording">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
-                                            </svg>
-                                        </button>
-                                    </div>
-                                    <!-- 16 & 17. Undo / Redo -->
-                                    <div class="flex items-center gap-3 text-[#b8b4ac]">
-                                        <button type="button" class="hover:text-[#1d2d35] cursor-pointer inline-flex items-center" title="Undo">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4"/>
-                                            </svg>
-                                        </button>
-                                        <button type="button" class="hover:text-[#1d2d35] cursor-pointer inline-flex items-center" title="Redo">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 00-5 5v2M21 10l-4-4M21 10l-4 4"/>
-                                            </svg>
-                                        </button>
-                                    </div>
-                                </div>
-                                <textarea x-ref="commentInput"
-                                          name="content"
-                                          rows="5"
-                                          required
-                                          placeholder="Type your comment here..."
-                                          style="border:0 !important;box-shadow:none !important;"
-                                          class="w-full px-4 py-3.5 text-[16px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none focus:ring-0 resize-y"></textarea>
-                            </div>
+                            <x-rich-editor name="content"
+                                           inputId="bc-discussion-comment-editor"
+                                           placeholder="Type your comment here..."
+                                           minHeight="135px"
+                                           :required="true" />
                             <div class="flex items-center gap-2">
                                 <button type="submit" class="px-4 py-1.5 rounded-full bg-[#199849] hover:bg-[#147a3a] text-white font-bold text-[13.5px] transition-colors cursor-pointer">
                                     Add this comment

@@ -266,88 +266,9 @@ html.bc-theme-dark .bc-needle-privacy-ribbon {
                         Describe why you moved the needle:
                     </label>
 
-                    <div class="rounded-[8px] border border-[#d6d2c9] bg-white overflow-hidden focus-within:border-[#1b6ac9]">
-                        <!-- Basecamp Crisp Monochrome SVG Toolbar (Matches media_1793328774075_b02b1ed0.png) -->
-                        <div class="px-3.5 py-2 border-b border-[#ece9e2] flex flex-wrap items-center justify-between gap-2 text-[#1d2d35]">
-                            <div class="flex flex-wrap items-center gap-3.5 text-[13.5px]">
-                                <!-- Image -->
-                                <button type="button" class="text-[#1d2d35] hover:opacity-70 cursor-pointer" title="Insert image">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                        <rect x="3" y="5" width="18" height="14" rx="2"/>
-                                        <circle cx="8.5" cy="10" r="1.5"/>
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 19"/>
-                                    </svg>
-                                </button>
-                                <!-- Paperclip -->
-                                <button type="button" class="text-[#1d2d35] hover:opacity-70 cursor-pointer" title="Attach file">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
-                                    </svg>
-                                </button>
-                                <span class="h-4 w-px bg-[#e5e2dc]"></span>
-                                <!-- B I S Tt Highlight -->
-                                <button type="button" class="font-extrabold hover:opacity-70 cursor-pointer">B</button>
-                                <button type="button" class="italic font-serif hover:opacity-70 cursor-pointer">I</button>
-                                <button type="button" class="line-through hover:opacity-70 cursor-pointer">S</button>
-                                <button type="button" class="font-semibold text-[13px] hover:opacity-70 cursor-pointer">Tt ▾</button>
-                                <button type="button" class="inline-flex items-center gap-0.5 text-[13px] hover:opacity-70 cursor-pointer" title="Highlight">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
-                                    </svg>
-                                    <span>▾</span>
-                                </button>
-                                <span class="h-4 w-px bg-[#e5e2dc]"></span>
-                                <!-- Link Quote Code Lists Table Indent Mic -->
-                                <button type="button" class="hover:opacity-70 cursor-pointer" title="Link">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                                    </svg>
-                                </button>
-                                <button type="button" class="font-serif font-extrabold text-[15px] leading-none hover:opacity-70 cursor-pointer" title="Quote">”</button>
-                                <button type="button" class="font-mono text-[12px] font-bold hover:opacity-70 cursor-pointer" title="Code">&lt;&gt;</button>
-                                <button type="button" class="hover:opacity-70 cursor-pointer" title="Bulleted list">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
-                                    </svg>
-                                </button>
-                                <button type="button" class="hover:opacity-70 cursor-pointer" title="Numbered list">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>
-                                    </svg>
-                                </button>
-                                <button type="button" class="hover:opacity-70 cursor-pointer" title="Table">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                        <rect x="3" y="4" width="18" height="16" rx="2"/>
-                                        <line x1="3" y1="10" x2="21" y2="10"/>
-                                        <line x1="3" y1="16" x2="21" y2="16"/>
-                                        <line x1="9" y1="4" x2="9" y2="20"/>
-                                        <line x1="15" y1="4" x2="15" y2="20"/>
-                                    </svg>
-                                </button>
-                                <button type="button" class="hover:opacity-70 cursor-pointer" title="Indent">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M9 12h11M9 18h11"/>
-                                    </svg>
-                                </button>
-                                <button type="button" class="hover:opacity-70 cursor-pointer" title="Record audio">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
-                                    </svg>
-                                </button>
-                            </div>
-                            <div class="flex items-center gap-3 text-[#8c8881]">
-                                <button type="button" class="hover:text-[#1d2d35] cursor-pointer" title="Undo">↶</button>
-                                <button type="button" class="hover:text-[#1d2d35] cursor-pointer" title="Redo">↷</button>
-                            </div>
-                        </div>
-
-                        <textarea name="notes"
-                                  rows="6"
-                                  placeholder="Add extra details about your changes..."
-                                  style="border:0 !important;box-shadow:none !important;"
-                                  class="w-full px-4 py-3 text-[15px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none focus:ring-0"></textarea>
-                    </div>
+                    <x-rich-editor name="notes"
+                                   placeholder="Add extra details about your changes..."
+                                   minHeight="140px" />
 
                     <!-- "When I post this, notify..." (Matches media_1793328774075_b02b1ed0.png) -->
                     <div class="mt-6">

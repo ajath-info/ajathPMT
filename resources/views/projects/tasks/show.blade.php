@@ -140,19 +140,23 @@
 
     $formattedNotes = '';
     if ($rawNotes !== '') {
-        $escaped = e($rawNotes);
-        if ($isDependencyItem) {
-            $formattedNotes = preg_replace(
-                '~^(https?://[^\s<]+)\s*(.*)$~is',
-                '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">$1</a> <strong class="font-bold">$2</strong>',
-                $escaped
-            );
+        if (\App\Support\RichText::isHtml($rawNotes)) {
+            $formattedNotes = \App\Support\RichText::render($rawNotes);
         } else {
-            $formattedNotes = preg_replace(
-                '~(https?://[^\s<]+)~i',
-                '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">$1</a>',
-                $escaped
-            );
+            $escaped = e($rawNotes);
+            if ($isDependencyItem) {
+                $formattedNotes = preg_replace(
+                    '~^(https?://[^\s<]+)\s*(.*)$~is',
+                    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">$1</a> <strong class="font-bold">$2</strong>',
+                    $escaped
+                );
+            } else {
+                $formattedNotes = preg_replace(
+                    '~(https?://[^\s<]+)~i',
+                    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">$1</a>',
+                    $escaped
+                );
+            }
         }
     }
 
@@ -742,17 +746,21 @@ html.bc-theme-dark .bc-completed-pill {
                             : strtoupper(substr($cName, 0, 2));
                         $cAvatar = $resolveAvatarFor($cAuthor, $cName);
 
-                        $cEscaped = e($comment->content);
-                        $cFormatted = preg_replace(
-                            '~(https?://[^\s<]+)~i',
-                            '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
-                            $cEscaped
-                        );
-                        $cFormatted = preg_replace(
-                            '~([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})~',
-                            '<a href="mailto:$1" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
-                            $cFormatted
-                        );
+                        if (\App\Support\RichText::isHtml($comment->content)) {
+                            $cFormatted = \App\Support\RichText::render($comment->content);
+                        } else {
+                            $cEscaped = e($comment->content);
+                            $cFormatted = preg_replace(
+                                '~(https?://[^\s<]+)~i',
+                                '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
+                                $cEscaped
+                            );
+                            $cFormatted = preg_replace(
+                                '~([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})~',
+                                '<a href="mailto:$1" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
+                                $cFormatted
+                            );
+                        }
                     @endphp
                     <div class="flex items-start gap-3.5 pb-2">
                         <!-- Left 42px Circular Avatar -->
@@ -901,14 +909,13 @@ html.bc-theme-dark .bc-completed-pill {
                          alt="{{ $user->name }}"
                          class="w-[42px] h-[42px] rounded-full object-cover shrink-0 mt-0.5">
 
-                    <form action="{{ route('projects.tasks.comments.store', [$project->id, $task->id]) }}" method="POST" class="flex-1 space-y-3">
+                    <form action="{{ route('projects.tasks.comments.store', [$project->id, $task->id]) }}" method="POST" class="flex-1 min-w-0 space-y-3">
                         @csrf
-                        <textarea id="todo-comment-textarea"
-                                  name="content"
-                                  rows="2"
-                                  required
-                                  placeholder="Add a comment or upload a file..."
-                                  class="w-full px-4 py-2.5 bg-white border border-[#d8d4cc] rounded-[8px] text-[14.5px] text-[#1d2d35] focus:outline-none focus:border-[#1b6ac9]"></textarea>
+                        <x-rich-editor name="content"
+                                       inputId="todo-comment-textarea"
+                                       placeholder="Add a comment or upload a file..."
+                                       minHeight="110px"
+                                       :required="true" />
                         <div>
                             <button type="submit" class="px-4 py-1.5 bg-[#199849] hover:bg-[#127337] text-white font-bold rounded-full text-[13px] transition-colors cursor-pointer">
                                 Add this comment

@@ -809,54 +809,12 @@ html.bc-theme-dark .bc-client-switch-on {
                                 Add an optional welcome message
                             </h3>
 
-                            <!-- Rich Text Editor Box -->
-                            <div class="rounded-[8px] border border-[#d8d4cc] bg-white overflow-hidden">
-                                <!-- Formatting Toolbar -->
-                                <div class="px-3 py-2 border-b border-[#ece9e2] flex items-center justify-between text-[#1d2d35] select-none">
-                                    <div class="flex flex-wrap items-center gap-2.5 text-[13.5px]">
-                                        <button type="button" class="font-extrabold hover:opacity-75 cursor-pointer" title="Bold">B</button>
-                                        <button type="button" class="italic font-serif hover:opacity-75 cursor-pointer" title="Italic">I</button>
-                                        <button type="button" class="line-through font-semibold hover:opacity-75 cursor-pointer" title="Strikethrough">S</button>
-                                        <button type="button" class="inline-flex items-center gap-0.5 font-bold text-[12.5px] hover:opacity-75 cursor-pointer" title="Heading">
-                                            <span>Tt</span>
-                                            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                                        </button>
-                                        <button type="button" class="inline-flex items-center gap-0.5 hover:opacity-75 cursor-pointer" title="Color">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/>
-                                            </svg>
-                                            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                                        </button>
-                                        <button type="button" class="hover:opacity-75 cursor-pointer" title="Link">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
-                                            </svg>
-                                        </button>
-                                        <button type="button" class="font-serif font-black text-[15px] leading-none hover:opacity-75 cursor-pointer" title="Quote">&rdquo;</button>
-                                        <button type="button" class="font-mono text-[11.5px] font-bold hover:opacity-75 cursor-pointer" title="Code">&lt;&gt;</button>
-                                        <button type="button" class="hover:opacity-75 cursor-pointer" title="Bulleted list">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
-                                            </svg>
-                                        </button>
-                                        <button type="button" class="hover:opacity-75 cursor-pointer" title="Numbered list">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>
-                                            </svg>
-                                        </button>
-                                    </div>
-                                    <button type="button" class="text-[#1d2d35] hover:opacity-75 cursor-pointer">
-                                        <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                                            <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
-                                        </svg>
-                                    </button>
-                                </div>
-
-                                <!-- Welcome Message Textarea -->
-                                <textarea x-model="welcomeMessage"
-                                          rows="4"
-                                          class="w-full p-3.5 text-[14px] text-[#1d2d35] leading-relaxed border-0 focus:outline-none focus:ring-0 resize-none"></textarea>
-                            </div>
+                            <!-- Working Basecamp Rich Text Editor Box -->
+                            <x-rich-editor name="welcome_message"
+                                           placeholder="Add an optional welcome message..."
+                                           minHeight="115px"
+                                           :media="false"
+                                           onChange="welcomeMessage = $event.detail.value" />
 
                             <!-- What happens next? Paragraph -->
                             <p class="mt-4 text-[13.5px] text-[#1d2d35] leading-[1.45]">

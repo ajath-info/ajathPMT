@@ -548,72 +548,21 @@ window.bcTodoForm = function () {
                                     </div>
                                 </div>
 
-                                <!-- 4. Notes (Rich Text Box matching media_1793346448256_2c099007.jpg 1:1) -->
+                                <!-- 4. Notes (Working Basecamp 5 WYSIWYG Rich Text Box) -->
                                 <div class="flex items-start gap-3">
                                     <label class="w-[92px] text-right font-bold text-[#1d2d35] flex-shrink-0 pt-0.5">Notes</label>
-                                    <div class="flex-1">
+                                    <div class="flex-1 min-w-0">
                                         <div x-show="!notesExpanded"
-                                             @click="notesExpanded = true; $nextTick(() => $refs.todoNotesArea && $refs.todoNotesArea.focus())"
+                                             @click="notesExpanded = true; $nextTick(() => { const el = document.getElementById('bc-todo-notes-editor'); if (el) el.focus(); })"
                                              class="text-[13.5px] text-[#8c8881] cursor-text py-0.5 hover:text-[#1d2d35]">
                                             Add extra details or attach a file...
                                         </div>
-                                        <div x-show="notesExpanded" x-cloak class="rounded-[8px] border border-[#e5e2dc] bg-white overflow-hidden">
-                                            <!-- Basecamp 15-Icon Formatting Toolbar + Right Undo/Redo -->
-                                            <div class="px-2.5 py-1.5 border-b border-[#ece9e2] flex items-center justify-between gap-1 flex-wrap text-[#1d2d35]">
-                                                <div class="flex items-center gap-0.5 flex-wrap">
-                                                    <button type="button" class="p-1.5 rounded hover:bg-[#f5f3ef] cursor-pointer" title="Insert image">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-                                                    </button>
-                                                    <button type="button" class="p-1.5 rounded hover:bg-[#f5f3ef] cursor-pointer" title="Attach a file">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
-                                                    </button>
-                                                    <span class="w-[1px] h-4 bg-[#e5e2dc] mx-1"></span>
-                                                    <button type="button" class="px-2 py-1 rounded hover:bg-[#f5f3ef] font-extrabold text-[13.5px] cursor-pointer" title="Bold">B</button>
-                                                    <button type="button" class="px-2 py-1 rounded hover:bg-[#f5f3ef] italic font-serif text-[14px] cursor-pointer" title="Italic">I</button>
-                                                    <button type="button" class="px-2 py-1 rounded hover:bg-[#f5f3ef] line-through text-[13.5px] cursor-pointer" title="Strikethrough">S</button>
-                                                    <button type="button" class="px-1.5 py-1 rounded hover:bg-[#f5f3ef] text-[12.5px] font-bold inline-flex items-center gap-0.5 cursor-pointer" title="Heading">Tt <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"/></svg></button>
-                                                    <button type="button" class="px-1.5 py-1 rounded hover:bg-[#f5f3ef] inline-flex items-center gap-0.5 cursor-pointer" title="Color">
-                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg>
-                                                        <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"/></svg>
-                                                    </button>
-                                                    <span class="w-[1px] h-4 bg-[#e5e2dc] mx-1"></span>
-                                                    <button type="button" class="p-1.5 rounded hover:bg-[#f5f3ef] cursor-pointer" title="Link">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
-                                                    </button>
-                                                    <button type="button" class="px-2 py-1 rounded hover:bg-[#f5f3ef] font-serif font-bold text-[15px] cursor-pointer" title="Quote">”</button>
-                                                    <button type="button" class="px-1.5 py-1 rounded hover:bg-[#f5f3ef] font-mono text-[12px] font-bold cursor-pointer" title="Code">&lt;&gt;</button>
-                                                    <button type="button" class="p-1.5 rounded hover:bg-[#f5f3ef] cursor-pointer" title="Bulleted list">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                                                    </button>
-                                                    <button type="button" class="p-1.5 rounded hover:bg-[#f5f3ef] cursor-pointer" title="Numbered list">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
-                                                    </button>
-                                                    <button type="button" class="p-1.5 rounded hover:bg-[#f5f3ef] cursor-pointer" title="Table">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
-                                                    </button>
-                                                    <button type="button" class="p-1.5 rounded hover:bg-[#f5f3ef] cursor-pointer" title="Divider">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="16" x2="16" y2="16"/></svg>
-                                                    </button>
-                                                    <button type="button" class="p-1.5 rounded hover:bg-[#f5f3ef] cursor-pointer" title="Record audio clip">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                                                    </button>
-                                                </div>
-                                                <div class="flex items-center gap-1 text-[#b5b1a8]">
-                                                    <button type="button" class="p-1 hover:text-[#6d6a65] cursor-pointer" title="Undo">
-                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/></svg>
-                                                    </button>
-                                                    <button type="button" class="p-1 hover:text-[#6d6a65] cursor-pointer" title="Redo">
-                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 019-9 9 9 0 016 2.3l3 2.7"/></svg>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                            <textarea name="description"
-                                                      x-ref="todoNotesArea"
-                                                      x-model="notesText"
-                                                      rows="5"
-                                                      placeholder="Add extra details or attach a file..."
-                                                      style="background:transparent !important;border:0 !important;box-shadow:none !important;"
-                                                      class="w-full px-3.5 py-3 text-[14px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none focus:ring-0 resize-y"></textarea>
+                                        <div x-show="notesExpanded" x-cloak>
+                                            <x-rich-editor name="description"
+                                                           inputId="bc-todo-notes-editor"
+                                                           placeholder="Add extra details or attach a file..."
+                                                           minHeight="110px"
+                                                           onChange="notesText = $event.detail.value" />
                                         </div>
                                     </div>
                                 </div>
