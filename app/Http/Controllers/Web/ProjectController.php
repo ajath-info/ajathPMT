@@ -2691,7 +2691,7 @@ class ProjectController extends Controller
             ];
         }
 
-        $initialTab = (request()->is('*/client_users/*') || request('tab') === 'clients') ? 'clients' : 'team';
+        $initialTab = (request()->is('*/people/clients') || request()->is('*/client_users/*') || request('tab') === 'clients') ? 'clients' : 'team';
 
         return view('projects.people', compact(
             'project',

@@ -14,6 +14,7 @@ class Discussion extends Model
         'category',
         'board_name',
         'title',
+        'slug',
         'content',
         'author_id',
         'is_pinned',
@@ -25,6 +26,15 @@ class Discussion extends Model
         'is_pinned' => 'boolean',
         'is_client_visible' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Discussion $disc) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('discussions', 'slug') && !\App\Support\Slugger::isValidSlug($disc->slug)) {
+                $disc->slug = \App\Support\Slugger::uniqueFor('discussions', $disc->title, 'message', null, ['project_id' => $disc->project_id]);
+            }
+        });
+    }
 
     public function project()
     {

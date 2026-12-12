@@ -526,19 +526,21 @@ class MyStuffController extends Controller
 
         $paginatedActivities = $activityQuery->paginate(12)->withQueryString();
 
-        $badgeForUser = function ($name) {
+        $hqDocsUrl = route('projects.docs', 4);
+        $tenderDocsUrl = route('projects.docs', 29);
+        $badgeForUser = function ($name) use ($hqDocsUrl, $tenderDocsUrl) {
             $name = trim($name);
-            if (stripos($name, 'Gaurav') !== false) return (object)['id' => 28, 'firstName' => 'Gaurav', 'name' => 'Gaurav Khulbey', 'initials' => 'GK', 'bg' => 'bg-[#9333ea]', 'roleBadge' => '', 'jobTitle' => 'Cybersecurity Expert at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
-            if (stripos($name, 'Pawandeep') !== false) return (object)['id' => 45, 'firstName' => 'Pawandeep', 'name' => 'Pawandeep Kaur', 'initials' => 'PK', 'bg' => 'bg-[#059669]', 'roleBadge' => 'Admin', 'jobTitle' => 'Manager at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/29/docs'];
-            if (stripos($name, 'Harshvardhan') !== false) return (object)['id' => 32, 'firstName' => 'Harshvardhan', 'name' => 'Harshvardhan Singh', 'initials' => 'HK', 'bg' => 'bg-[#c026d3]', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => '/uploads/avatars/47630095.png', 'docsUrl' => '/projects/4/docs'];
-            if (stripos($name, 'Rajesh') !== false) return (object)['id' => 46, 'firstName' => 'Rajesh', 'name' => 'Rajesh Kumar', 'initials' => 'RK', 'bg' => 'bg-[#db2777]', 'roleBadge' => 'Admin', 'jobTitle' => 'Project Lead at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
-            if (stripos($name, 'Shachish') !== false) return (object)['id' => 60, 'firstName' => 'Shachish', 'name' => 'Shachish Sneh', 'initials' => 'SS', 'bg' => 'bg-[#4f46e5]', 'roleBadge' => 'Admin', 'jobTitle' => 'Solution Architect & Technology Master at Ajath Infotech Pvt Ltd', 'location' => 'New Delhi', 'bio' => 'Pain is temporary Pride is forever', 'avatar' => '/uploads/avatars/25036340.png', 'docsUrl' => '/projects/4/docs'];
-            if (stripos($name, 'Shiv Narayan') !== false) return (object)['id' => 62, 'firstName' => 'Shiv', 'name' => 'Shiv Narayan', 'initials' => 'SN', 'bg' => 'bg-[#7c3aed]', 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
-            if (stripos($name, 'Ajath') !== false) return (object)['id' => 5, 'firstName' => 'Ajath', 'name' => 'Ajath Infotech', 'initials' => 'AI', 'bg' => 'bg-[#0d9488]', 'roleBadge' => 'Admin', 'jobTitle' => 'Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
-            if (stripos($name, 'Manjot') !== false) return (object)['id' => 1, 'isSelf' => true, 'firstName' => 'Manjot', 'name' => 'Manjot Singh', 'initials' => 'M', 'bg' => 'bg-[#1d4ed8]', 'roleBadge' => 'Owner', 'jobTitle' => 'Global VP & Partner at Ajath Infotech Pvt Ltd', 'avatar' => '/uploads/avatars/22369668.png', 'docsUrl' => '/projects/4/docs'];
+            if (stripos($name, 'Gaurav') !== false) return (object)['id' => 28, 'slug' => \App\Support\Slugger::userSlug(28), 'firstName' => 'Gaurav', 'name' => 'Gaurav Khulbey', 'initials' => 'GK', 'bg' => 'bg-[#9333ea]', 'roleBadge' => '', 'jobTitle' => 'Cybersecurity Expert at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $hqDocsUrl];
+            if (stripos($name, 'Pawandeep') !== false) return (object)['id' => 45, 'slug' => \App\Support\Slugger::userSlug(45), 'firstName' => 'Pawandeep', 'name' => 'Pawandeep Kaur', 'initials' => 'PK', 'bg' => 'bg-[#059669]', 'roleBadge' => 'Admin', 'jobTitle' => 'Manager at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $tenderDocsUrl];
+            if (stripos($name, 'Harshvardhan') !== false) return (object)['id' => 32, 'slug' => \App\Support\Slugger::userSlug(32), 'firstName' => 'Harshvardhan', 'name' => 'Harshvardhan Singh', 'initials' => 'HK', 'bg' => 'bg-[#c026d3]', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => '/uploads/avatars/47630095.png', 'docsUrl' => $hqDocsUrl];
+            if (stripos($name, 'Rajesh') !== false) return (object)['id' => 46, 'slug' => \App\Support\Slugger::userSlug(46), 'firstName' => 'Rajesh', 'name' => 'Rajesh Kumar', 'initials' => 'RK', 'bg' => 'bg-[#db2777]', 'roleBadge' => 'Admin', 'jobTitle' => 'Project Lead at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $hqDocsUrl];
+            if (stripos($name, 'Shachish') !== false) return (object)['id' => 60, 'slug' => \App\Support\Slugger::userSlug(60), 'firstName' => 'Shachish', 'name' => 'Shachish Sneh', 'initials' => 'SS', 'bg' => 'bg-[#4f46e5]', 'roleBadge' => 'Admin', 'jobTitle' => 'Solution Architect & Technology Master at Ajath Infotech Pvt Ltd', 'location' => 'New Delhi', 'bio' => 'Pain is temporary Pride is forever', 'avatar' => '/uploads/avatars/25036340.png', 'docsUrl' => $hqDocsUrl];
+            if (stripos($name, 'Shiv Narayan') !== false) return (object)['id' => 62, 'slug' => \App\Support\Slugger::userSlug(62), 'firstName' => 'Shiv', 'name' => 'Shiv Narayan', 'initials' => 'SN', 'bg' => 'bg-[#7c3aed]', 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $hqDocsUrl];
+            if (stripos($name, 'Ajath') !== false) return (object)['id' => 5, 'slug' => \App\Support\Slugger::userSlug(5), 'firstName' => 'Ajath', 'name' => 'Ajath Infotech', 'initials' => 'AI', 'bg' => 'bg-[#0d9488]', 'roleBadge' => 'Admin', 'jobTitle' => 'Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $hqDocsUrl];
+            if (stripos($name, 'Manjot') !== false) return (object)['id' => 1, 'slug' => \App\Support\Slugger::userSlug(1), 'isSelf' => true, 'firstName' => 'Manjot', 'name' => 'Manjot Singh', 'initials' => 'M', 'bg' => 'bg-[#1d4ed8]', 'roleBadge' => 'Owner', 'jobTitle' => 'Global VP & Partner at Ajath Infotech Pvt Ltd', 'avatar' => '/uploads/avatars/22369668.png', 'docsUrl' => $hqDocsUrl];
             $parts = explode(' ', $name);
             $in = strtoupper(substr($parts[0], 0, 1) . (isset($parts[1]) ? substr($parts[1], 0, 1) : ''));
-            return (object)['id' => 45, 'firstName' => $parts[0] ?: 'Member', 'name' => $name ?: 'Team Member', 'initials' => $in ?: 'TM', 'bg' => 'bg-[#2563eb]', 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
+            return (object)['id' => 45, 'slug' => \App\Support\Slugger::userSlug(45), 'firstName' => $parts[0] ?: 'Member', 'name' => $name ?: 'Team Member', 'initials' => $in ?: 'TM', 'bg' => 'bg-[#2563eb]', 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $hqDocsUrl];
         };
 
         $timelineItems = collect($paginatedActivities->items())->map(function ($d) use ($badgeForUser) {
@@ -1294,6 +1296,7 @@ class MyStuffController extends Controller
 
         return response()->json([
             'id' => (int) $targetUser->id,
+            'slug' => \App\Support\Slugger::userSlug($targetUser),
             'name' => $targetUser->name,
             'initials' => $initials,
             'bg' => $palette[$targetUser->id % count($palette)],
@@ -1525,11 +1528,11 @@ class MyStuffController extends Controller
         }
 
         if (str_contains($lower, 'merge')) {
-            $reply = 'To merge duplicate accounts or transfer someone’s work: go to Adminland → Merge people (/account/person_merges), select the account to merge from in Step 1, and choose the destination person in Step 2.';
+            $reply = 'To merge duplicate accounts or transfer someone’s work: go to Adminland → Merge people (/account/person-merges), select the account to merge from in Step 1, and choose the destination person in Step 2.';
         } elseif (str_contains($lower, 'tool') || str_contains($lower, 'rename')) {
-            $reply = 'To rename default project tools (To-dos, Card Table, Message Board, Docs & Files, Schedule, Campfire, Check-ins), go to Adminland → Rename project tools (/account/custom_tool_names).';
+            $reply = 'To rename default project tools (To-dos, Card Table, Message Board, Docs & Files, Schedule, Campfire, Check-ins), go to Adminland → Rename project tools (/account/custom-tool-names).';
         } elseif (str_contains($lower, '2fa') || str_contains($lower, 'two-factor') || str_contains($lower, 'password') || str_contains($lower, 'login') || str_contains($lower, 'google')) {
-            $reply = 'To set up Two-Factor Authentication (2FA), switch to Google login, or change your password, open Account & Settings → Profile, password, 2FA (/my/profile?edit=1) and click "Set up 2FA or change your login info here" (/identity/login_option).';
+            $reply = 'To set up Two-Factor Authentication (2FA), switch to Google login, or change your password, open Account & Settings → Profile, password, 2FA (/my/profile) and click "Set up 2FA or change your login info here" (/identity/login-option).';
         } elseif (str_contains($lower, 'dark') || str_contains($lower, 'theme') || str_contains($lower, 'light') || str_contains($lower, 'appearance')) {
             $reply = 'To switch between Always light, Always dark, or Same as OS theme, open Account & Settings (/my/settings) → Preferences (?preferences=1) and select your preferred Appearance.';
         } elseif (str_contains($lower, 'out of office') || str_contains($lower, 'ooo') || str_contains($lower, 'vacation') || str_contains($lower, 'holiday')) {
@@ -1561,15 +1564,15 @@ class MyStuffController extends Controller
         } elseif (str_contains($lower, 'event') || str_contains($lower, 'calendar') || str_contains($lower, 'schedule')) {
             $reply = 'Open My Events (/my/events) in the bottom bar or click Calendar in the top Basecamp menu to view upcoming project milestones, deadlines, and scheduled events.';
         } elseif (str_contains($lower, 'activity') || str_contains($lower, 'report')) {
-            $reply = 'Visit My Activity (/my/activity) in the bottom bar for your personal timeline, or click Activity in the top Basecamp dropdown (/my/activity?scope=all) to see real-time updates across all projects and team members.';
+            $reply = 'Visit My Activity (/my/activity) in the bottom bar for your personal timeline, or click Activity in the top Basecamp dropdown (/activity/all) to see real-time updates across all projects and team members.';
         } elseif (str_contains($lower, 'ping') || str_contains($lower, 'message') || str_contains($lower, 'chat')) {
             $reply = 'Click "Pings + New for you" in the top-right corner to open your private Pings drawer, message any teammate directly, or share PDF documents inline.';
         } elseif (str_contains($lower, 'adminland') || str_contains($lower, 'admin') || str_contains($lower, 'owner')) {
-            $reply = 'Open Adminland (/adminland) from the Home screen or Account & Settings to manage people, administrators, user groups (/account/user_groups), companies (/account/companies), templates, and data imports/exports.';
+            $reply = 'Open Adminland (/adminland) from the Home screen or Account & Settings to manage people, administrators, user groups (/account/user-groups), companies (/account/companies), templates, and data imports/exports.';
         } else {
             $activeCount = Project::where('organization_id', $orgId)->where('status', 'ACTIVE')->count();
             $userCount = User::count();
-            $reply = "I’m here to help with anything on workspace.ajath.com ({$activeCount} active projects, {$userCount} team members)! You can ask me how to: • Merge people (/account/person_merges) • Invite clients or coworkers (/account/enrollments/new) • Rename project tools (/account/custom_tool_names) • Set up 2FA or change password (/identity/login_option) • Toggle Dark Mode or Out of Office (/my/settings).";
+            $reply = "I’m here to help with anything on workspace.ajath.com ({$activeCount} active projects, {$userCount} team members)! You can ask me how to: • Merge people (/account/person-merges) • Invite clients or coworkers (/account/enrollments/new) • Rename project tools (/account/custom-tool-names) • Set up 2FA or change password (/identity/login-option) • Toggle Dark Mode or Out of Office (/my/settings).";
         }
 
         return response()->json(['reply' => $reply]);

@@ -14,6 +14,7 @@ class Task extends Model
         'list_name',
         'board_name',
         'title',
+        'slug',
         'description',
         'status',
         'priority',
@@ -31,6 +32,15 @@ class Task extends Model
         'due_date' => 'date',
         'is_client_visible' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Task $task) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('tasks', 'slug') && !\App\Support\Slugger::isValidSlug($task->slug)) {
+                $task->slug = \App\Support\Slugger::uniqueFor('tasks', $task->title, 'todo', null, ['project_id' => $task->project_id]);
+            }
+        });
+    }
 
     public function project()
     {

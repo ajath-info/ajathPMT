@@ -13,6 +13,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name',
+        'slug',
         'email',
         'password',
         'avatar_url',
@@ -35,6 +36,16 @@ class User extends Authenticatable
             'password' => 'hashed',
             'notification_prefs' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'slug') && !\App\Support\Slugger::isValidSlug($user->slug)) {
+                $src = trim((string) $user->name) ?: explode('@', (string) $user->email)[0];
+                $user->slug = \App\Support\Slugger::uniqueFor('users', $src, 'member');
+            }
+        });
     }
 
     public function getNotificationPrefs(): array

@@ -58,7 +58,7 @@
 @endphp
 
 <script>
-window.bcScheduleApp = function (projectId, initialEvents, todayIso, todayLabel) {
+window.bcScheduleApp = function (projectSlug, initialEvents, todayIso, todayLabel) {
     function buildWeeks(offsetWeeks) {
         const base = new Date(todayIso + 'T12:00:00');
         const dow = (base.getDay() + 6) % 7; // Monday = 0
@@ -205,7 +205,7 @@ window.bcScheduleApp = function (projectId, initialEvents, todayIso, todayLabel)
             };
             try {
                 const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
-                const res = await fetch('/projects/' + projectId + '/schedule', {
+                const res = await fetch('/projects/' + projectSlug + '/schedule', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -245,7 +245,7 @@ window.bcScheduleApp = function (projectId, initialEvents, todayIso, todayLabel)
             if (!ev || !ev.db_id) return;
             this.events = this.events.filter(x => x.id !== ev.id);
             const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
-            fetch('/projects/' + projectId + '/schedule/' + ev.db_id, {
+            fetch('/projects/' + projectSlug + '/schedule/' + ev.db_id, {
                 method: 'DELETE',
                 headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
             }).catch(() => {});
@@ -255,7 +255,7 @@ window.bcScheduleApp = function (projectId, initialEvents, todayIso, todayLabel)
 </script>
 
 <div class="w-full sm:w-[78vw] max-w-[1040px] mx-auto font-sans text-[#1d2d35] pb-16"
-     x-data="bcScheduleApp({{ $project->id }}, {{ json_encode($dbEvents) }}, '{{ $todayIso }}', '{{ $todayLabel }}')">
+     x-data="bcScheduleApp('{{ \App\Support\Slugger::projectSlug($project) }}', {{ json_encode($dbEvents) }}, '{{ $todayIso }}', '{{ $todayLabel }}')">
 
     <!-- Basecamp White Paper Sheet -->
     <div class="bg-white rounded-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] overflow-hidden min-h-[760px]">

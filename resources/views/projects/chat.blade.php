@@ -128,7 +128,7 @@
          deleteChatMessage(msgId) {
              this.openMsgMenuId = null;
              this.deletedMsgIds.push(msgId);
-             fetch('/projects/{{ $project->id }}/chat/' + msgId, {
+             fetch('/projects/{{ \App\Support\Slugger::projectSlug($project) }}/chat/' + msgId, {
                  method: 'DELETE',
                  headers: {
                      'X-CSRF-TOKEN': '{{ csrf_token() }}',

@@ -34,7 +34,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
     showAllProjects: false,
     isAnimating: false,
     animTimer: null,
-    toggleProjectStar(projectId, event) {
+    toggleProjectStar(projectId, event, projectSlug = null) {
         const btn = event.currentTarget;
         const svg = btn ? btn.querySelector('svg') : null;
         if (svg) {
@@ -47,7 +47,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                 svg.classList.add('text-[#f5b642]', 'fill-[#f5b642]');
             }
         }
-        fetch('/projects/' + projectId + '/toggle-pin', {
+        fetch('/projects/' + (projectSlug || projectId) + '/toggle-pin', {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
@@ -69,10 +69,10 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
         gray:   'bc-card-theme-gray'
     },
     cardColors: {},
-    setProjectColor(projectId, theme) {
+    setProjectColor(projectId, theme, projectSlug = null) {
         this.cardColors[projectId] = theme;
         this.colorMenuProjectId = null;
-        fetch('/projects/' + projectId + '/color', {
+        fetch('/projects/' + (projectSlug || projectId) + '/color', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -357,7 +357,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                                  class="absolute bottom-6 right-1 bg-white rounded-[8px] border border-[#dcd8d0] shadow-lg p-2 flex items-center gap-1.5 z-30">
                                 @foreach($colorSwatchMap as $cKey => $cHex)
                                     <button type="button"
-                                            @click.stop="setProjectColor({{ $proj->id }}, '{{ $cKey }}')"
+                                            @click.stop="setProjectColor({{ $proj->id }}, '{{ $cKey }}', '{{ \App\Support\Slugger::projectSlug($proj) }}')"
                                             style="background-color: {{ $cHex }};"
                                             :class="(cardColors[{{ $proj->id }}] || '{{ $initColor }}') === '{{ $cKey }}' ? 'ring-2 ring-[#1b6ac9] ring-offset-1' : ''"
                                             class="w-4 h-4 rounded-full border border-[#cbd5e1] hover:scale-110 transition-transform cursor-pointer"
@@ -375,7 +375,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
 
                                 <!-- Star button -->
                                 <button type="button" 
-                                        @click.prevent.stop="toggleProjectStar({{ $proj->id }}, $event)" 
+                                        @click.prevent.stop="toggleProjectStar({{ $proj->id }}, $event, '{{ \App\Support\Slugger::projectSlug($proj) }}')" 
                                         class="flex-shrink-0 p-0.5 hover:scale-110 transition-transform cursor-pointer focus:outline-none -mt-0.5 -mr-0.5"
                                         title="Bookmark project">
                                     <svg class="w-[18px] h-[18px] transition-colors {{ ($proj->display_starred ?? $proj->is_pinned) ? 'text-[#f5b642] fill-[#f5b642]' : 'text-slate-300 fill-transparent hover:text-[#f5b642]' }}" 

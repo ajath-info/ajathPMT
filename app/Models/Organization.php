@@ -22,6 +22,15 @@ class Organization extends Model
         'settings' => 'array',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (Organization $org) {
+            if (!\App\Support\Slugger::isValidSlug($org->slug)) {
+                $org->slug = \App\Support\Slugger::uniqueFor('organizations', $org->name, 'workspace');
+            }
+        });
+    }
+
     public function owner()
     {
         return $this->belongsTo(User::class, 'owner_id');

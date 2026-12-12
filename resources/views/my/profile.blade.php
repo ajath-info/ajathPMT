@@ -147,7 +147,7 @@
                 <div class="pt-1 text-[13.5px] leading-relaxed">
                     <div class="font-bold text-[#1d2d35]">Login info</div>
                     <div class="text-[#1d2d35]">You log in with a password.</div>
-                    <a href="{{ route('my.login_option', ['current_user_id' => $user->id]) }}" class="text-[#1b6ac9] underline hover:opacity-80">
+                    <a href="{{ route('my.login_option') }}" class="text-[#1b6ac9] underline hover:opacity-80">
                         Set up 2FA or change your login info here.
                     </a>
                 </div>

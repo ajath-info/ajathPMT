@@ -553,18 +553,18 @@ class AdminlandController extends Controller
         $org = Organization::findOrFail($orgId);
         $initialTab = $request->query('tab', 'project');
         $initialView = 'list';
-        if ($request->is('template_library/todolists/new')) {
+        if ($request->is('template-library/todolists/new') || $request->is('template_library/todolists/new')) {
             $initialTab = 'todolists';
             $initialView = 'new_todolist';
-        } elseif ($request->is('template_library/card_tables/new')) {
+        } elseif ($request->is('template-library/card-tables/new') || $request->is('template_library/card_tables/new')) {
             $initialTab = 'card_tables';
             $initialView = 'new_card_table';
         } elseif ($request->is('templates/new')) {
             $initialTab = 'project';
             $initialView = 'new_project';
-        } elseif ($request->is('template_library/todolists')) {
+        } elseif ($request->is('template-library/todolists') || $request->is('template_library/todolists')) {
             $initialTab = 'todolists';
-        } elseif ($request->is('template_library/card_tables')) {
+        } elseif ($request->is('template-library/card-tables') || $request->is('template_library/card_tables')) {
             $initialTab = 'card_tables';
         }
 

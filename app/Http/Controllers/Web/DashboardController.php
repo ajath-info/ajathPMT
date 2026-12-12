@@ -122,41 +122,50 @@ class DashboardController extends Controller
         $initialProjectCount = 20;
 
         // Helper to format user badge matching Basecamp screenshot
-        $badgeForUser = function ($name, $avatar = null) {
+        $defaultDocsUrl = $projects->first() ? route('projects.docs', $projects->first()) : route('projects.index');
+        $cleanDocsUrl = function (int $pid) use ($defaultDocsUrl): string {
+            $slug = \App\Support\Slugger::projectSlug($pid);
+            return \App\Support\Slugger::isValidSlug($slug) ? route('projects.docs', $slug) : $defaultDocsUrl;
+        };
+        $cleanUserSlug = function (int $uid, string $fallbackName): string {
+            $slug = \App\Support\Slugger::userSlug($uid);
+            return \App\Support\Slugger::isValidSlug($slug) ? $slug : \App\Support\Slugger::clean($fallbackName, 'member');
+        };
+        $badgeForUser = function ($name, $avatar = null) use ($cleanDocsUrl, $cleanUserSlug) {
             $name = trim($name);
             if (stripos($name, 'Dr. Muaad') !== false) {
-                return (object)['id' => 43, 'firstName' => 'Dr. Muaad', 'initials' => 'DMP', 'bg' => 'bg-[#1e293b]', 'text' => 'text-white', 'name' => 'Dr. Muaad Alahmadi', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => '/projects/8/docs'];
+                return (object)['id' => 43, 'slug' => $cleanUserSlug(43, 'Dr. Muaad Alahmadi'), 'firstName' => 'Dr. Muaad', 'initials' => 'DMP', 'bg' => 'bg-[#1e293b]', 'text' => 'text-white', 'name' => 'Dr. Muaad Alahmadi', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => $cleanDocsUrl(8)];
             }
             if (stripos($name, 'Doug Morneau') !== false) {
-                return (object)['id' => 23, 'firstName' => 'Doug', 'initials' => 'DMON', 'bg' => 'bg-[#ea580c]', 'text' => 'text-white', 'name' => 'Doug Morneau', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 23, 'slug' => $cleanUserSlug(23, 'Doug Morneau'), 'firstName' => 'Doug', 'initials' => 'DMON', 'bg' => 'bg-[#ea580c]', 'text' => 'text-white', 'name' => 'Doug Morneau', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => $cleanDocsUrl(4)];
             }
             if (stripos($name, 'Pawandeep') !== false) {
-                return (object)['id' => 45, 'firstName' => 'Pawandeep', 'initials' => 'PK', 'bg' => 'bg-[#00897b]', 'text' => 'text-white', 'name' => 'Pawandeep Kaur', 'roleBadge' => 'Admin', 'jobTitle' => 'Manager at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/29/docs'];
+                return (object)['id' => 45, 'slug' => $cleanUserSlug(45, 'Pawandeep Kaur'), 'firstName' => 'Pawandeep', 'initials' => 'PK', 'bg' => 'bg-[#00897b]', 'text' => 'text-white', 'name' => 'Pawandeep Kaur', 'roleBadge' => 'Admin', 'jobTitle' => 'Manager at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $cleanDocsUrl(29)];
             }
             if (stripos($name, 'Gaurav') !== false) {
-                return (object)['id' => 28, 'firstName' => 'Gaurav', 'initials' => 'GK', 'bg' => 'bg-[#9333ea]', 'text' => 'text-white', 'name' => 'Gaurav Khulbey', 'roleBadge' => '', 'jobTitle' => 'Cybersecurity Expert at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 28, 'slug' => $cleanUserSlug(28, 'Gaurav Khulbey'), 'firstName' => 'Gaurav', 'initials' => 'GK', 'bg' => 'bg-[#9333ea]', 'text' => 'text-white', 'name' => 'Gaurav Khulbey', 'roleBadge' => '', 'jobTitle' => 'Cybersecurity Expert at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $cleanDocsUrl(4)];
             }
             if (stripos($name, 'Harshvardhan') !== false) {
-                return (object)['id' => 32, 'firstName' => 'Harshvardhan', 'initials' => 'HK', 'bg' => 'bg-[#c026d3]', 'text' => 'text-white', 'name' => 'Harshvardhan Singh', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => '/uploads/avatars/47630095.png', 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 32, 'slug' => $cleanUserSlug(32, 'Harshvardhan Singh'), 'firstName' => 'Harshvardhan', 'initials' => 'HK', 'bg' => 'bg-[#c026d3]', 'text' => 'text-white', 'name' => 'Harshvardhan Singh', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => '/uploads/avatars/47630095.png', 'docsUrl' => $cleanDocsUrl(4)];
             }
             if (stripos($name, 'Rajesh') !== false) {
-                return (object)['id' => 46, 'firstName' => 'Rajesh', 'initials' => 'RK', 'bg' => 'bg-[#db2777]', 'text' => 'text-white', 'name' => 'Rajesh Kumar', 'roleBadge' => 'Admin', 'jobTitle' => 'Project Lead at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 46, 'slug' => $cleanUserSlug(46, 'Rajesh Kumar'), 'firstName' => 'Rajesh', 'initials' => 'RK', 'bg' => 'bg-[#db2777]', 'text' => 'text-white', 'name' => 'Rajesh Kumar', 'roleBadge' => 'Admin', 'jobTitle' => 'Project Lead at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $cleanDocsUrl(4)];
             }
             if (stripos($name, 'Shachish') !== false) {
-                return (object)['id' => 60, 'firstName' => 'Shachish', 'initials' => 'SS', 'bg' => 'bg-[#4f46e5]', 'text' => 'text-white', 'name' => 'Shachish Sneh', 'roleBadge' => 'Admin', 'jobTitle' => 'Solution Architect & Technology Master at Ajath Infotech Pvt Ltd', 'avatar' => '/uploads/avatars/25036340.png', 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 60, 'slug' => $cleanUserSlug(60, 'Shachish Sneh'), 'firstName' => 'Shachish', 'initials' => 'SS', 'bg' => 'bg-[#4f46e5]', 'text' => 'text-white', 'name' => 'Shachish Sneh', 'roleBadge' => 'Admin', 'jobTitle' => 'Solution Architect & Technology Master at Ajath Infotech Pvt Ltd', 'avatar' => '/uploads/avatars/25036340.png', 'docsUrl' => $cleanDocsUrl(4)];
             }
             if (stripos($name, 'Ajath') !== false) {
-                return (object)['id' => 5, 'firstName' => 'Ajath', 'initials' => 'AI', 'bg' => 'bg-[#0d9488]', 'text' => 'text-white', 'name' => 'Ajath Infotech', 'roleBadge' => 'Admin', 'jobTitle' => 'Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 5, 'slug' => $cleanUserSlug(5, 'Ajath Infotech'), 'firstName' => 'Ajath', 'initials' => 'AI', 'bg' => 'bg-[#0d9488]', 'text' => 'text-white', 'name' => 'Ajath Infotech', 'roleBadge' => 'Admin', 'jobTitle' => 'Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $cleanDocsUrl(4)];
             }
             if (stripos($name, 'Srijita') !== false) {
-                return (object)['id' => 66, 'firstName' => 'Srijita', 'initials' => 'SR', 'bg' => 'bg-[#7c3aed]', 'text' => 'text-white', 'name' => 'Srijita Roy', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 66, 'slug' => $cleanUserSlug(66, 'Srijita Roy'), 'firstName' => 'Srijita', 'initials' => 'SR', 'bg' => 'bg-[#7c3aed]', 'text' => 'text-white', 'name' => 'Srijita Roy', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => null, 'docsUrl' => $cleanDocsUrl(4)];
             }
             if ($name === 'AJ' || $name === 'Aj') {
-                return (object)['id' => 4, 'firstName' => 'AJ', 'initials' => 'A', 'bg' => 'bg-[#e11d48]', 'text' => 'text-white', 'name' => 'AJ', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 4, 'slug' => $cleanUserSlug(4, 'AJ'), 'firstName' => 'AJ', 'initials' => 'A', 'bg' => 'bg-[#e11d48]', 'text' => 'text-white', 'name' => 'AJ', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => $cleanDocsUrl(4)];
             }
             if (stripos($name, 'Manjot') !== false) {
                 $cleanAvatar = ($avatar && !str_contains($avatar, 'dicebear') && !str_contains($avatar, 'avatar_1_')) ? $avatar : '/uploads/avatars/22369668.png';
-                return (object)['id' => 1, 'isSelf' => true, 'firstName' => 'Manjot', 'initials' => 'M', 'bg' => 'bg-[#1d4ed8]', 'text' => 'text-white', 'name' => 'Manjot Singh', 'roleBadge' => 'Owner', 'jobTitle' => 'Global VP & Partner at Ajath Infotech Pvt Ltd', 'avatar' => $cleanAvatar, 'docsUrl' => '/projects/4/docs'];
+                return (object)['id' => 1, 'slug' => $cleanUserSlug(1, 'Manjot Singh'), 'isSelf' => true, 'firstName' => 'Manjot', 'initials' => 'M', 'bg' => 'bg-[#1d4ed8]', 'text' => 'text-white', 'name' => 'Manjot Singh', 'roleBadge' => 'Owner', 'jobTitle' => 'Global VP & Partner at Ajath Infotech Pvt Ltd', 'avatar' => $cleanAvatar, 'docsUrl' => $cleanDocsUrl(4)];
             }
             $cleanName = trim(preg_replace('/\s*\([^)]*\)/', '', $name));
             $parts = preg_split('/\s+/', $cleanName !== '' ? $cleanName : $name);
@@ -164,7 +173,7 @@ class DashboardController extends Controller
             $colors = ['bg-[#0d9488]', 'bg-[#2563eb]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#db2777]', 'bg-[#ea580c]', 'bg-[#059669]'];
             $bg = $colors[abs(crc32($name)) % count($colors)];
             $safeAvatar = ($avatar && !str_contains((string) $avatar, 'dicebear') && !str_contains((string) $avatar, 'pravatar')) ? $avatar : null;
-            return (object)['id' => 45, 'firstName' => $parts[0] ?: 'Member', 'initials' => $in ?: 'TM', 'bg' => $bg, 'text' => 'text-white', 'name' => $name, 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => $safeAvatar, 'docsUrl' => '/projects/4/docs'];
+            return (object)['id' => 45, 'slug' => $cleanUserSlug(45, $name), 'firstName' => $parts[0] ?: 'Member', 'initials' => $in ?: 'TM', 'bg' => $bg, 'text' => 'text-white', 'name' => $name, 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => $safeAvatar, 'docsUrl' => $cleanDocsUrl(4)];
         };
 
         // Project member avatars map matching Basecamp screenshot

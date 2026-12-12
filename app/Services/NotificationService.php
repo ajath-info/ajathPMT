@@ -62,7 +62,7 @@ class NotificationService
         $type = (string) ($payload['type'] ?? 'message');
         $title = Str::limit((string) ($payload['title'] ?? 'New update'), 240);
         $snippet = Str::limit(preg_replace('/\s+/', ' ', trim((string) ($payload['snippet'] ?? ''))), 280);
-        $url = (string) ($payload['url'] ?? '/');
+        $url = \App\Support\Slugger::rewriteUrlString((string) ($payload['url'] ?? '/'));
         $sendEmails = (bool) ($payload['send_email'] ?? true);
 
         $seen = [];

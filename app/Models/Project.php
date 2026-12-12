@@ -40,6 +40,15 @@ class Project extends Model
         'end_date' => 'date',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (Project $project) {
+            if (!\App\Support\Slugger::isValidSlug($project->slug)) {
+                $project->slug = \App\Support\Slugger::uniqueFor('projects', $project->name, 'project');
+            }
+        });
+    }
+
     public function organization()
     {
         return $this->belongsTo(Organization::class);

@@ -1209,7 +1209,7 @@
                         'title' => $navCleanText($wn->title, 120),
                         'snippet' => $wn->snippet ? $navCleanText($wn->snippet, 120) : null,
                         'meta' => $timeStr . ' · ' . $actorName . ($wn->project ? (' · ' . $wn->project->name) : ''),
-                        'url' => (string) $wn->url,
+                        'url' => \App\Support\Slugger::rewriteUrlString((string) $wn->url),
                         'unread' => !$wn->is_read,
                     ];
                     if ($wn->is_bubbled) {
@@ -1294,6 +1294,7 @@
                     $activeIdSet[$uid] = true;
                     $navPingDirectory[] = [
                         'id' => $uid,
+                        'slug' => \App\Support\Slugger::userSlug($u),
                         'name' => (string) $u->name,
                         'email' => (string) ($u->email ?? ''),
                         'role' => (string) ($u->job_title ?: ($roleByUserId[$uid] ?? 'Team Member')),
@@ -1602,9 +1603,10 @@
         if (cached) {
             this.activeDrawerPing = cached;
         } else {
-            const dirMatch = (this.newPingDirectory || []).find(p => Number(p.id) === Number(userId));
+            const dirMatch = (this.newPingDirectory || []).find(p => Number(p.id) === Number(userId) || (p.slug && p.slug === String(userId)));
             this.activeDrawerPing = {
-                id: userId,
+                id: dirMatch ? dirMatch.id : userId,
+                slug: dirMatch ? dirMatch.slug : String(userId),
                 name: dirMatch ? dirMatch.name : 'Loading...',
                 initials: dirMatch ? dirMatch.initials : '?',
                 bg: dirMatch ? dirMatch.bg : 'bg-[#0d9488]',
@@ -1614,7 +1616,8 @@
         }
         this.drawerPingLoading = true;
         try {
-            const res = await fetch('/pings/' + userId + '/json', { headers: { 'Accept': 'application/json' } });
+            const targetKey = (this.activeDrawerPing && this.activeDrawerPing.slug) ? this.activeDrawerPing.slug : userId;
+            const res = await fetch('/pings/' + targetKey + '/json', { headers: { 'Accept': 'application/json' } });
             if (res.ok) {
                 const payload = await res.json();
                 window.DRAWER_PINGS_DATA = window.DRAWER_PINGS_DATA || {};
@@ -1647,14 +1650,14 @@
             dateDivider: hasTodayDivider ? null : 'TODAY',
             text: text
         });
-        const targetId = this.activeDrawerPing.id;
+        const targetKey = this.activeDrawerPing.slug || this.activeDrawerPing.id;
         this.drawerMessageInput = '';
         this.$nextTick(() => {
             const el = document.getElementById('drawer-ping-messages');
             if (el) el.scrollTop = el.scrollHeight;
         });
         const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
-        fetch('/pings/' + targetId, {
+        fetch('/pings/' + targetKey, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
@@ -1712,6 +1715,7 @@
     },
     profileUser: {
         id: 1,
+        slug: '{{ \App\Support\Slugger::userSlug(45) }}',
         isSelf: false,
         name: 'Pawandeep Kaur',
         firstName: 'Pawandeep',
@@ -1720,7 +1724,7 @@
         roleBadge: 'Admin',
         jobTitle: 'Manager at Ajath Infotech Pvt Ltd',
         avatar: null,
-        docsUrl: '/projects/29/docs'
+        docsUrl: '{{ route('projects.docs', 29) }}'
     },
     openMyProfileModal() {
         @php
@@ -1746,6 +1750,7 @@
         @endphp
         this.profileUser = {
             id: {{ Auth::id() ?? 1 }},
+            slug: '{{ Auth::check() ? \App\Support\Slugger::userSlug(Auth::user()) : 'manjot-singh' }}',
             isSelf: true,
             name: '{{ addslashes(Auth::user()->name ?? "Manjot Singh") }}',
             firstName: '{{ addslashes(explode(" ", trim(Auth::user()->name ?? "Manjot"))[0]) }}',
@@ -1754,13 +1759,14 @@
             roleBadge: '{{ $authEmailLower === "manjot@ajath.com" ? "Owner" : "" }}',
             jobTitle: '{{ addslashes(Auth::user()->job_title ?: "Team Member at Ajath Infotech Pvt Ltd") }}',
             avatar: {!! $authResolvedAvatar ? "'" . addslashes($authResolvedAvatar) . "'" : 'null' !!},
-            docsUrl: '/projects/4/docs'
+            docsUrl: '{{ route('projects.docs', 4) }}'
         };
         this.profileModal = true;
     },
     openUserProfile(u) {
-        this.profileUser = Object.assign({
+        const merged = Object.assign({
             id: 45,
+            slug: '',
             isSelf: false,
             name: 'Pawandeep Kaur',
             firstName: 'Pawandeep',
@@ -1769,8 +1775,13 @@
             roleBadge: 'Admin',
             jobTitle: 'Manager at Ajath Infotech Pvt Ltd',
             avatar: null,
-            docsUrl: '/projects/29/docs'
+            docsUrl: '{{ route('projects.docs', 29) }}'
         }, u);
+        if (!merged.slug && this.newPingDirectory) {
+            const match = this.newPingDirectory.find(p => Number(p.id) === Number(merged.id) || (merged.name && p.name.toLowerCase() === merged.name.toLowerCase()));
+            if (match && match.slug) merged.slug = match.slug;
+        }
+        this.profileUser = merged;
         this.profileModal = true;
     },
     toggleFullscreen() {
@@ -2394,11 +2405,11 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             const lower = q.toLowerCase();
                             let fallbackReply = 'I can help with that! You can manage projects from the Home dashboard (/projects), check your assigned work in My Tasks (/my/tasks), or configure account-wide settings in Adminland (/adminland).';
                             if (lower.includes('merge')) {
-                                fallbackReply = 'To merge duplicate accounts or transfer someone’s work: go to Adminland → Merge people (/account/person_merges), select the account to merge from in Step 1, and choose the destination person in Step 2.';
+                                fallbackReply = 'To merge duplicate accounts or transfer someone’s work: go to Adminland → Merge people (/account/person-merges), select the account to merge from in Step 1, and choose the destination person in Step 2.';
                             } else if (lower.includes('tool') || lower.includes('rename')) {
-                                fallbackReply = 'You can rename default project tools (To-dos, Card Table, Message Board, Docs & Files, Schedule, Campfire, Check-ins) in Adminland → Rename project tools (/account/custom_tool_names).';
+                                fallbackReply = 'You can rename default project tools (To-dos, Card Table, Message Board, Docs & Files, Schedule, Campfire, Check-ins) in Adminland → Rename project tools (/account/custom-tool-names).';
                             } else if (lower.includes('2fa') || lower.includes('two-factor') || lower.includes('password') || lower.includes('login')) {
-                                fallbackReply = 'To set up 2FA, switch to Google login, or change your password, open /identity/login_option (or go to /my/profile?edit=1 and click "Set up 2FA or change your login info here").';
+                                fallbackReply = 'To set up 2FA, switch to Google login, or change your password, open /identity/login-option (or go to /my/profile and click "Set up 2FA or change your login info here").';
                             } else if (lower.includes('dark') || lower.includes('theme') || lower.includes('appearance')) {
                                 fallbackReply = 'To switch between Always light, Always dark, or Same as OS theme, open Account & Settings → Preferences (/my/settings?preferences=1).';
                             } else if (lower.includes('out of office') || lower.includes('ooo')) {
@@ -2715,7 +2726,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     </div>
 
                     <!-- Expand to Full Page Icon (↗) -->
-                    <a :href="activeDrawerPing ? ('/pings/' + activeDrawerPing.id) : '#'"
+                    <a :href="activeDrawerPing ? ('/pings/' + (activeDrawerPing.slug || activeDrawerPing.id)) : '#'"
                        class="p-1.5 text-[#4a4640] hover:text-[#1d2d35] hover:bg-black/5 rounded-md transition-colors flex-shrink-0"
                        title="Open Ping in full page">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -3394,19 +3405,19 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
 
             <template x-if="!profileUser.isSelf">
                 <div class="mt-4 space-y-1">
-                    <a :href="'/pings/' + profileUser.id" 
+                    <a :href="'/pings/' + (profileUser.slug || profileUser.id)" 
                        class="block w-full py-2 px-3 rounded-[6px] bg-white/25 hover:bg-white/35 text-white text-[13.5px] font-normal transition-colors">
                         Ping <span x-text="profileUser.firstName"></span>
                     </a>
-                    <a :href="'/my/activity?user_id=' + profileUser.id" 
+                    <a :href="'/activity/user/' + (profileUser.slug || profileUser.id)" 
                        class="block w-full py-1.5 px-3 rounded-[6px] hover:bg-white/15 text-white text-[13.5px] font-normal transition-colors">
                         See what <span x-text="profileUser.firstName"></span> has been up to
                     </a>
-                    <a :href="'/my/tasks?user_id=' + profileUser.id" 
+                    <a :href="'/tasks/user/' + (profileUser.slug || profileUser.id)" 
                        class="block w-full py-1.5 px-3 rounded-[6px] hover:bg-white/15 text-white text-[13.5px] font-normal transition-colors">
                         See <span x-text="profileUser.firstName"></span>’s tasks
                     </a>
-                    <a :href="profileUser.docsUrl || '/projects/29/docs'" 
+                    <a :href="profileUser.docsUrl || window.BC_DEFAULT_DOCS_URL" 
                        class="block w-full py-1.5 px-3 rounded-[6px] hover:bg-white/15 text-white text-[13.5px] font-normal transition-colors">
                         See <span x-text="profileUser.firstName"></span>’s recently shared files
                     </a>
@@ -3506,7 +3517,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     <div class="pt-1 text-[13.5px] leading-relaxed">
                         <div class="font-bold text-[#1d2d35]">Login info</div>
                         <div class="text-[#1d2d35]">You log in with a password.</div>
-                        <a href="{{ route('my.login_option', ['current_user_id' => Auth::id()]) }}" class="text-[#1b6ac9] underline hover:opacity-80">
+                        <a href="{{ route('my.login_option') }}" class="text-[#1b6ac9] underline hover:opacity-80">
                             Set up 2FA or change your login info here.
                         </a>
                     </div>
@@ -3568,45 +3579,59 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
         </div>
     </div>
 
+    @php
+        $bcFallbackProjectId = \App\Models\Project::query()->value('id');
+        $bcDefaultDocsUrl = $bcFallbackProjectId ? route('projects.docs', $bcFallbackProjectId, false) : route('projects.index', [], false);
+        $bcCleanDocs = function (int $pid) use ($bcDefaultDocsUrl): string {
+            $slug = \App\Support\Slugger::projectSlug($pid);
+            return \App\Support\Slugger::isValidSlug($slug) ? route('projects.docs', $slug, false) : $bcDefaultDocsUrl;
+        };
+        $bcCleanUser = function (int $uid, string $fallbackName): string {
+            $slug = \App\Support\Slugger::userSlug($uid);
+            return \App\Support\Slugger::isValidSlug($slug) ? $slug : \App\Support\Slugger::clean($fallbackName, 'member');
+        };
+        $bcUsersMap = [
+            'E' => ['id' => 26, 'slug' => $bcCleanUser(26, 'Edward'), 'firstName' => 'Edward', 'initials' => 'E', 'bg' => 'bg-[#e0522b]', 'name' => 'Edward', 'roleBadge' => 'Client', 'jobTitle' => 'Project Owner at NDC Homes', 'avatar' => null, 'docsUrl' => $bcCleanDocs(26)],
+            'RO' => ['id' => 53, 'slug' => $bcCleanUser(53, 'Rishabh Ojha'), 'firstName' => 'Rishabh', 'initials' => 'RO', 'bg' => 'bg-[#00796b]', 'name' => 'Rishabh Ojha', 'roleBadge' => '', 'jobTitle' => 'Web Developer at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(26)],
+            'RC' => ['id' => 53, 'slug' => $bcCleanUser(53, 'Rishabh Ojha'), 'firstName' => 'Rishabh', 'initials' => 'RO', 'bg' => 'bg-[#00796b]', 'name' => 'Rishabh Ojha', 'roleBadge' => '', 'jobTitle' => 'Web Developer at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(26)],
+            'PK' => ['id' => 45, 'slug' => $bcCleanUser(45, 'Pawandeep Kaur'), 'firstName' => 'Pawandeep', 'initials' => 'PK', 'bg' => 'bg-[#00897b]', 'name' => 'Pawandeep Kaur', 'roleBadge' => 'Admin', 'jobTitle' => 'Manager at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(29)],
+            'GK' => ['id' => 28, 'slug' => $bcCleanUser(28, 'Gaurav Khulbey'), 'firstName' => 'Gaurav', 'initials' => 'GK', 'bg' => 'bg-[#9333ea]', 'name' => 'Gaurav Khulbey', 'roleBadge' => '', 'jobTitle' => 'Cybersecurity Expert at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'HK' => ['id' => 32, 'slug' => $bcCleanUser(32, 'Harshvardhan Singh'), 'firstName' => 'Harshvardhan', 'initials' => 'HK', 'bg' => 'bg-[#c026d3]', 'name' => 'Harshvardhan Singh', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => '/uploads/avatars/47630095.png', 'docsUrl' => $bcCleanDocs(4)],
+            'HS' => ['id' => 32, 'slug' => $bcCleanUser(32, 'Harshvardhan Singh'), 'firstName' => 'Harshvardhan', 'initials' => 'HS', 'bg' => 'bg-[#84cc16]', 'name' => 'Harshvardhan Singh', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => '/uploads/avatars/47630095.png', 'docsUrl' => $bcCleanDocs(4)],
+            'RK' => ['id' => 46, 'slug' => $bcCleanUser(46, 'Rajesh Kumar'), 'firstName' => 'Rajesh', 'initials' => 'RK', 'bg' => 'bg-[#db2777]', 'name' => 'Rajesh Kumar', 'roleBadge' => 'Admin', 'jobTitle' => 'Project Lead at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'SK' => ['id' => 60, 'slug' => $bcCleanUser(60, 'Shachish Sneh'), 'firstName' => 'Shachish', 'initials' => 'SS', 'bg' => 'bg-[#4f46e5]', 'name' => 'Shachish Sneh', 'roleBadge' => 'Admin', 'jobTitle' => 'Solution Architect & Technology Master at Ajath Infotech Pvt Ltd', 'location' => 'New Delhi', 'bio' => 'Pain is temporary Pride is forever', 'avatar' => '/uploads/avatars/25036340.png', 'docsUrl' => $bcCleanDocs(4)],
+            'SS' => ['id' => 60, 'slug' => $bcCleanUser(60, 'Shachish Sneh'), 'firstName' => 'Shachish', 'initials' => 'SS', 'bg' => 'bg-[#4f46e5]', 'name' => 'Shachish Sneh', 'roleBadge' => 'Admin', 'jobTitle' => 'Solution Architect & Technology Master at Ajath Infotech Pvt Ltd', 'location' => 'New Delhi', 'bio' => 'Pain is temporary Pride is forever', 'avatar' => '/uploads/avatars/25036340.png', 'docsUrl' => $bcCleanDocs(4)],
+            'AI' => ['id' => 5, 'slug' => $bcCleanUser(5, 'Ajath Infotech'), 'firstName' => 'Ajath', 'initials' => 'AI', 'bg' => 'bg-[#0d9488]', 'name' => 'Ajath Infotech', 'roleBadge' => 'Admin', 'jobTitle' => 'Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'M' => ['id' => 1, 'slug' => $bcCleanUser(1, 'Manjot Singh'), 'isSelf' => true, 'firstName' => 'Manjot', 'initials' => 'M', 'bg' => 'bg-[#1d4ed8]', 'name' => 'Manjot Singh', 'roleBadge' => 'Owner', 'jobTitle' => 'Global VP & Partner at Ajath Infotech Pvt Ltd', 'avatar' => '/uploads/avatars/22369668.png', 'docsUrl' => $bcCleanDocs(4)],
+            'MS' => ['id' => 1, 'slug' => $bcCleanUser(1, 'Manjot Singh'), 'isSelf' => true, 'firstName' => 'Manjot', 'initials' => 'MS', 'bg' => 'bg-[#1d4ed8]', 'name' => 'Manjot Singh', 'roleBadge' => 'Owner', 'jobTitle' => 'Global VP & Partner at Ajath Infotech Pvt Ltd', 'avatar' => '/uploads/avatars/22369668.png', 'docsUrl' => $bcCleanDocs(4)],
+            'DMP' => ['id' => 43, 'slug' => $bcCleanUser(43, 'Dr. Muaad Alahmadi'), 'firstName' => 'Dr. Muaad', 'initials' => 'DMP', 'bg' => 'bg-[#1e293b]', 'name' => 'Dr. Muaad Alahmadi', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => $bcCleanDocs(8)],
+            'DMON' => ['id' => 23, 'slug' => $bcCleanUser(23, 'Doug Morneau'), 'firstName' => 'Doug', 'initials' => 'DMON', 'bg' => 'bg-[#ea580c]', 'name' => 'Doug Morneau', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'SR' => ['id' => 66, 'slug' => $bcCleanUser(66, 'Srijita Roy'), 'firstName' => 'Srijita', 'initials' => 'SR', 'bg' => 'bg-[#7c3aed]', 'name' => 'Srijita Roy', 'roleBadge' => '', 'jobTitle' => 'AI Consultant', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'A' => ['id' => 4, 'slug' => $bcCleanUser(4, 'AJ'), 'firstName' => 'AJ', 'initials' => 'A', 'bg' => 'bg-[#e11d48]', 'name' => 'AJ', 'roleBadge' => 'Client', 'jobTitle' => 'Product Owner', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'SN' => ['id' => 62, 'slug' => $bcCleanUser(62, 'Shiv Narayan'), 'firstName' => 'Shiv', 'initials' => 'SN', 'bg' => 'bg-[#9333ea]', 'name' => 'Shiv Narayan', 'roleBadge' => '', 'jobTitle' => 'Full Stack Developer at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'NV' => ['id' => 148, 'slug' => $bcCleanUser(148, 'Nirdesh Verma'), 'firstName' => 'Nirdesh', 'initials' => 'NV', 'bg' => 'bg-[#0d9488]', 'name' => 'Nirdesh Verma', 'roleBadge' => '', 'jobTitle' => 'QA Engineer at Borgfy', 'avatar' => '/uploads/avatars/48060513.png', 'docsUrl' => $bcCleanDocs(4)],
+            'NA' => ['id' => 147, 'slug' => $bcCleanUser(147, 'Nikhil Aneja'), 'firstName' => 'Nikhil', 'initials' => 'NA', 'bg' => 'bg-[#0284c7]', 'name' => 'Nikhil Aneja', 'roleBadge' => '', 'jobTitle' => 'Recruitment Specialist at ITG', 'avatar' => '/uploads/avatars/48443395.png', 'docsUrl' => $bcCleanDocs(4)],
+            'P' => ['id' => 48, 'slug' => $bcCleanUser(48, 'Prashant'), 'firstName' => 'Prashant', 'initials' => 'P', 'bg' => 'bg-[#2563eb]', 'name' => 'Prashant', 'roleBadge' => '', 'jobTitle' => 'Analyst at Ajath Infotech Pvt Ltd', 'avatar' => '/uploads/avatars/22369742.png', 'docsUrl' => $bcCleanDocs(26)],
+            'AG' => ['id' => 146, 'slug' => $bcCleanUser(146, 'Ankit G.'), 'firstName' => 'Ankit', 'initials' => 'AG', 'bg' => 'bg-[#d946ef]', 'name' => 'Ankit G.', 'roleBadge' => '', 'jobTitle' => 'Business Development at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(5)],
+            'S' => ['id' => 45, 'slug' => $bcCleanUser(45, 'Shubham'), 'firstName' => 'Shubham', 'initials' => 'S', 'bg' => 'bg-[#2ebd85]', 'name' => 'Shubham', 'roleBadge' => '', 'jobTitle' => 'Sn. Php developer at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(48)],
+            'RB' => ['id' => 149, 'slug' => $bcCleanUser(149, 'Rudra Banger'), 'firstName' => 'Rudra', 'initials' => 'RB', 'bg' => 'bg-[#92400e]', 'name' => 'Rudra Banger', 'roleBadge' => '', 'jobTitle' => 'Team Member at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'TS' => ['id' => 153, 'slug' => $bcCleanUser(153, 'Tanu Shree'), 'firstName' => 'Tanu', 'initials' => 'TS', 'bg' => 'bg-[#eab308]', 'name' => 'Tanu Shree', 'roleBadge' => '', 'jobTitle' => 'HR Executive at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+            'K' => ['id' => 202, 'slug' => $bcCleanUser(202, 'Kashish'), 'firstName' => 'Kashish', 'initials' => 'K', 'bg' => 'bg-[#10b981]', 'name' => 'Kashish', 'roleBadge' => '', 'jobTitle' => 'Business Analyst at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(4)],
+        ];
+    @endphp
     <script>
         lucide.createIcons();
 
-        // Populated on demand from /pings/{userId}/json (strictly private to signed-in user)
+        // Populated on demand from /pings/{userSlug}/json (strictly private to signed-in user)
         window.DRAWER_PINGS_DATA = {};
-
-        window.BC_USERS_BY_INITIALS = {
-            'E': { id: 26, firstName: 'Edward', initials: 'E', bg: 'bg-[#e0522b]', name: 'Edward', roleBadge: 'Client', jobTitle: 'Project Owner at NDC Homes', avatar: null, docsUrl: '/projects/26/docs' },
-            'RO': { id: 53, firstName: 'Rishabh', initials: 'RO', bg: 'bg-[#00796b]', name: 'Rishabh Ojha', roleBadge: '', jobTitle: 'Web Developer at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/26/docs' },
-            'RC': { id: 53, firstName: 'Rishabh', initials: 'RO', bg: 'bg-[#00796b]', name: 'Rishabh Ojha', roleBadge: '', jobTitle: 'Web Developer at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/26/docs' },
-            'PK': { id: 45, firstName: 'Pawandeep', initials: 'PK', bg: 'bg-[#00897b]', name: 'Pawandeep Kaur', roleBadge: 'Admin', jobTitle: 'Manager at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/29/docs' },
-            'GK': { id: 28, firstName: 'Gaurav', initials: 'GK', bg: 'bg-[#9333ea]', name: 'Gaurav Khulbey', roleBadge: '', jobTitle: 'Cybersecurity Expert at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/4/docs' },
-            'HK': { id: 32, firstName: 'Harshvardhan', initials: 'HK', bg: 'bg-[#c026d3]', name: 'Harshvardhan Singh', roleBadge: '', jobTitle: 'AI Consultant', avatar: '/uploads/avatars/47630095.png', docsUrl: '/projects/4/docs' },
-            'HS': { id: 32, firstName: 'Harshvardhan', initials: 'HS', bg: 'bg-[#84cc16]', name: 'Harshvardhan Singh', roleBadge: '', jobTitle: 'AI Consultant', avatar: '/uploads/avatars/47630095.png', docsUrl: '/projects/4/docs' },
-            'RK': { id: 46, firstName: 'Rajesh', initials: 'RK', bg: 'bg-[#db2777]', name: 'Rajesh Kumar', roleBadge: 'Admin', jobTitle: 'Project Lead at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/4/docs' },
-            'SK': { id: 60, firstName: 'Shachish', initials: 'SS', bg: 'bg-[#4f46e5]', name: 'Shachish Sneh', roleBadge: 'Admin', jobTitle: 'Solution Architect & Technology Master at Ajath Infotech Pvt Ltd', location: 'New Delhi', bio: 'Pain is temporary Pride is forever', avatar: '/uploads/avatars/25036340.png', docsUrl: '/projects/4/docs' },
-            'SS': { id: 60, firstName: 'Shachish', initials: 'SS', bg: 'bg-[#4f46e5]', name: 'Shachish Sneh', roleBadge: 'Admin', jobTitle: 'Solution Architect & Technology Master at Ajath Infotech Pvt Ltd', location: 'New Delhi', bio: 'Pain is temporary Pride is forever', avatar: '/uploads/avatars/25036340.png', docsUrl: '/projects/4/docs' },
-            'AI': { id: 5, firstName: 'Ajath', initials: 'AI', bg: 'bg-[#0d9488]', name: 'Ajath Infotech', roleBadge: 'Admin', jobTitle: 'Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/4/docs' },
-            'M': { id: 1, isSelf: true, firstName: 'Manjot', initials: 'M', bg: 'bg-[#1d4ed8]', name: 'Manjot Singh', roleBadge: 'Owner', jobTitle: 'Global VP & Partner at Ajath Infotech Pvt Ltd', avatar: '/uploads/avatars/22369668.png', docsUrl: '/projects/4/docs' },
-            'MS': { id: 1, isSelf: true, firstName: 'Manjot', initials: 'MS', bg: 'bg-[#1d4ed8]', name: 'Manjot Singh', roleBadge: 'Owner', jobTitle: 'Global VP & Partner at Ajath Infotech Pvt Ltd', avatar: '/uploads/avatars/22369668.png', docsUrl: '/projects/4/docs' },
-            'DMP': { id: 43, firstName: 'Dr. Muaad', initials: 'DMP', bg: 'bg-[#1e293b]', name: 'Dr. Muaad Alahmadi', roleBadge: 'Client', jobTitle: 'Product Owner', avatar: null, docsUrl: '/projects/8/docs' },
-            'DMON': { id: 23, firstName: 'Doug', initials: 'DMON', bg: 'bg-[#ea580c]', name: 'Doug Morneau', roleBadge: 'Client', jobTitle: 'Product Owner', avatar: null, docsUrl: '/projects/4/docs' },
-            'SR': { id: 66, firstName: 'Srijita', initials: 'SR', bg: 'bg-[#7c3aed]', name: 'Srijita Roy', roleBadge: '', jobTitle: 'AI Consultant', avatar: null, docsUrl: '/projects/4/docs' },
-            'A': { id: 4, firstName: 'AJ', initials: 'A', bg: 'bg-[#e11d48]', name: 'AJ', roleBadge: 'Client', jobTitle: 'Product Owner', avatar: null, docsUrl: '/projects/4/docs' },
-            'SN': { id: 62, firstName: 'Shiv', initials: 'SN', bg: 'bg-[#9333ea]', name: 'Shiv Narayan', roleBadge: '', jobTitle: 'Full Stack Developer at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/4/docs' },
-            'NV': { id: 148, firstName: 'Nirdesh', initials: 'NV', bg: 'bg-[#0d9488]', name: 'Nirdesh Verma', roleBadge: '', jobTitle: 'QA Engineer at Borgfy', avatar: '/uploads/avatars/48060513.png', docsUrl: '/projects/4/docs' },
-            'NA': { id: 147, firstName: 'Nikhil', initials: 'NA', bg: 'bg-[#0284c7]', name: 'Nikhil Aneja', roleBadge: '', jobTitle: 'Recruitment Specialist at ITG', avatar: '/uploads/avatars/48443395.png', docsUrl: '/projects/4/docs' },
-            'P': { id: 48, firstName: 'Prashant', initials: 'P', bg: 'bg-[#2563eb]', name: 'Prashant', roleBadge: '', jobTitle: 'Analyst at Ajath Infotech Pvt Ltd', avatar: '/uploads/avatars/22369742.png', docsUrl: '/projects/26/docs' },
-            'AG': { id: 146, firstName: 'Ankit', initials: 'AG', bg: 'bg-[#d946ef]', name: 'Ankit G.', roleBadge: '', jobTitle: 'Business Development at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/5/docs' },
-            'S': { id: 45, firstName: 'Shubham', initials: 'S', bg: 'bg-[#2ebd85]', name: 'Shubham', roleBadge: '', jobTitle: 'Sn. Php developer at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/48/docs' },
-            'RB': { id: 149, firstName: 'Rudra', initials: 'RB', bg: 'bg-[#92400e]', name: 'Rudra Banger', roleBadge: '', jobTitle: 'Team Member at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/4/docs' },
-            'TS': { id: 153, firstName: 'Tanu', initials: 'TS', bg: 'bg-[#eab308]', name: 'Tanu Shree', roleBadge: '', jobTitle: 'HR Executive at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/4/docs' },
-            'K': { id: 202, firstName: 'Kashish', initials: 'K', bg: 'bg-[#10b981]', name: 'Kashish', roleBadge: '', jobTitle: 'Business Analyst at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/4/docs' }
-        };
+        window.BC_DEFAULT_DOCS_URL = @json($bcDefaultDocsUrl);
+        window.BC_USERS_BY_INITIALS = @json($bcUsersMap);
 
         window.openUserProfileModal = function(u) {
             if (!u) return;
             const mapped = {
                 id: u.id || 45,
+                slug: u.slug || null,
                 isSelf: !!u.isSelf || u.id == 1 || /manjot/i.test(u.name || ''),
                 firstName: u.firstName || (u.name ? u.name.split(' ')[0] : 'Member'),
                 initials: u.initials || 'TM',
@@ -3617,7 +3642,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 location: u.location || '',
                 bio: u.bio || '',
                 avatar: u.avatar || null,
-                docsUrl: u.docsUrl || '/projects/4/docs'
+                docsUrl: u.docsUrl || window.BC_DEFAULT_DOCS_URL
             };
             window.dispatchEvent(new CustomEvent('open-user-profile', { detail: mapped }));
         };
@@ -3675,7 +3700,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     const displayName = (alt && alt !== 'Member' && alt !== 'Avatar') ? alt : 'Team Member';
                     const first = displayName.split(' ')[0] || 'Member';
                     const init = displayName.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2) || 'TM';
-                    return { id: 45, firstName: first, initials: init, bg: 'bg-[#00897b]', name: displayName, roleBadge: '', jobTitle: 'Team Member at Ajath Infotech Pvt Ltd', avatar: src || null, docsUrl: '/projects/4/docs' };
+                    return { id: 45, slug: '{{ $bcCleanUser(45, 'Team Member') }}', firstName: first, initials: init, bg: 'bg-[#00897b]', name: displayName, roleBadge: '', jobTitle: 'Team Member at Ajath Infotech Pvt Ltd', avatar: src || null, docsUrl: window.BC_DEFAULT_DOCS_URL };
                 }
             }
 
@@ -3689,7 +3714,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 const titleAttr = (el.getAttribute('title') || '').trim();
                 const displayName = titleAttr || rawText;
                 const first = displayName.split(' ')[0] || rawText;
-                return { id: 45, firstName: first, initials: rawText, bg: 'bg-[#00897b]', name: displayName, roleBadge: '', jobTitle: 'Team Member at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: '/projects/4/docs' };
+                return { id: 45, slug: '{{ $bcCleanUser(45, 'Team Member') }}', firstName: first, initials: rawText, bg: 'bg-[#00897b]', name: displayName, roleBadge: '', jobTitle: 'Team Member at Ajath Infotech Pvt Ltd', avatar: null, docsUrl: window.BC_DEFAULT_DOCS_URL };
             }
             return null;
         };
@@ -3813,7 +3838,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             const title = (h1 ? h1.innerText : document.title.split(' - ')[0]).trim();
             const projLink = document.querySelector('main a[href*="/projects/"]');
             const project = (projLink ? projLink.innerText : 'Tender').trim();
-            const author = (currentUrl.includes('/projects/29') || title.includes('GEM/')) ? 'Pawandeep Kaur' : 'Manjot Singh';
+            const author = (currentUrl.includes('/projects/tender') || currentUrl.includes('/projects/29') || title.includes('GEM/')) ? 'Pawandeep Kaur' : 'Manjot Singh';
             const now = new Date();
             let hours = now.getHours();
             const mins = String(now.getMinutes()).padStart(2, '0');

@@ -12,6 +12,7 @@ class Document extends Model
     protected $fillable = [
         'project_id',
         'title',
+        'slug',
         'content',
         'author_id',
         'basecamp_id',
@@ -21,6 +22,21 @@ class Document extends Model
         'mime_type',
         'is_client_visible',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Document $doc) {
+            if (!\App\Support\Slugger::isValidSlug($doc->slug)) {
+                $doc->slug = \App\Support\Slugger::uniqueFor(
+                    'documents',
+                    (string) ($doc->title ?? ''),
+                    'file',
+                    null,
+                    ['project_id' => $doc->project_id]
+                );
+            }
+        });
+    }
 
     protected $casts = [
         'is_client_visible' => 'boolean',

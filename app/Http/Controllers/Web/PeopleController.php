@@ -336,8 +336,9 @@ class PeopleController extends Controller
         if (str_contains($baseUrl, 'localhost') || str_contains($baseUrl, '127.0.0.1')) {
             $baseUrl = 'https://workspace.ajath.com';
         }
-        $joinUrl = $baseUrl . '/join/' . $invitedUser->id . '?token=' . $token;
-        $declineUrl = $baseUrl . '/join/' . $invitedUser->id . '/decline?token=' . $token;
+        $userSlug = \App\Support\Slugger::userSlug($invitedUser);
+        $joinUrl = $baseUrl . '/join/' . $userSlug . '?token=' . $token;
+        $declineUrl = $baseUrl . '/join/' . $userSlug . '/decline?token=' . $token;
         $supportUrl = $baseUrl . '/support';
         $logoUrl = $baseUrl . '/images/basecamp-email-logo.png';
 

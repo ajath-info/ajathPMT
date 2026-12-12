@@ -84,6 +84,7 @@
         $dbOpenItems = $openTasks->map(function ($t) use ($user) {
             return [
                 'id' => $t->id,
+                'url' => route('projects.tasks.show', [$t->project_id, $t->id]),
                 'project_id' => $t->project_id,
                 'project_name' => $t->project->name ?? 'Project',
                 'list_name' => $t->list_name ?: 'To-dos',
@@ -111,6 +112,7 @@
         $assignedByMeItems = ($assignedByMe ?? collect())->map(function ($t) {
             return [
                 'id' => $t->id,
+                'url' => route('projects.tasks.show', [$t->project_id, $t->id]),
                 'project_id' => $t->project_id,
                 'project_name' => $t->project->name ?? 'Project',
                 'title' => $t->title,
@@ -232,7 +234,7 @@
                             <span class="w-4 h-3.5 rounded-[2px] border border-[#8c8881] bg-[#ece9e2] inline-flex items-start p-0.5 flex-shrink-0">
                                 <span class="w-2 h-1 bg-[#6d6a65] rounded-[1px]"></span>
                             </span>
-                            <a :href="'/projects/' + item.project_id + '/tasks/' + item.id"
+                            <a :href="item.url"
                                class="text-[15.5px] text-[#1d2d35] hover:text-[#1b6ac9] truncate"
                                x-text="item.title"></a>
                             <span class="w-[18px] h-[18px] rounded-full bg-[#3b82f6] text-white text-[11px] font-bold inline-flex items-center justify-center flex-shrink-0"
@@ -339,7 +341,7 @@
                 <template x-for="ai in assignedItems.filter(i => !filterText || (i.title + ' ' + i.assignee_name + ' ' + i.project_name).toLowerCase().includes(filterText.toLowerCase()))" :key="'asg-' + ai.id">
                     <div class="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-[#f0ede8]">
                         <div class="min-w-0">
-                            <a :href="'/projects/' + ai.project_id + '/tasks/' + ai.id" class="text-[15px] font-medium text-[#1d2d35] hover:text-[#1b6ac9]" x-text="ai.title"></a>
+                            <a :href="ai.url" class="text-[15px] font-medium text-[#1d2d35] hover:text-[#1b6ac9]" x-text="ai.title"></a>
                             <span class="text-[12px] text-[#6d6a65] ml-1.5" x-text="'· ' + ai.project_name"></span>
                         </div>
                         <div class="flex items-center gap-2 text-[12.5px] text-[#6d6a65]">

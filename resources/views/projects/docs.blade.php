@@ -177,8 +177,11 @@
         }
 
         if ($fileParam) {
-            $activeFile = collect($vaultFiles)->first(function ($item) use ($fileParam) {
-                return strcasecmp($item->name, $fileParam) === 0 || stripos($item->name, $fileParam) !== false;
+            $fileParamSlug = \App\Support\Slugger::clean((string) $fileParam, 'file');
+            $activeFile = collect($vaultFiles)->first(function ($item) use ($fileParam, $fileParamSlug) {
+                return strcasecmp($item->name, $fileParam) === 0
+                    || stripos($item->name, $fileParam) !== false
+                    || \App\Support\Slugger::clean((string) $item->name, 'file') === $fileParamSlug;
             }) ?? $vaultFiles[0];
         }
     } elseif ($folderParam && !$activeDoc) {
@@ -414,8 +417,11 @@
         }
 
         if ($fileParam && !empty($vaultFiles)) {
-            $activeFile = collect($vaultFiles)->first(function ($item) use ($fileParam) {
-                return strcasecmp($item->name, $fileParam) === 0 || stripos($item->name, $fileParam) !== false;
+            $fileParamSlug = \App\Support\Slugger::clean((string) $fileParam, 'file');
+            $activeFile = collect($vaultFiles)->first(function ($item) use ($fileParam, $fileParamSlug) {
+                return strcasecmp($item->name, $fileParam) === 0
+                    || stripos($item->name, $fileParam) !== false
+                    || \App\Support\Slugger::clean((string) $item->name, 'file') === $fileParamSlug;
             }) ?? $vaultFiles[0];
         }
     } else {
@@ -2168,7 +2174,7 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
             </template>
             <span>·</span>
             <a :href="lightboxFile.page_url"
-               @click="if (window.location.href.includes('file=')) { $event.preventDefault(); closePdfViewer(); }"
+               @click="if (window.location.href.includes('file=') || /\/docs\/folder\/[^/]+\/[^/]+/.test(window.location.pathname)) { $event.preventDefault(); closePdfViewer(); }"
                class="underline hover:text-[#1d2d35] cursor-pointer">
                 Go to page
             </a>
