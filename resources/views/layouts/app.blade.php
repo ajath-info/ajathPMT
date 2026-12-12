@@ -786,27 +786,44 @@
         html.bc-theme-dark .bg-\[\#f4f6f5\],
         html.bc-theme-dark .bg-\[\#f6f4f0\],
         html.bc-theme-dark .bg-\[\#f2f0ec\],
+        html.bc-theme-dark .bg-\[\#f3f2ee\],
+        html.bc-theme-dark .bg-\[\#f3f4f6\],
+        html.bc-theme-dark .bg-\[\#f4f1ea\],
+        html.bc-theme-dark .bg-\[\#f4f2ee\],
+        html.bc-theme-dark .bg-\[\#f5f1ea\],
+        html.bc-theme-dark .bg-\[\#f5f3ef\],
         html.bc-theme-dark .bg-\[\#f7f5f0\],
         html.bc-theme-dark .bg-\[\#f7f5f2\],
         html.bc-theme-dark .bg-\[\#f7f5f2\]\/60,
         html.bc-theme-dark .bg-\[\#f7f5f2\]\/80,
         html.bc-theme-dark .bg-\[\#f7f5f2\]\/90,
+        html.bc-theme-dark .bg-\[\#f7f6f3\],
+        html.bc-theme-dark .bg-\[\#f8fafc\],
         html.bc-theme-dark .bg-\[\#f2efe9\],
         html.bc-theme-dark .bg-\[\#fffef9\],
+        html.bc-theme-dark .bg-\[\#fffef8\],
         html.bc-theme-dark .bg-\[\#fffdf7\],
+        html.bc-theme-dark .bg-\[\#fff8f6\],
         html.bc-theme-dark .bg-\[\#faf9f7\],
         html.bc-theme-dark .bg-\[\#faf9f6\],
         html.bc-theme-dark .bg-\[\#faf8f5\],
+        html.bc-theme-dark .bg-\[\#faf7f2\],
         html.bc-theme-dark .bg-\[\#faf6f0\],
         html.bc-theme-dark .bg-\[\#fafafa\],
+        html.bc-theme-dark .bg-\[\#fbf7f0\],
         html.bc-theme-dark .bg-\[\#fbf7f2\],
         html.bc-theme-dark .bg-\[\#fbf9f5\],
+        html.bc-theme-dark .bg-\[\#fcf8f4\],
         html.bc-theme-dark .bg-\[\#fcfbf9\],
         html.bc-theme-dark .bg-\[\#f9f8f5\],
         html.bc-theme-dark .bg-\[\#f9f8f6\],
         html.bc-theme-dark .bg-\[\#f7f2e7\],
+        html.bc-theme-dark .bg-\[\#f6f6f6\],
         html.bc-theme-dark .bg-\[\#f6f5f1\],
+        html.bc-theme-dark .bg-\[\#f6f4fb\],
         html.bc-theme-dark .bg-\[\#f6f4ef\],
+        html.bc-theme-dark .bg-\[\#f6f3fc\],
+        html.bc-theme-dark .bg-\[\#f6f2ee\],
         html.bc-theme-dark .bg-\[\#f6f2ec\],
         html.bc-theme-dark .bg-\[\#f6f2eb\],
         html.bc-theme-dark .bg-\[\#f5f5f5\],
@@ -821,7 +838,12 @@
         html.bc-theme-dark .bg-\[\#e5e7eb\],
         html.bc-theme-dark .bg-\[\#e5e2dc\]\/40,
         html.bc-theme-dark .bg-\[\#e5e1d8\],
+        html.bc-theme-dark .bg-\[\#e5dfd5\],
+        html.bc-theme-dark .bg-\[\#e2dfd9\],
         html.bc-theme-dark .bg-\[\#dfd9ce\],
+        html.bc-theme-dark .bg-\[\#dfd8cc\],
+        html.bc-theme-dark .bg-\[\#d6d2c9\],
+        html.bc-theme-dark .bg-\[\#d1d5db\],
         html.bc-theme-dark .bg-\[\#eceff3\],
         html.bc-theme-dark .bg-\[\#e8ebf0\],
         html.bc-theme-dark .bg-gray-50,
@@ -831,6 +853,9 @@
             color: #e6eaed !important;
         }
         html.bc-theme-dark .bg-\[\#eef8f1\],
+        html.bc-theme-dark .bg-\[\#eff9f1\],
+        html.bc-theme-dark .bg-\[\#f0fdf4\],
+        html.bc-theme-dark .bg-\[\#dcfce7\],
         html.bc-theme-dark .bg-\[\#ecfdf5\],
         html.bc-theme-dark .bg-\[\#e8f5e9\],
         html.bc-theme-dark .bg-\[\#e9f5e9\],
@@ -848,12 +873,15 @@
         }
         html.bc-theme-dark .hover\:bg-\[\#f6f4f0\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#f2f0ec\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#f5f3ef\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#f7f5f2\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#f2efe9\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#fbfaf8\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#f9f8f6\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#ebebeb\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#ebe5da\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#e8e5df\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#e8e2d7\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#e6e3dd\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#e8ebf0\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#eceff3\]:hover,
@@ -864,16 +892,24 @@
         html.bc-theme-dark .hover\:bg-slate-100:hover {
             background-color: #303e49 !important;
         }
-        html.bc-theme-dark .hover\:bg-\[\#eff6ff\]:hover {
+        html.bc-theme-dark .hover\:bg-\[\#eff6ff\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#f0f6ff\]:hover,
+        html.bc-theme-dark .hover\:bg-\[\#f5f9ff\]:hover {
             background-color: #1e3a5f !important;
         }
         html.bc-theme-dark .bg-\[\#fbf0df\],
+        html.bc-theme-dark .bg-\[\#fbf0c4\],
+        html.bc-theme-dark .bg-\[\#f8ead5\],
         html.bc-theme-dark .bg-\[\#f5ead8\],
         html.bc-theme-dark .bg-\[\#faecd8\],
         html.bc-theme-dark .bg-\[\#f5ebe1\],
         html.bc-theme-dark .bg-\[\#fcf0e1\],
         html.bc-theme-dark .bg-\[\#fae8d4\],
+        html.bc-theme-dark .bg-\[\#fdf3e1\],
+        html.bc-theme-dark .bg-\[\#fdf4d1\],
         html.bc-theme-dark .bg-\[\#fdfae5\],
+        html.bc-theme-dark .bg-\[\#fef7ec\],
+        html.bc-theme-dark .bg-\[\#fefce8\],
         html.bc-theme-dark .bg-\[\#fef3c7\] {
             background-color: #493829 !important;
             border-color: #5c4734 !important;
@@ -885,6 +921,9 @@
         }
         html.bc-theme-dark .border-\[\#f5dec3\] {
             border-color: #5c4734 !important;
+        }
+        html.bc-theme-dark .border-\[\#bfd7f6\] {
+            border-color: #2b5282 !important;
         }
         html.bc-theme-dark .hover\:bg-\[\#ede0d3\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#f7e5ce\]:hover,
@@ -899,7 +938,12 @@
         html.bc-theme-dark .bg-\[\#eef5fc\],
         html.bc-theme-dark .bg-\[\#eff6ff\],
         html.bc-theme-dark .bg-\[\#dbeafe\],
-        html.bc-theme-dark .bg-\[\#d9ebf7\] {
+        html.bc-theme-dark .bg-\[\#d9ebf7\],
+        html.bc-theme-dark .bg-\[\#d8ecfa\],
+        html.bc-theme-dark .bg-\[\#d6eaf8\],
+        html.bc-theme-dark .bg-\[\#d6e8fb\],
+        html.bc-theme-dark .bg-\[\#cfe6f7\],
+        html.bc-theme-dark .bg-\[\#c5dff2\] {
             background-color: #1e3a5f !important;
             border-color: #2b5282 !important;
             color: #e6eaed !important;
@@ -916,7 +960,19 @@
             color: #0f172a !important;
         }
         html.bc-theme-dark .bg-\[\#fef08a\],
-        html.bc-theme-dark .bg-\[\#bbf7d0\] {
+        html.bc-theme-dark .bg-\[\#bbf7d0\],
+        html.bc-theme-dark .bg-\[\#f7d460\],
+        html.bc-theme-dark .bg-\[\#f7d460\] *,
+        html.bc-theme-dark .bg-\[\#f9d976\],
+        html.bc-theme-dark .bg-\[\#f9d976\] *,
+        html.bc-theme-dark .bg-\[\#fae69e\],
+        html.bc-theme-dark .bg-\[\#fae69e\] *,
+        html.bc-theme-dark .bg-\[\#fde047\],
+        html.bc-theme-dark .bg-\[\#fde047\] *,
+        html.bc-theme-dark .bg-\[\#ffd500\],
+        html.bc-theme-dark .bg-\[\#ffd500\] *,
+        html.bc-theme-dark .bg-\[\#ffd54f\],
+        html.bc-theme-dark .bg-\[\#ffd54f\] * {
             color: #1d1c1b !important;
         }
         html.bc-theme-dark .border-\[\#e5e2dc\],

@@ -44,7 +44,7 @@
     @endif
 
     {{-- Basecamp 17-Icon Rich Text Toolbar --}}
-    <div class="{{ $stickyToolbar ? 'px-8 sm:px-14 py-2.5 sticky top-[45px] z-20 bg-white' : 'px-3 py-2 bg-white rounded-t-[8px]' }} border-b border-[#ece9e2] flex flex-wrap items-center justify-between gap-2 text-[#1d2d35] select-none relative">
+    <div class="{{ $stickyToolbar ? 'px-4 sm:px-14 py-2.5 sticky top-[45px] z-20 bg-white' : 'px-3 py-2 bg-white rounded-t-[8px]' }} border-b border-[#ece9e2] flex flex-wrap items-center justify-between gap-2 text-[#1d2d35] select-none relative">
         <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 text-[#1d2d35]">
             @if($media)
                 {{-- 1. Image --}}
@@ -334,5 +334,5 @@
          @dragover.prevent
          @keydown.tab.prevent="exec($event.shiftKey ? 'outdent' : 'indent')"
          style="min-height: {{ $minHeight }};"
-         class="bc-rich-editable bc-rich-content w-full {{ $borderless ? 'px-8 sm:px-14 pt-6 pb-8 flex-1 text-[15.5px]' : 'px-4 py-3.5 text-[14.5px] rounded-b-[8px]' }} text-[#1d2d35] leading-[1.55] focus:outline-none overflow-y-auto break-words"></div>
+         class="bc-rich-editable bc-rich-content w-full {{ $borderless ? 'px-4 sm:px-14 pt-5 sm:pt-6 pb-8 flex-1 text-[15.5px]' : 'px-4 py-3.5 text-[14.5px] rounded-b-[8px]' }} text-[#1d2d35] leading-[1.55] focus:outline-none overflow-y-auto break-words"></div>
 </div>

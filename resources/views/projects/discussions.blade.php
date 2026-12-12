@@ -327,7 +327,7 @@
                 </div>
 
                 <!-- Category Picker & Large Title Input -->
-                <div class="px-8 sm:px-14 pt-7 pb-5 border-b border-[#ece9e2]">
+                <div class="px-4 sm:px-14 pt-6 sm:pt-7 pb-5 border-b border-[#ece9e2]">
                     <!-- [Pick a category (optional) v] -->
                     <div class="relative inline-block" @click.outside="pickCatMenu = false">
                         <button type="button"
@@ -378,7 +378,7 @@
                                onChange="draftContent = $event.detail.value; persistDraft(true)" />
 
                 <!-- Bottom "Who should see this?" & "When I post this, notify..." Box (Matches media_1793436418688_ed559614.jpg - media_1793436447828_bbfac25d.jpg) -->
-                <div class="mx-8 sm:mx-14 mb-12 rounded-[10px] bg-[#faf7f2] px-6 py-5">
+                <div class="mx-3 sm:mx-14 mb-12 rounded-[10px] bg-[#faf7f2] px-4 sm:px-6 py-5">
                     <!-- Who should see this? -->
                     <p class="text-[14px] font-bold text-[#1d2d35] mb-2">
                         Who should see this?
@@ -484,15 +484,15 @@
                     </div>
 
                     <!-- Bottom Buttons inside Notify Box: [Post this message] [Save a draft] [Clock] -->
-                    <div class="mt-5 flex items-center gap-2.5 relative">
+                    <div class="mt-5 flex flex-wrap items-center gap-2.5 relative">
                         <button type="submit"
-                                class="px-4 py-2 rounded-[6px] bg-[#1b6ac9] hover:bg-[#1557a6] text-white text-[14px] font-bold transition-colors cursor-pointer">
+                                class="px-4 py-2 rounded-[6px] bg-[#1b6ac9] hover:bg-[#1557a6] text-white text-[14px] font-bold whitespace-nowrap transition-colors cursor-pointer">
                             Post this message
                         </button>
 
                         <button type="button"
                                 @click="saveDraftExplicit()"
-                                class="px-4 py-2 rounded-[6px] border border-[#bfd7f6] bg-white hover:bg-[#f5f9ff] text-[#1b6ac9] text-[14px] font-medium transition-colors cursor-pointer">
+                                class="px-4 py-2 rounded-[6px] border border-[#bfd7f6] bg-white hover:bg-[#f5f9ff] text-[#1b6ac9] text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer">
                             Save a draft
                         </button>
 
