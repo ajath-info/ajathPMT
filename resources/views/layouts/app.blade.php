@@ -789,6 +789,7 @@
         html.bc-theme-dark .bg-\[\#f3f2ee\],
         html.bc-theme-dark .bg-\[\#f3f4f6\],
         html.bc-theme-dark .bg-\[\#f4f1ea\],
+        html.bc-theme-dark .bg-\[\#f4f1ea\]\/95,
         html.bc-theme-dark .bg-\[\#f4f2ee\],
         html.bc-theme-dark .bg-\[\#f5f1ea\],
         html.bc-theme-dark .bg-\[\#f5f3ef\],
@@ -889,7 +890,8 @@
         html.bc-theme-dark .hover\:bg-\[\#dde1e8\]:hover,
         html.bc-theme-dark .hover\:bg-\[\#f2f4f7\]:hover,
         html.bc-theme-dark .hover\:bg-slate-50:hover,
-        html.bc-theme-dark .hover\:bg-slate-100:hover {
+        html.bc-theme-dark .hover\:bg-slate-100:hover,
+        html.bc-theme-dark .hover\:bg-white:hover {
             background-color: #303e49 !important;
         }
         html.bc-theme-dark .hover\:bg-\[\#eff6ff\]:hover,
@@ -982,7 +984,10 @@
         html.bc-theme-dark .border-\[\#d6d2c9\],
         html.bc-theme-dark .border-\[\#d8d4cc\],
         html.bc-theme-dark .border-\[\#d4d0c8\],
+        html.bc-theme-dark .border-\[\#dedad1\],
         html.bc-theme-dark .border-\[\#e2dfd9\],
+        html.bc-theme-dark .border-\[\#e2e5ea\],
+        html.bc-theme-dark .border-\[\#dcdfe4\],
         html.bc-theme-dark .border-\[\#f2ece1\],
         html.bc-theme-dark .border-\[\#f0ede8\],
         html.bc-theme-dark .border-\[\#dfe3e8\],
@@ -2334,95 +2339,114 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 </a>
             </nav>
 
-            <!-- Right: Support & AI Support Agent Popover (Matches media_1793278525030 & media_1793282301545) -->
+            <!-- Right: Maya AI Agent (HR & Client Support) & Guides Popover -->
+            @php
+                $mayaIsClient = isset($navUserRole) && strtoupper((string) $navUserRole) === 'CLIENT';
+                $mayaDefaultDept = $mayaIsClient ? 'client' : 'hr';
+                $mayaAvatarUrl = asset('images/maya-avatar.jpg');
+            @endphp
             <script>
                 window.bcSupportWidgetData = function () {
+                    const isClient = {{ $mayaIsClient ? 'true' : 'false' }};
+                    const defaultDept = '{{ $mayaDefaultDept }}';
+                    const userName = '{{ addslashes(Auth::user()->name ?? 'there') }}';
+                    const defaultQuickReplies = {
+                        hr: ['Leave & Out of Office', 'Payroll & HR policy', 'Onboarding & team access', 'My tasks & check-ins'],
+                        client: ['Project status & deliverables', 'Invoices & GST billing', 'Client access & visibility', 'Report an issue / escalate']
+                    };
                     return {
                         supportOpen: false,
-                        supportTab: 'guides',
-                        contactStep: 1,
-                        helpTopic: '---',
+                        supportTab: 'contact',
+                        department: defaultDept,
+                        isClient: isClient,
+                        mayaAvatar: '{{ $mayaAvatarUrl }}',
                         guideSearch: '',
                         selectedGuide: null,
                         aiInput: '',
                         aiTyping: false,
+                        quickReplies: defaultQuickReplies[defaultDept],
                         aiMessages: [
                             {
                                 role: 'assistant',
+                                department: defaultDept,
                                 time: 'Just now',
-                                text: 'Hi {{ addslashes(Auth::user()->name ?? 'Manjot') }}! 👋 I’m your Basecamp AI Support Agent. Ask me anything about projects, to-dos, Card Tables, Adminland, Pings, or account settings.'
+                                text: isClient
+                                    ? 'Hi ' + userName + '! I’m Maya, your Ajath Client Support Agent. Ask me about project status, deliverables, invoices & GST billing, or report an issue.'
+                                    : 'Hi ' + userName + '! I’m Maya, your Ajath AI Agent for HR & Client Support. Choose HR Support or Client Support above, or ask me anything right here.'
                             }
                         ],
-                        startTopicChat() {
-                            this.contactStep = 2;
-                            if (this.helpTopic && this.helpTopic !== '---') {
-                                this.sendAiMessage(this.helpTopic);
-                            }
+                        switchDepartment(dept) {
+                            if (this.isClient && dept === 'hr') return;
+                            if (this.department === dept) return;
+                            this.department = dept;
+                            this.supportTab = 'contact';
+                            this.quickReplies = defaultQuickReplies[dept] || defaultQuickReplies.client;
+                            this.aiMessages.push({
+                                role: 'assistant',
+                                department: dept,
+                                time: 'Just now',
+                                text: dept === 'hr'
+                                    ? 'Switched to HR Support. Ask me about leave & Out of Office, payroll, onboarding, HR policies, or team access.'
+                                    : 'Switched to Client Support. Ask me about project deliverables, invoices & GST billing, client access, or issue escalation.'
+                            });
+                            this.scrollChatToBottom();
+                        },
+                        scrollChatToBottom() {
+                            this.$nextTick(function() {
+                                const box = document.getElementById('bc-ai-support-scroll');
+                                if (box) box.scrollTop = box.scrollHeight;
+                            });
                         },
                         formatAiReply(text) {
                             const esc = String(text || '')
                                 .replace(/&/g, '&amp;')
                                 .replace(/</g, '&lt;')
                                 .replace(/>/g, '&gt;');
-                            return esc.replace(/(\/[a-zA-Z0-9_\/\-\?=]+)/g, '<a href="$1" class="underline font-semibold text-[#1b6ac9] hover:text-[#1458a6]">$1</a>');
+                            return esc
+                                .replace(/(https?:\/\/[^\s<)]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-[#1b6ac9] hover:text-[#1458a6]">$1</a>')
+                                .replace(/([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/g, '<a href="mailto:$1" class="underline font-semibold text-[#1b6ac9] hover:text-[#1458a6]">$1</a>')
+                                .replace(/(^|[\s(])(\/[a-zA-Z0-9_\/\-\?=]+)/g, '$1<a href="$2" class="underline font-semibold text-[#1b6ac9] hover:text-[#1458a6]">$2</a>');
                         },
                         guides: [
                             {
+                                title: 'HR: Leave & Out of Office',
+                                summary: 'Set your Out of Office dates in Account & Settings, notify HR (hr@ajath.com), and coordinate task handoffs before taking time off.',
+                                body: 'Open Account & Settings → Out of Office (/my/settings?ooo=1), toggle "I’m out", pick your dates, and save so teammates see your OUT badge. Notify hr@ajath.com and Ping your lead (/pings) with your handoff plan.'
+                            },
+                            {
+                                title: 'Client Support: Invoices & Deliverables',
+                                summary: 'Track shared project milestones, review Docs & Files, and view GST invoices directly from Ajath Workspace & BillBook.',
+                                body: 'Open /projects to review shared Message Boards, To-dos, Schedule, and Docs & Files. Visit /invoices (powered by Ajath BillBook at https://invoice.ajath.com) for billing and GST invoices, or email support@ajath.com.'
+                            },
+                            {
                                 title: 'Adminland overview',
-                                summary: 'Adminland is the control center for your Basecamp account. It’s where administrators manage people and permissions, and where account owners handle billing, upgrades, and account-level settings. If',
-                                body: 'Adminland is the control center for your Basecamp account. Administrators can manage people, add/remove administrators, manage groups and companies, rename project tools, change message categories, toggle Voice Notes, merge people, and configure Pings & Chat history retention.'
-                            },
-                            {
-                                title: 'Owner and Admin Actions',
-                                summary: 'Adminland is organized around two tiers of users. Administrators manage the people and structural settings that keep the account running day-to-day. Account owners can do all of that, plus control',
-                                body: 'Adminland is organized around two tiers of users. Administrators manage the people and structural settings that keep the account running day-to-day. Account owners can do all of that, plus handle billing, manage storage, add/remove account owners, rename the account, reassign someone’s to-dos, and export account data.'
-                            },
-                            {
-                                title: 'Account Owners and ownership',
-                                summary: 'Every Basecamp account starts with one owner, the person who created the account. But accounts can have multiple owners, and adding at least one co-owner is one of the most important things you can',
-                                body: 'Every Basecamp account starts with one owner, the person who created the account. But accounts can have multiple owners, and adding at least one co-owner ensures someone else can always manage billing, security, and account-wide exports.'
+                                summary: 'Adminland is the control center for managing people, administrators, groups, companies, tool names, and workspace settings.',
+                                body: 'Adminland (/adminland) lets administrators manage people, add/remove administrators, configure user groups and companies, rename project tools, change message categories, merge people, and manage retention settings.'
                             },
                             {
                                 title: 'Inviting coworkers and clients',
-                                summary: 'Use Invite people from the home screen or Adminland → Manage people to send email invitations to coworkers, clients, or contractors.',
-                                body: 'Go to Adminland → Manage people and click + Add people. Choose whether they work at Ajath Infotech Pvt Ltd, a client company, or help out as a contractor, then click Email invitation now.'
+                                summary: 'Use Invite people from the home screen or Adminland → Manage people to send email invitations to employees, contractors, or clients.',
+                                body: 'Go to /account/enrollments/new or Adminland → Manage people (/people) and click + Add people. Choose whether they work at Ajath Infotech Pvt Ltd, a client company, or as a contractor, then send the invitation.'
                             }
                         ],
                         sendAiMessage(customPrompt = null) {
                             const q = (customPrompt || this.aiInput || '').trim();
                             if (!q) return;
                             this.supportTab = 'contact';
-                            this.contactStep = 2;
-                            this.aiMessages.push({ role: 'user', time: 'Just now', text: q });
+                            const activeDept = this.isClient ? 'client' : this.department;
+                            this.aiMessages.push({ role: 'user', department: activeDept, time: 'Just now', text: q });
                             if (!customPrompt) this.aiInput = '';
                             this.aiTyping = true;
                             const self = this;
-                            this.$nextTick(function() {
-                                const box = document.getElementById('bc-ai-support-scroll');
-                                if (box) box.scrollTop = box.scrollHeight;
+                            this.scrollChatToBottom();
+
+                            const historyPayload = this.aiMessages.slice(-8).map(function(item) {
+                                return { role: item.role, text: item.text };
                             });
 
-                            const lower = q.toLowerCase();
-                            let fallbackReply = 'I can help with that! You can manage projects from the Home dashboard (/projects), check your assigned work in My Tasks (/my/tasks), or configure account-wide settings in Adminland (/adminland).';
-                            if (lower.includes('merge')) {
-                                fallbackReply = 'To merge duplicate accounts or transfer someone’s work: go to Adminland → Merge people (/account/person-merges), select the account to merge from in Step 1, and choose the destination person in Step 2.';
-                            } else if (lower.includes('tool') || lower.includes('rename')) {
-                                fallbackReply = 'You can rename default project tools (To-dos, Card Table, Message Board, Docs & Files, Schedule, Campfire, Check-ins) in Adminland → Rename project tools (/account/custom-tool-names).';
-                            } else if (lower.includes('2fa') || lower.includes('two-factor') || lower.includes('password') || lower.includes('login')) {
-                                fallbackReply = 'To set up 2FA, switch to Google login, or change your password, open /identity/login-option (or go to /my/profile and click "Set up 2FA or change your login info here").';
-                            } else if (lower.includes('dark') || lower.includes('theme') || lower.includes('appearance')) {
-                                fallbackReply = 'To switch between Always light, Always dark, or Same as OS theme, open Account & Settings → Preferences (/my/settings?preferences=1).';
-                            } else if (lower.includes('out of office') || lower.includes('ooo')) {
-                                fallbackReply = 'To set or turn off Out of Office, open Account & Settings → Out of Office (/my/settings?ooo=1), toggle "I’m out", choose your dates, and click Save.';
-                            } else if (lower.includes('categor')) {
-                                fallbackReply = 'To customize message categories (📢 Announcement, ✨ FYI, ❤️ Heartbeat, 💡 Pitch, 👋 Question), open Adminland → Change message categories (/account/categories).';
-                            } else if (lower.includes('invite') || lower.includes('client') || lower.includes('people')) {
-                                fallbackReply = 'To invite coworkers or clients, go to Adminland → Manage people (/people) and click + Add people, or click Invite people to the account (/account/enrollments/new) on the Home dashboard.';
-                            } else if (lower.includes('ping') || lower.includes('retention') || lower.includes('history')) {
-                                fallbackReply = 'You can configure how long Pings and Chats are kept in Adminland → Change Ping & Chat history settings (/account/retention), or open all Pings at /pings.';
-                            } else if (lower.includes('task') || lower.includes('to-do') || lower.includes('todo')) {
-                                fallbackReply = 'Click My Tasks in the bottom bar (/my/tasks) to view all tasks assigned to you or tasks you’ve assigned to others, or use Adminland → Reassign someone’s to-dos (/account/todos/mass_reassignments/new).';
-                            }
+                            const fallbackReply = activeDept === 'hr'
+                                ? 'I can help with HR & workspace requests! Update Out of Office at /my/settings?ooo=1, check My Tasks at /my/tasks, or email hr@ajath.com for payroll and HR policies.'
+                                : 'I can help with Client Support! Check project updates at /projects, invoices & GST billing at /invoices, or email support@ajath.com for immediate escalation.';
 
                             const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
                             fetch('{{ route('my.support.agent') }}', {
@@ -2432,45 +2456,62 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                     'Accept': 'application/json',
                                     'X-CSRF-TOKEN': token
                                 },
-                                body: JSON.stringify({ message: q })
+                                body: JSON.stringify({
+                                    message: q,
+                                    department: activeDept,
+                                    history: historyPayload
+                                })
                             })
                             .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
                             .then(function(data) {
                                 self.aiTyping = false;
-                                self.aiMessages.push({ role: 'assistant', time: 'Just now', text: (data && data.reply) ? data.reply : fallbackReply });
-                                self.$nextTick(function() {
-                                    const box = document.getElementById('bc-ai-support-scroll');
-                                    if (box) box.scrollTop = box.scrollHeight;
+                                if (data && data.department && !self.isClient) {
+                                    self.department = data.department;
+                                }
+                                if (data && Array.isArray(data.quick_replies) && data.quick_replies.length) {
+                                    self.quickReplies = data.quick_replies;
+                                }
+                                self.aiMessages.push({
+                                    role: 'assistant',
+                                    department: (data && data.department) ? data.department : activeDept,
+                                    time: 'Just now',
+                                    text: (data && data.reply) ? data.reply : fallbackReply
                                 });
+                                self.scrollChatToBottom();
                             })
                             .catch(function() {
                                 self.aiTyping = false;
-                                self.aiMessages.push({ role: 'assistant', time: 'Just now', text: fallbackReply });
-                                self.$nextTick(function() {
-                                    const box = document.getElementById('bc-ai-support-scroll');
-                                    if (box) box.scrollTop = box.scrollHeight;
+                                self.aiMessages.push({
+                                    role: 'assistant',
+                                    department: activeDept,
+                                    time: 'Just now',
+                                    text: fallbackReply
                                 });
+                                self.scrollChatToBottom();
                             });
                         }
                     };
                 };
             </script>
             <div class="relative flex-shrink-0"
-                 @open-support-widget.window="supportOpen = true; supportTab = ($event.detail && $event.detail.tab) ? $event.detail.tab : 'contact'; contactStep = 1"
+                 @open-support-widget.window="supportOpen = true; supportTab = ($event.detail && $event.detail.tab) ? $event.detail.tab : 'contact'; if ($event.detail && $event.detail.department) { switchDepartment($event.detail.department); }"
                  x-data="bcSupportWidgetData()">
                 <button type="button"
                         @click="supportOpen = !supportOpen"
-                        class="flex items-center gap-1 text-[13px] font-normal text-[#1d2d35] hover:underline transition-colors flex-shrink-0 cursor-pointer"
-                        title="Support">
-                    <span class="w-4 h-4 rounded-full bg-[#283c46] text-white text-[10px] font-bold inline-flex items-center justify-center">?</span>
-                    <span class="hidden sm:inline">Support</span>
+                        class="flex items-center gap-1.5 text-[13px] font-medium text-[#1d2d35] hover:underline transition-colors flex-shrink-0 cursor-pointer"
+                        title="Maya — HR & Client Support">
+                    <span class="relative inline-flex shrink-0">
+                        <img src="{{ $mayaAvatarUrl }}" alt="Maya" class="w-5 h-5 rounded-full object-cover border border-[#f26b4e]/70 shadow-2xs">
+                        <span class="w-2 h-2 rounded-full bg-[#22c55e] border border-white absolute -bottom-0.5 -right-0.5"></span>
+                    </span>
+                    <span class="hidden sm:inline">Maya Support</span>
                 </button>
 
-                <!-- Floating Basecamp Support & AI Support Agent Widget -->
+                <!-- Floating Maya AI Agent (HR & Client Support) Popover -->
                 <div x-show="supportOpen"
                      x-cloak
                      @click.outside="supportOpen = false"
-                     class="fixed bottom-[48px] right-4 z-[90] w-[345px] max-w-[calc(100vw-24px)] flex flex-col items-end">
+                     class="fixed bottom-[48px] right-4 z-[90] w-[360px] max-w-[calc(100vw-24px)] flex flex-col items-end">
 
                     <!-- Top Floating "Close ✕" Pill -->
                     <button type="button"
@@ -2481,50 +2522,124 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     </button>
 
                     <!-- Main Popover Card -->
-                    <div class="w-full rounded-[10px] overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.28)] border border-[#d4d0c8] bg-[#eef1f5] flex flex-col h-[510px] max-h-[calc(100vh-120px)]">
+                    <div class="w-full rounded-[12px] overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.32)] border border-[#d4d0c8] bg-[#eef1f5] flex flex-col h-[535px] max-h-[calc(100vh-115px)]">
 
-                        <!-- Blue Header -->
-                        <div class="bg-[#1b74d8] text-white pt-3.5 pb-4 px-4 text-center flex-shrink-0">
-                            <div class="flex items-center justify-center gap-3 text-[12.5px] font-semibold mb-3">
-                                <button type="button"
-                                        @click="supportTab = 'guides'; selectedGuide = null"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition-colors cursor-pointer"
-                                        :class="supportTab === 'guides' ? 'bg-[#1458a6] text-white' : 'text-white/90 hover:bg-white/10'">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
-                                    <span>Guides</span>
-                                </button>
-                                <button type="button"
-                                        @click="supportTab = 'contact'; contactStep = 1"
-                                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition-colors cursor-pointer"
-                                        :class="supportTab === 'contact' ? 'bg-[#1458a6] text-white' : 'text-white/90 hover:bg-white/10'">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                                    <span>Contact Support</span>
-                                </button>
+                        <!-- Maya Ajath AI Brand Header -->
+                        <div class="bg-gradient-to-r from-[#172536] via-[#1f324a] to-[#263e5c] text-white pt-3 pb-3.5 px-4 flex-shrink-0">
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-1.5 bg-white/10 p-0.5 rounded-full text-[12px] font-semibold">
+                                    <button type="button"
+                                            @click="supportTab = 'contact'"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition-colors cursor-pointer"
+                                            :class="supportTab === 'contact' ? 'bg-[#f26b4e] text-white shadow-xs' : 'text-white/85 hover:text-white'">
+                                        <span>Maya Agent</span>
+                                    </button>
+                                    <button type="button"
+                                            @click="supportTab = 'guides'; selectedGuide = null"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition-colors cursor-pointer"
+                                            :class="supportTab === 'guides' ? 'bg-[#f26b4e] text-white shadow-xs' : 'text-white/85 hover:text-white'">
+                                        <span>Guides</span>
+                                    </button>
+                                </div>
+                                <a href="https://www.ajath.in" target="_blank" rel="noopener noreferrer"
+                                   class="text-[11px] font-semibold text-white/80 hover:text-white inline-flex items-center gap-1">
+                                    <span>ajath.in</span>
+                                    <span>↗</span>
+                                </a>
                             </div>
 
-                            <!-- Guides Header Title -->
-                            <h3 x-show="supportTab === 'guides'" class="text-[18px] font-bold tracking-tight">Basecamp Guides</h3>
-
-                            <!-- Contact Support Header: 5 Overlapping Avatars + "Friendly folks - standing by." (Matches media_1793282301545) -->
-                            <div x-show="supportTab === 'contact'" x-cloak class="pt-0.5 pb-1">
-                                <div class="flex items-center justify-center -space-x-2 mb-2.5">
-                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#0d9488] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">MS</span>
-                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#4f46e5] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">SS</span>
-                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#00897b] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">PK</span>
-                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#9333ea] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">RK</span>
-                                    <span class="w-10 h-10 rounded-full border-2 border-white bg-[#d97706] text-white text-[13px] font-bold flex items-center justify-center shadow-xs select-none">AI</span>
+                            <!-- Maya Identity Bar -->
+                            <div class="flex items-center gap-3 text-left">
+                                <div class="relative shrink-0">
+                                    <img src="{{ $mayaAvatarUrl }}" alt="Maya AI Agent"
+                                         class="w-11 h-11 rounded-full object-cover border-2 border-[#f26b4e] shadow-sm">
+                                    <span class="w-3 h-3 rounded-full bg-[#22c55e] border-2 border-[#172536] absolute bottom-0 right-0"></span>
                                 </div>
-                                <h3 class="text-[16px] font-bold tracking-tight leading-snug">Friendly folks - standing by.</h3>
-                                <p class="text-[11.5px] text-white/90 mt-0.5">We&rsquo;ll reply back as soon as we can.</p>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5">
+                                        <h3 class="text-[16px] font-bold tracking-tight leading-tight text-white">Maya</h3>
+                                        <span class="px-1.5 py-0.5 rounded bg-[#f26b4e] text-white text-[10px] font-bold uppercase tracking-wide leading-none">Ajath AI</span>
+                                    </div>
+                                    <p class="text-[11.5px] text-white/85 mt-0.5 truncate"
+                                       x-text="supportTab === 'guides' ? 'Workspace, HR & Client Help Guides' : (isClient ? 'Client Support · Always online' : (department === 'hr' ? 'HR & Workspace Support · Online' : 'Client Support · Online'))"></p>
+                                </div>
+                            </div>
+
+                            <!-- HR Support / Client Support Desk Switcher -->
+                            <div x-show="supportTab === 'contact' && !isClient" class="mt-3 grid grid-cols-2 gap-1.5">
+                                <button type="button"
+                                        @click="switchDepartment('hr')"
+                                        class="py-1.5 px-2.5 rounded-[7px] text-[12px] font-semibold transition-all cursor-pointer border"
+                                        :class="department === 'hr' ? 'bg-[#f26b4e] text-white border-[#f26b4e] shadow-xs' : 'bg-white/10 text-white/90 border-white/15 hover:bg-white/20'">
+                                    HR Support
+                                </button>
+                                <button type="button"
+                                        @click="switchDepartment('client')"
+                                        class="py-1.5 px-2.5 rounded-[7px] text-[12px] font-semibold transition-all cursor-pointer border"
+                                        :class="department === 'client' ? 'bg-[#f26b4e] text-white border-[#f26b4e] shadow-xs' : 'bg-white/10 text-white/90 border-white/15 hover:bg-white/20'">
+                                    Client Support
+                                </button>
                             </div>
                         </div>
 
-                        <!-- TAB 1: Basecamp Guides List -->
-                        <div x-show="supportTab === 'guides'" class="flex-1 flex flex-col min-h-0">
+                        <!-- TAB 1: Maya AI Interactive Chat (HR & Client Support) -->
+                        <div x-show="supportTab === 'contact'" class="flex-1 flex flex-col min-h-0 bg-[#eef1f5]">
+                            <div id="bc-ai-support-scroll" class="flex-1 overflow-y-auto px-3 py-3 space-y-2.5 text-left">
+                                <template x-for="(m, mIdx) in aiMessages" :key="mIdx">
+                                    <div class="flex flex-col" :class="m.role === 'user' ? 'items-end' : 'items-start'">
+                                        <div class="max-w-[90%] rounded-[10px] px-3 py-2 text-[12.5px] leading-relaxed shadow-2xs"
+                                             :class="m.role === 'user' ? 'bg-[#1b74d8] text-white' : 'bg-white text-[#1d2d35] border border-[#e2e5ea]'">
+                                            <div x-show="m.role === 'assistant'" class="flex items-center gap-1.5 mb-1">
+                                                <img :src="mayaAvatar" alt="Maya" class="w-4 h-4 rounded-full object-cover">
+                                                <span class="text-[11px] font-bold text-[#f26b4e]"
+                                                      x-text="'Maya · ' + ((m.department || department) === 'hr' ? 'HR Support' : 'Client Support')"></span>
+                                            </div>
+                                            <template x-if="m.role === 'assistant'">
+                                                <div class="whitespace-pre-line" x-html="formatAiReply(m.text)"></div>
+                                            </template>
+                                            <template x-if="m.role === 'user'">
+                                                <div class="whitespace-pre-line" x-text="m.text"></div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <div x-show="aiTyping" x-cloak class="flex flex-col items-start">
+                                    <div class="rounded-[10px] px-3 py-2 text-[12px] bg-white text-[#6b7280] border border-[#e2e5ea] shadow-2xs italic inline-flex items-center gap-2">
+                                        <img :src="mayaAvatar" alt="Maya" class="w-4 h-4 rounded-full object-cover">
+                                        <span>Maya is typing...</span>
+                                    </div>
+                                </div>
+
+                                <!-- Dynamic Quick Prompt Chips -->
+                                <div class="pt-1 flex flex-wrap gap-1.5">
+                                    <template x-for="(chip, cIdx) in quickReplies" :key="cIdx">
+                                        <button type="button"
+                                                @click="sendAiMessage(chip)"
+                                                class="px-2.5 py-1 rounded-full bg-white border border-[#d4d0c8] hover:border-[#f26b4e] text-[11.5px] text-[#1d2d35] cursor-pointer transition-colors"
+                                                x-text="chip"></button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Maya Chat Input -->
+                            <form @submit.prevent="sendAiMessage()" class="bg-white border-t border-[#dcdfe4] px-3 py-2.5 flex items-center gap-2 flex-shrink-0">
+                                <input type="text"
+                                       x-model="aiInput"
+                                       :placeholder="department === 'hr' && !isClient ? 'Ask Maya about HR, leave, payroll...' : 'Ask Maya about projects, billing, support...'"
+                                       class="flex-1 text-[13px] text-[#1d2d35] placeholder-[#6b7280] focus:outline-none bg-transparent">
+                                <button type="submit" class="px-3 py-1.5 rounded-[6px] bg-[#f26b4e] hover:bg-[#e0583b] text-white text-[12px] font-semibold cursor-pointer transition-colors">
+                                    Send
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- TAB 2: Workspace, HR & Client Guides -->
+                        <div x-show="supportTab === 'guides'" x-cloak class="flex-1 flex flex-col min-h-0">
                             <div class="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
                                 <!-- Single Guide Detail View -->
                                 <template x-if="selectedGuide">
-                                    <div class="bg-white rounded-[6px] p-4 shadow-2xs border border-[#e2e5ea] text-left">
+                                    <div class="bg-white rounded-[8px] p-4 shadow-2xs border border-[#e2e5ea] text-left">
                                         <button type="button" @click="selectedGuide = null" class="text-[12px] font-semibold text-[#1b6ac9] hover:underline mb-2 inline-flex items-center gap-1 cursor-pointer">
                                             ← Back to guides
                                         </button>
@@ -2533,7 +2648,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                         <button type="button"
                                                 @click="sendAiMessage('Tell me more about ' + selectedGuide.title)"
                                                 class="w-full py-1.5 px-3 rounded-[6px] bg-[#eff6ff] hover:bg-[#dbeafe] text-[#1b6ac9] text-[12.5px] font-semibold transition-colors cursor-pointer">
-                                            Ask AI Support Agent about this →
+                                            Ask Maya about this →
                                         </button>
                                     </div>
                                 </template>
@@ -2544,7 +2659,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                         <template x-for="(g, gIdx) in guides" :key="gIdx">
                                             <div x-show="!guideSearch || (g.title + ' ' + g.summary).toLowerCase().includes(guideSearch.toLowerCase())"
                                                  @click="selectedGuide = g"
-                                                 class="bg-white rounded-[6px] p-3.5 shadow-2xs border border-[#e2e5ea] hover:border-[#93c5fd] transition-colors cursor-pointer text-left">
+                                                 class="bg-white rounded-[8px] p-3.5 shadow-2xs border border-[#e2e5ea] hover:border-[#93c5fd] transition-colors cursor-pointer text-left">
                                                 <div class="text-[13.5px] font-semibold text-[#1b6ac9] mb-1" x-text="g.title"></div>
                                                 <p class="text-[12.5px] text-[#4b5563] leading-[1.45]" x-text="g.summary"></p>
                                             </div>
@@ -2558,95 +2673,13 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 <input type="text"
                                        x-model="guideSearch"
                                        @keydown.enter.prevent="if (guideSearch.trim()) { sendAiMessage(guideSearch); guideSearch = ''; }"
-                                       placeholder="Search the Basecamp help guides"
+                                       placeholder="Search guides or ask Maya..."
                                        class="flex-1 text-[13px] text-[#1d2d35] placeholder-[#6b7280] focus:outline-none bg-transparent">
                                 <button type="button"
                                         @click="if (guideSearch.trim()) { sendAiMessage(guideSearch); guideSearch = ''; }"
                                         class="text-[#4b5563] hover:text-[#1d2d35] cursor-pointer">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
                                 </button>
-                            </div>
-                        </div>
-
-                        <!-- TAB 2: Contact Support ("How can we help?" Step 1 + AI Support Agent Step 2) -->
-                        <div x-show="supportTab === 'contact'" x-cloak class="flex-1 flex flex-col min-h-0 bg-white">
-                            <!-- STEP 1: "How can we help?" Dropdown + Next Button (Matches media_1793282301545 & media_1793282305279) -->
-                            <div x-show="contactStep === 1" class="p-4 text-left flex-1 flex flex-col">
-                                <label class="block text-[12px] text-[#4b5563] mb-1.5">How can we help?</label>
-                                <select x-model="helpTopic"
-                                        class="w-full h-[36px] px-2.5 rounded-[5px] border border-[#d1d5db] bg-white text-[13px] text-[#1d2d35] focus:outline-none focus:border-[#1b74d8] mb-3">
-                                    <option value="---">---</option>
-                                    <option value="I've got a feature request">I&rsquo;ve got a feature request</option>
-                                    <option value="I'm not sure how something works">I&rsquo;m not sure how something works</option>
-                                    <option value="I've got an access/login problem">I&rsquo;ve got an access/login problem</option>
-                                    <option value="I think something's broken">I think something&rsquo;s broken</option>
-                                    <option value="I have a billing question">I have a billing question</option>
-                                    <option value="I've got an emergency">I&rsquo;ve got an emergency</option>
-                                    <option value="Other">Other</option>
-                                </select>
-
-                                <button type="button"
-                                        @click="startTopicChat()"
-                                        class="w-full py-2.5 rounded-[5px] bg-[#1b74d8] hover:bg-[#1458a6] text-white text-[13px] font-semibold transition-colors cursor-pointer">
-                                    Next
-                                </button>
-                            </div>
-
-                            <!-- STEP 2: Interactive AI Support Agent Chat -->
-                            <div x-show="contactStep === 2" x-cloak class="flex-1 flex flex-col min-h-0 bg-[#eef1f5]">
-                                <div class="px-3.5 py-2 bg-white border-b border-[#dcdfe4] flex items-center justify-between text-[12px]">
-                                    <button type="button" @click="contactStep = 1" class="text-[#1b6ac9] font-semibold hover:underline cursor-pointer">
-                                        &larr; Change topic
-                                    </button>
-                                    <span class="text-[#6b7280] truncate max-w-[180px]" x-text="helpTopic !== '---' ? helpTopic : 'AI Support Agent'"></span>
-                                </div>
-
-                                <div id="bc-ai-support-scroll" class="flex-1 overflow-y-auto px-3 py-3 space-y-2.5 text-left">
-                                    <template x-for="(m, mIdx) in aiMessages" :key="mIdx">
-                                        <div class="flex flex-col" :class="m.role === 'user' ? 'items-end' : 'items-start'">
-                                            <div class="max-w-[88%] rounded-[8px] px-3 py-2 text-[12.5px] leading-relaxed shadow-2xs"
-                                                 :class="m.role === 'user' ? 'bg-[#1b74d8] text-white' : 'bg-white text-[#1d2d35] border border-[#e2e5ea]'">
-                                                <div x-show="m.role === 'assistant'" class="text-[11px] font-bold text-[#1b6ac9] mb-0.5">Basecamp AI Support</div>
-                                                <template x-if="m.role === 'assistant'">
-                                                    <div x-html="formatAiReply(m.text)"></div>
-                                                </template>
-                                                <template x-if="m.role === 'user'">
-                                                    <div x-text="m.text"></div>
-                                                </template>
-                                            </div>
-                                        </div>
-                                    </template>
-
-                                    <div x-show="aiTyping" x-cloak class="flex flex-col items-start">
-                                        <div class="rounded-[8px] px-3 py-2 text-[12px] bg-white text-[#6b7280] border border-[#e2e5ea] shadow-2xs italic">
-                                            Basecamp AI Support is typing...
-                                        </div>
-                                    </div>
-
-                                    <!-- Quick Prompt Chips -->
-                                    <div class="pt-1 flex flex-wrap gap-1.5">
-                                        <button type="button" @click="sendAiMessage('How do I invite a client?')" class="px-2.5 py-1 rounded-full bg-white border border-[#d4d0c8] hover:border-[#1b74d8] text-[11.5px] text-[#1d2d35] cursor-pointer transition-colors">
-                                            How do I invite a client?
-                                        </button>
-                                        <button type="button" @click="sendAiMessage('How do I rename project tools?')" class="px-2.5 py-1 rounded-full bg-white border border-[#d4d0c8] hover:border-[#1b74d8] text-[11.5px] text-[#1d2d35] cursor-pointer transition-colors">
-                                            Rename project tools
-                                        </button>
-                                        <button type="button" @click="sendAiMessage('How do I merge people?')" class="px-2.5 py-1 rounded-full bg-white border border-[#d4d0c8] hover:border-[#1b74d8] text-[11.5px] text-[#1d2d35] cursor-pointer transition-colors">
-                                            Merge people
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <!-- AI Support Chat Input -->
-                                <form @submit.prevent="sendAiMessage()" class="bg-white border-t border-[#dcdfe4] px-3.5 py-2.5 flex items-center gap-2 flex-shrink-0">
-                                    <input type="text"
-                                           x-model="aiInput"
-                                           placeholder="Ask AI Support anything..."
-                                           class="flex-1 text-[13px] text-[#1d2d35] placeholder-[#6b7280] focus:outline-none bg-transparent">
-                                    <button type="submit" class="px-2.5 py-1 rounded-[5px] bg-[#1b74d8] hover:bg-[#1458a6] text-white text-[12px] font-semibold cursor-pointer transition-colors">
-                                        Send
-                                    </button>
-                                </form>
                             </div>
                         </div>
 

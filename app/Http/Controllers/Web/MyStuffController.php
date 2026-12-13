@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use App\Models\User;
 use App\Models\Task;
@@ -1519,62 +1520,413 @@ class MyStuffController extends Controller
     public function aiSupportAgent(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id', 1);
+        $orgId = (int) session('active_org_id', 1);
+        $org = Organization::find($orgId);
+        $orgName = $org ? $org->name : 'Ajath Infotech Pvt Ltd';
+
+        $membership = OrganizationMember::where('organization_id', $orgId)
+            ->where('user_id', $user->id)
+            ->first();
+        $userRole = strtoupper((string) (session('user_role') ?: ($membership->role ?? 'MEMBER')));
+        $isClient = $userRole === 'CLIENT';
+        $isFullAccess = in_array($userRole, ['OWNER', 'ADMIN'], true);
+
+        $requestedDept = strtolower(trim((string) $request->input('department', $isClient ? 'client' : 'hr')));
+        if ($isClient) {
+            $department = 'client';
+        } elseif (in_array($requestedDept, ['hr', 'client'], true)) {
+            $department = $requestedDept;
+        } else {
+            $department = 'hr';
+        }
+
         $q = trim((string) $request->input('message', ''));
         $lower = strtolower($q);
 
+        $hrEmail = config('services.maya.hr_email', 'hr@ajath.com');
+        $supportEmail = config('services.maya.support_email', 'support@ajath.com');
+
+        // Accessible projects (strictly scoped for CLIENT & MEMBER users)
+        $projectsQuery = Project::where('organization_id', $orgId);
+        if (!$isFullAccess) {
+            $projectsQuery->whereHas('members', fn ($sq) => $sq->where('user_id', $user->id));
+        }
+        $accessibleProjects = $projectsQuery->get();
+        $activeProjects = $accessibleProjects->where('status', 'ACTIVE');
+        $archivedProjects = $accessibleProjects->where('status', 'ARCHIVED');
+
+        $openTaskCount = Task::where('assigned_to', $user->id)->where('status', '!=', 'DONE')->count();
+        $doneTaskCount = Task::where('assigned_to', $user->id)->where('status', 'DONE')->count();
+
+        // Admin contacts for HR/client escalations (names only; never expose private details to clients)
+        $adminNames = OrganizationMember::where('organization_id', $orgId)
+            ->whereIn('role', ['OWNER', 'ADMIN'])
+            ->with('user:id,name')
+            ->get()
+            ->pluck('user.name')
+            ->filter()
+            ->unique()
+            ->take(3)
+            ->implode(', ');
+
         if ($q === '') {
-            return response()->json(['reply' => 'How can I help you today? Ask me anything about your projects, tasks, team members, or Basecamp settings.']);
+            $greeting = $department === 'hr'
+                ? "Hi {$user->name}! I'm Maya, your Ajath HR & Workspace Support Agent. Ask me about leave & Out of Office, onboarding, payroll & HR policies, team access, or your tasks."
+                : "Hi {$user->name}! I'm Maya, your Ajath Client Support Agent. Ask me about project status, deliverables, invoices & GST billing, client access, or report an issue.";
+
+            return response()->json([
+                'agent' => 'Maya',
+                'department' => $department,
+                'reply' => $greeting,
+                'quick_replies' => $this->mayaQuickReplies($department, $isClient),
+            ]);
         }
 
-        if (str_contains($lower, 'merge')) {
-            $reply = 'To merge duplicate accounts or transfer someone’s work: go to Adminland → Merge people (/account/person-merges), select the account to merge from in Step 1, and choose the destination person in Step 2.';
-        } elseif (str_contains($lower, 'tool') || str_contains($lower, 'rename')) {
-            $reply = 'To rename default project tools (To-dos, Card Table, Message Board, Docs & Files, Schedule, Campfire, Check-ins), go to Adminland → Rename project tools (/account/custom-tool-names).';
-        } elseif (str_contains($lower, '2fa') || str_contains($lower, 'two-factor') || str_contains($lower, 'password') || str_contains($lower, 'login') || str_contains($lower, 'google')) {
-            $reply = 'To set up Two-Factor Authentication (2FA), switch to Google login, or change your password, open Account & Settings → Profile, password, 2FA (/my/profile) and click "Set up 2FA or change your login info here" (/identity/login-option).';
-        } elseif (str_contains($lower, 'dark') || str_contains($lower, 'theme') || str_contains($lower, 'light') || str_contains($lower, 'appearance')) {
-            $reply = 'To switch between Always light, Always dark, or Same as OS theme, open Account & Settings (/my/settings) → Preferences (?preferences=1) and select your preferred Appearance.';
-        } elseif (str_contains($lower, 'out of office') || str_contains($lower, 'ooo') || str_contains($lower, 'vacation') || str_contains($lower, 'holiday')) {
-            $reply = 'To set or turn off Out of Office, go to Account & Settings (/my/settings?ooo=1) → Out of Office, toggle "I’m out" or "I’m in", pick your dates, and click Save.';
-        } elseif (str_contains($lower, 'archive') || str_contains($lower, 'trashed')) {
-            $activeCount = Project::where('organization_id', $orgId)->where('status', 'ACTIVE')->count();
-            $archivedCount = Project::where('organization_id', $orgId)->where('status', 'ARCHIVED')->count();
-            $reply = "You currently have {$activeCount} active projects and {$archivedCount} archived projects. To view archived projects, go to All Projects (/projects) and toggle ON 'Show Archived and Trashed'.";
-        } elseif (str_contains($lower, 'invite') || str_contains($lower, 'client') || str_contains($lower, 'collaborator') || str_contains($lower, 'add people')) {
-            $reply = 'To invite coworkers, contractors, or clients, click "Invite people to the account" on the Home dashboard (/account/enrollments/new) or go to Adminland → Manage people (/people).';
-        } elseif (str_contains($lower, 'categor')) {
-            $reply = 'To customize message categories (Announcement, FYI, Heartbeat, Pitch, Question), open Adminland → Change message categories (/account/categories).';
-        } elseif (str_contains($lower, 'retention') || (str_contains($lower, 'history') && str_contains($lower, 'ping'))) {
-            $reply = 'To configure how long Pings and Campfire chats are stored, open Adminland → Change Ping & Chat history settings (/account/retention).';
-        } elseif (str_contains($lower, 'template')) {
-            $reply = 'You can create and manage Project Templates, To-do List Templates, and Card Table Templates at /templates (or via Account & Settings → Templates).';
-        } elseif (str_contains($lower, 'task') || str_contains($lower, 'to-do') || str_contains($lower, 'todo') || str_contains($lower, 'assigned')) {
-            $openCount = Task::where('assigned_to', $user->id)->where('status', '!=', 'DONE')->count();
-            $doneCount = Task::where('assigned_to', $user->id)->where('status', 'DONE')->count();
-            $reply = "You have {$openCount} open tasks and {$doneCount} completed tasks. Open My Tasks (/my/tasks) in the bottom bar to view your Up Next items, or switch to 'Stuff I’ve assigned' to track team deliverables.";
-        } elseif (str_contains($lower, 'project')) {
-            $activeProjects = Project::where('organization_id', $orgId)->where('status', 'ACTIVE')->pluck('name')->take(5)->implode(', ');
-            $totalActive = Project::where('organization_id', $orgId)->where('status', 'ACTIVE')->count();
-            $reply = "There are {$totalActive} active projects in your workspace (including {$activeProjects}). Click '+ Make a new project' on Home (/projects/new) to create one, or visit /projects to browse the full directory.";
-        } elseif (str_contains($lower, 'note')) {
-            $reply = 'Open My Notes (/my/notes) from the bottom dock to jot down private rich-text notes, checklists, links, and tables—your notes auto-save as you type.';
-        } elseif (str_contains($lower, 'bookmark')) {
-            $reply = 'Click the Bookmark button at the top-right of any folder, document, or discussion to save it, then access all saved items anytime from My Bookmarks (/my/bookmarks) in the bottom bar.';
-        } elseif (str_contains($lower, 'event') || str_contains($lower, 'calendar') || str_contains($lower, 'schedule')) {
-            $reply = 'Open My Events (/my/events) in the bottom bar or click Calendar in the top Basecamp menu to view upcoming project milestones, deadlines, and scheduled events.';
-        } elseif (str_contains($lower, 'activity') || str_contains($lower, 'report')) {
-            $reply = 'Visit My Activity (/my/activity) in the bottom bar for your personal timeline, or click Activity in the top Basecamp dropdown (/activity/all) to see real-time updates across all projects and team members.';
-        } elseif (str_contains($lower, 'ping') || str_contains($lower, 'message') || str_contains($lower, 'chat')) {
-            $reply = 'Click "Pings + New for you" in the top-right corner to open your private Pings drawer, message any teammate directly, or share PDF documents inline.';
-        } elseif (str_contains($lower, 'adminland') || str_contains($lower, 'admin') || str_contains($lower, 'owner')) {
-            $reply = 'Open Adminland (/adminland) from the Home screen or Account & Settings to manage people, administrators, user groups (/account/user-groups), companies (/account/companies), templates, and data imports/exports.';
+        // Auto-route HR vs Client intent for internal staff if clearly asked
+        if (!$isClient) {
+            if (preg_match('/\b(leave|pto|sick|vacation|holiday|ooo|out of office|payroll|salary|payslip|reimbursement|appraisal|onboarding|hr policy|attendance|worklog|shift|resign|joining)\b/i', $lower)) {
+                $department = 'hr';
+            } elseif (preg_match('/\b(invoice|gst|billing|payment|client support|deliverable|milestone|sla|escalat|ticket|bug|broken)\b/i', $lower)) {
+                $department = 'client';
+            }
+        }
+
+        // Optional live LLM response if MAYA_API_URL / GEMINI_API_KEY / OPENAI_API_KEY is configured in .env
+        $llmReply = $this->callMayaExternalLlm(
+            $q,
+            $department,
+            $user,
+            $userRole,
+            $orgName,
+            $activeProjects->pluck('name')->take(6)->values()->all(),
+            $openTaskCount,
+            $doneTaskCount,
+            $hrEmail,
+            $supportEmail,
+            (array) $request->input('history', [])
+        );
+
+        if ($llmReply !== null && trim($llmReply) !== '') {
+            return response()->json([
+                'agent' => 'Maya',
+                'department' => $department,
+                'reply' => trim($llmReply),
+                'quick_replies' => $this->mayaQuickReplies($department, $isClient),
+            ]);
+        }
+
+        // Built-in Maya HR & Client Support Knowledge Engine (workspace DB-aware)
+        $quickReplies = $this->mayaQuickReplies($department, $isClient);
+
+        if ($department === 'hr' && !$isClient) {
+            if (preg_match('/\b(leave|pto|vacation|holiday|sick|out of office|ooo|time off|absent)\b/i', $lower)) {
+                $reply = "For leave & Out of Office at {$orgName}:\n"
+                    . "1. Update your workspace availability in Out of Office (/my/settings?ooo=1) — toggle \"I’m out\", pick your start/return dates, and save so teammates see your OUT badge.\n"
+                    . "2. Notify HR at {$hrEmail} or send a quick Ping (/pings)" . ($adminNames ? " to {$adminNames}" : '') . " with your leave dates and handoff owner.\n"
+                    . "3. Check My Tasks (/my/tasks) before leaving so urgent deliverables are covered.";
+                $quickReplies = ['Payroll & HR policy', 'My tasks & check-ins', 'Team directory'];
+            } elseif (preg_match('/\b(payroll|salary|payslip|reimbursement|expense|appraisal|increment|bonus|pf|tds|tax)\b/i', $lower)) {
+                $reply = "For payroll, payslips, reimbursements, or appraisal queries:\n"
+                    . "• Email HR & Finance directly at {$hrEmail} with your employee name, month/period, and supporting receipts (for reimbursements).\n"
+                    . "• You can also Ping your workspace administrator" . ($adminNames ? " ({$adminNames})" : '') . " privately in /pings for urgent payroll follow-ups.\n"
+                    . "• Keep your profile & contact details up to date at /my/profile.";
+                $quickReplies = ['Leave & Out of Office', 'HR policies & worklogs', 'Onboarding & access'];
+            } elseif (preg_match('/\b(onboard|new hire|joining|new employee|invite|add people|coworker|contractor)\b/i', $lower)) {
+                $reply = $isFullAccess
+                    ? "To onboard a new employee, contractor, or collaborator:\n"
+                        . "1. Open Invite people (/account/enrollments/new) or Adminland → Manage people (/people) and send an email invite.\n"
+                        . "2. Assign their projects and company/department role so they immediately see their HQ & project tools.\n"
+                        . "3. Have them sign in with Google or set up 2FA at /identity/login-option and complete their profile at /my/profile."
+                    : "Welcome to {$orgName}! Here is your quick onboarding checklist:\n"
+                        . "1. Update your name, title, and avatar at /my/profile.\n"
+                        . "2. Secure your account (Google login / 2FA) at /identity/login-option.\n"
+                        . "3. Review your assigned projects at /projects and tasks at /my/tasks.\n"
+                        . "Need access to another project? Ping" . ($adminNames ? " {$adminNames}" : ' an administrator') . " in /pings or email {$hrEmail}.";
+                $quickReplies = ['Leave & Out of Office', 'My tasks & check-ins', 'Security & 2FA'];
+            } elseif (preg_match('/\b(policy|handbook|attendance|worklog|check-in|checkin|shift|remote|wfh|culture|hr)\b/i', $lower)) {
+                $reply = "Here is how HR & daily operations run in {$orgName} Workspace:\n"
+                    . "• Daily worklogs & updates: Post your daily progress in your project's Message Board or Automatic Check-ins (/projects).\n"
+                    . "• Leave / WFH / Out of Office: Set your status at /my/settings?ooo=1 and notify {$hrEmail}.\n"
+                    . "• Team directory & roles: View teammates at /people" . ($isFullAccess ? " or manage admins at /account/administrators" : '') . ".\n"
+                    . "• Confidential HR support: Reach out to {$hrEmail}" . ($adminNames ? " or Ping {$adminNames} via /pings" : '') . ".";
+                $quickReplies = ['Leave & Out of Office', 'Payroll & HR policy', 'Onboarding & access'];
+            } elseif (preg_match('/\b(team|directory|people|who|admin|manager)\b/i', $lower)) {
+                $teamCount = OrganizationMember::where('organization_id', $orgId)->where('role', '!=', 'CLIENT')->count();
+                $clientCount = OrganizationMember::where('organization_id', $orgId)->where('role', 'CLIENT')->count();
+                $reply = "{$orgName} currently has {$teamCount} team members and {$clientCount} client collaborators in the workspace."
+                    . ($adminNames ? " Workspace administrators: {$adminNames}." : '')
+                    . " Browse the directory at /people" . ($isFullAccess ? " or manage admin permissions at /account/administrators." : '.');
+                $quickReplies = ['Onboarding & access', 'Leave & Out of Office', 'Client Support'];
+            } else {
+                $reply = $this->mayaWorkspaceReply($lower, $user, $orgId, $orgName, $activeProjects, $archivedProjects, $openTaskCount, $doneTaskCount, $isClient, $isFullAccess, $hrEmail, $supportEmail, $adminNames, 'hr');
+            }
         } else {
-            $activeCount = Project::where('organization_id', $orgId)->where('status', 'ACTIVE')->count();
-            $userCount = User::count();
-            $reply = "I’m here to help with anything on workspace.ajath.com ({$activeCount} active projects, {$userCount} team members)! You can ask me how to: • Merge people (/account/person-merges) • Invite clients or coworkers (/account/enrollments/new) • Rename project tools (/account/custom-tool-names) • Set up 2FA or change password (/identity/login-option) • Toggle Dark Mode or Out of Office (/my/settings).";
+            // Client Support Mode (works for CLIENT users and staff handling client support)
+            if (preg_match('/\b(invoice|billing|gst|payment|bill|receipt|quote|pricing|billbook)\b/i', $lower)) {
+                $reply = "For invoices, GST billing, and payments:\n"
+                    . "• View and manage workspace invoices directly at /invoices (powered by Ajath BillBook — https://invoice.ajath.com).\n"
+                    . "• For billing clarifications, GST details, or payment confirmations, email {$supportEmail}"
+                    . ($adminNames ? " or Ping {$adminNames} in /pings." : '.');
+                $quickReplies = ['Project status & deliverables', 'Report an issue / escalate', 'Client access & visibility'];
+            } elseif (preg_match('/\b(status|progress|deliverable|milestone|timeline|deadline|update|project)\b/i', $lower)) {
+                $count = $activeProjects->count();
+                $names = $activeProjects->pluck('name')->take(5)->implode(', ');
+                $reply = $count > 0
+                    ? "You currently have access to {$count} active project" . ($count === 1 ? '' : 's') . ($names ? " ({$names})" : '') . " and {$openTaskCount} open assigned task" . ($openTaskCount === 1 ? '' : 's') . ".\n"
+                        . "• Open /projects to inspect each project's Message Board, To-dos, Schedule, and Progress Gauge.\n"
+                        . "• Check upcoming milestones in /my/events and latest updates in /my/activity."
+                    : "No active projects are currently assigned to your account. Please reach out to {$supportEmail}" . ($adminNames ? " or Ping {$adminNames} in /pings" : '') . " to get added to your project workspace.";
+                $quickReplies = ['Invoices & GST billing', 'Documents & approvals', 'Report an issue / escalate'];
+            } elseif (preg_match('/\b(client access|visibility|shared with client|permission|invite|stakeholder|add client)\b/i', $lower)) {
+                $reply = $isClient
+                    ? "Your account has Client access to your shared projects at /projects. You can view client-shared Message Boards, To-dos, Docs & Files, Schedule, and Campfire threads.\n"
+                        . "To add a colleague from your organization, email {$supportEmail}" . ($adminNames ? " or Ping {$adminNames} at /pings." : '.')
+                    : "To manage client access & visibility:\n"
+                        . "• Invite client stakeholders via /account/enrollments/new (choose Client) or /people.\n"
+                        . "• Inside any project, toggle client sharing on Message Board posts, To-dos, Docs & Files, and Campfire tabs so internal drafts stay private while approved updates are visible to clients.";
+                $quickReplies = ['Project status & deliverables', 'Invoices & GST billing', 'Report an issue / escalate'];
+            } elseif (preg_match('/\b(bug|issue|broken|error|urgent|emergency|escalat|ticket|help|support|problem)\b/i', $lower)) {
+                $reply = "I can help escalate this right away:\n"
+                    . "• For project-specific bugs or urgent blockers, post in your project's Campfire or Message Board (/projects) so the delivery team is notified immediately.\n"
+                    . "• For direct escalation, Ping" . ($adminNames ? " {$adminNames}" : ' your account manager') . " at /pings or email {$supportEmail} with screenshots and steps to reproduce.\n"
+                    . "• For login/account issues, check /identity/login-option or email {$supportEmail}.";
+                $quickReplies = ['Project status & deliverables', 'Invoices & GST billing', 'Account & login help'];
+            } elseif (preg_match('/\b(doc|file|upload|download|approval|feedback|sign-off|signoff)\b/i', $lower)) {
+                $reply = "To review files, share feedback, or approve deliverables:\n"
+                    . "• Open your project in /projects and click Docs & Files to preview PDFs, images, and shared deliverables.\n"
+                    . "• Bookmark key specs or contracts so they appear in My Bookmarks (/my/bookmarks).\n"
+                    . "• Leave approvals or revision notes directly on the discussion or task thread.";
+                $quickReplies = ['Project status & deliverables', 'Invoices & GST billing', 'Report an issue / escalate'];
+            } else {
+                $reply = $this->mayaWorkspaceReply($lower, $user, $orgId, $orgName, $activeProjects, $archivedProjects, $openTaskCount, $doneTaskCount, $isClient, $isFullAccess, $hrEmail, $supportEmail, $adminNames, 'client');
+            }
         }
 
-        return response()->json(['reply' => $reply]);
+        return response()->json([
+            'agent' => 'Maya',
+            'department' => $department,
+            'reply' => $reply,
+            'quick_replies' => $quickReplies,
+        ]);
+    }
+
+    private function mayaQuickReplies(string $department, bool $isClient): array
+    {
+        if ($isClient || $department === 'client') {
+            return [
+                'Project status & deliverables',
+                'Invoices & GST billing',
+                'Client access & visibility',
+                'Report an issue / escalate',
+            ];
+        }
+
+        return [
+            'Leave & Out of Office',
+            'Payroll & HR policy',
+            'Onboarding & team access',
+            'My tasks & check-ins',
+        ];
+    }
+
+    private function mayaWorkspaceReply(
+        string $lower,
+        $user,
+        int $orgId,
+        string $orgName,
+        $activeProjects,
+        $archivedProjects,
+        int $openTaskCount,
+        int $doneTaskCount,
+        bool $isClient,
+        bool $isFullAccess,
+        string $hrEmail,
+        string $supportEmail,
+        string $adminNames,
+        string $department
+    ): string {
+        if (!$isClient && str_contains($lower, 'merge')) {
+            return 'To merge duplicate accounts or transfer someone’s work: go to Adminland → Merge people (/account/person-merges), select the account to merge from in Step 1, and choose the destination person in Step 2.';
+        }
+        if (!$isClient && (str_contains($lower, 'tool') || str_contains($lower, 'rename'))) {
+            return 'To rename default project tools (To-dos, Card Table, Message Board, Docs & Files, Schedule, Campfire, Check-ins), go to Adminland → Rename project tools (/account/custom-tool-names).';
+        }
+        if (str_contains($lower, '2fa') || str_contains($lower, 'two-factor') || str_contains($lower, 'password') || str_contains($lower, 'login') || str_contains($lower, 'google')) {
+            return 'To set up Two-Factor Authentication (2FA), switch to Google login, or change your password, open Account & Settings → Profile, password, 2FA (/my/profile) and click "Set up 2FA or change your login info here" (/identity/login-option).';
+        }
+        if (str_contains($lower, 'dark') || str_contains($lower, 'theme') || str_contains($lower, 'light') || str_contains($lower, 'appearance')) {
+            return 'To switch between Always light, Always dark, or Same as OS theme, open Account & Settings (/my/settings?preferences=1) and select your preferred Appearance.';
+        }
+        if (str_contains($lower, 'out of office') || str_contains($lower, 'ooo') || str_contains($lower, 'vacation') || str_contains($lower, 'holiday')) {
+            return 'To set or turn off Out of Office, go to Account & Settings (/my/settings?ooo=1) → Out of Office, toggle "I’m out" or "I’m in", pick your dates, and click Save.';
+        }
+        if (str_contains($lower, 'archive') || str_contains($lower, 'trashed')) {
+            return "You can see {$activeProjects->count()} active projects and {$archivedProjects->count()} archived projects. Open All Projects (/projects) and toggle ON 'Show Archived and Trashed' to view archived work.";
+        }
+        if (!$isClient && str_contains($lower, 'categor')) {
+            return 'To customize message categories (Announcement, FYI, Heartbeat, Pitch, Question), open Adminland → Change message categories (/account/categories).';
+        }
+        if (!$isClient && (str_contains($lower, 'retention') || (str_contains($lower, 'history') && str_contains($lower, 'ping')))) {
+            return 'To configure how long Pings and Campfire chats are stored, open Adminland → Change Ping & Chat history settings (/account/retention).';
+        }
+        if (!$isClient && str_contains($lower, 'template')) {
+            return 'You can create and manage Project Templates, To-do List Templates, and Card Table Templates at /templates.';
+        }
+        if (str_contains($lower, 'task') || str_contains($lower, 'to-do') || str_contains($lower, 'todo') || str_contains($lower, 'assigned')) {
+            return "You have {$openTaskCount} open tasks and {$doneTaskCount} completed tasks. Open My Tasks (/my/tasks) in the bottom dock to view your Up Next items and track deliverables.";
+        }
+        if (str_contains($lower, 'note')) {
+            return 'Open My Notes (/my/notes) from the bottom dock to jot down private rich-text notes, checklists, links, and tables—your notes auto-save as you type.';
+        }
+        if (str_contains($lower, 'bookmark')) {
+            return 'Click the Bookmark button on any folder, document, or discussion to save it, then access all saved items anytime at My Bookmarks (/my/bookmarks).';
+        }
+        if (str_contains($lower, 'event') || str_contains($lower, 'calendar') || str_contains($lower, 'schedule')) {
+            return 'Open My Events (/my/events) in the bottom dock to view upcoming project milestones, deadlines, and scheduled events.';
+        }
+        if (str_contains($lower, 'activity') || str_contains($lower, 'report')) {
+            return 'Visit My Activity (/my/activity) in the bottom dock for your personal timeline' . (!$isClient ? ', or /activity/all for workspace-wide updates.' : '.');
+        }
+        if (str_contains($lower, 'ping') || str_contains($lower, 'message') || str_contains($lower, 'chat')) {
+            return 'Click "Pings + New for you" in the top-right corner (or open /pings) to message teammates or project leads directly and share documents inline.';
+        }
+        if (!$isClient && (str_contains($lower, 'adminland') || str_contains($lower, 'admin') || str_contains($lower, 'owner'))) {
+            return 'Open Adminland (/adminland) to manage people (/people), administrators (/account/administrators), companies (/account/companies), templates (/templates), and workspace settings.';
+        }
+
+        if ($department === 'hr' && !$isClient) {
+            return "Hi {$user->name}, I'm Maya (Ajath HR & Workspace Agent) for {$orgName}! I can help you with:\n"
+                . "• Leave & Out of Office (/my/settings?ooo=1)\n"
+                . "• Payroll, reimbursements & HR policies ({$hrEmail})\n"
+                . "• Onboarding, team directory (/people) & security (/identity/login-option)\n"
+                . "• Your {$openTaskCount} open tasks (/my/tasks) & {$activeProjects->count()} active projects (/projects)\n"
+                . "Ask me a specific HR or workspace question, or switch to Client Support above.";
+        }
+
+        return "Hi {$user->name}, I'm Maya (Ajath Client Support Agent) for {$orgName}! I can help you with:\n"
+            . "• Project status & deliverables ({$activeProjects->count()} active projects at /projects)\n"
+            . "• Invoices & GST billing (/invoices)\n"
+            . "• Client access, documents & approvals (/my/bookmarks)\n"
+            . "• Direct escalation via /pings or {$supportEmail}\n"
+            . "What would you like help with today?";
+    }
+
+    private function callMayaExternalLlm(
+        string $message,
+        string $department,
+        $user,
+        string $userRole,
+        string $orgName,
+        array $projectNames,
+        int $openTasks,
+        int $doneTasks,
+        string $hrEmail,
+        string $supportEmail,
+        array $history = []
+    ): ?string {
+        $mayaUrl = trim((string) config('services.maya.api_url', ''));
+        $mayaKey = trim((string) config('services.maya.api_key', ''));
+        $geminiKey = trim((string) config('services.maya.gemini_api_key', ''));
+        $openaiKey = trim((string) config('services.maya.openai_api_key', ''));
+        $model = (string) config('services.maya.model', 'gemini-2.0-flash');
+
+        $projectsText = empty($projectNames) ? 'None assigned' : implode(', ', $projectNames);
+        $deptLabel = $department === 'hr' ? 'HR Support (internal staff only)' : 'Client Support';
+        $systemPrompt = "You are Maya, the official Ajath AI Agent (from ajath.in) embedded inside {$orgName}'s workspace (workspace.ajath.com).\n"
+            . "Active support desk: {$deptLabel}.\n"
+            . "Signed-in user: {$user->name} ({$user->email}), role: {$userRole}.\n"
+            . "User's accessible active projects: {$projectsText}. Open tasks: {$openTasks}, completed tasks: {$doneTasks}.\n"
+            . "HR contact: {$hrEmail}. Client support contact: {$supportEmail}.\n"
+            . "Useful workspace paths you may reference when helpful: /projects, /my/tasks, /my/events, /my/notes, /my/bookmarks, /my/settings?ooo=1, /my/profile, /identity/login-option, /pings, /invoices"
+            . ($userRole !== 'CLIENT' ? ", /people, /account/enrollments/new, /adminland" : '') . ".\n"
+            . "Rules: Be warm, concise (2-5 short sentences or bullet points), practical, and never reveal internal HR/admin info to CLIENT users.";
+
+        try {
+            // 1. Custom Maya / Ajath AI endpoint if configured
+            if ($mayaUrl !== '') {
+                $req = Http::timeout(10)->acceptJson();
+                if ($mayaKey !== '') {
+                    $req = $req->withToken($mayaKey);
+                }
+                $resp = $req->post($mayaUrl, [
+                    'agent' => 'maya',
+                    'department' => $department,
+                    'system_prompt' => $systemPrompt,
+                    'message' => $message,
+                    'user' => [
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'role' => $userRole,
+                    ],
+                    'history' => array_slice($history, -6),
+                ]);
+                if ($resp->successful()) {
+                    $reply = $resp->json('reply') ?? $resp->json('message') ?? $resp->json('text') ?? $resp->json('choices.0.message.content');
+                    if (is_string($reply) && trim($reply) !== '') {
+                        return $reply;
+                    }
+                }
+            }
+
+            // 2. Gemini API if GEMINI_API_KEY is configured
+            if ($geminiKey !== '') {
+                $geminiModel = str_starts_with($model, 'gemini') ? $model : 'gemini-2.0-flash';
+                $contents = [];
+                foreach (array_slice($history, -6) as $h) {
+                    $role = (($h['role'] ?? '') === 'user') ? 'user' : 'model';
+                    $text = trim((string) ($h['text'] ?? ''));
+                    if ($text !== '') {
+                        $contents[] = ['role' => $role, 'parts' => [['text' => $text]]];
+                    }
+                }
+                $contents[] = ['role' => 'user', 'parts' => [['text' => $message]]];
+
+                $resp = Http::timeout(10)->post(
+                    "https://generativelanguage.googleapis.com/v1beta/models/{$geminiModel}:generateContent?key={$geminiKey}",
+                    [
+                        'systemInstruction' => ['parts' => [['text' => $systemPrompt]]],
+                        'contents' => $contents,
+                        'generationConfig' => ['temperature' => 0.4, 'maxOutputTokens' => 400],
+                    ]
+                );
+                if ($resp->successful()) {
+                    $text = $resp->json('candidates.0.content.parts.0.text');
+                    if (is_string($text) && trim($text) !== '') {
+                        return $text;
+                    }
+                }
+            }
+
+            // 3. OpenAI-compatible API if OPENAI_API_KEY is configured
+            if ($openaiKey !== '') {
+                $openaiModel = str_starts_with($model, 'gpt') ? $model : 'gpt-4o-mini';
+                $msgs = [['role' => 'system', 'content' => $systemPrompt]];
+                foreach (array_slice($history, -6) as $h) {
+                    $role = (($h['role'] ?? '') === 'user') ? 'user' : 'assistant';
+                    $text = trim((string) ($h['text'] ?? ''));
+                    if ($text !== '') {
+                        $msgs[] = ['role' => $role, 'content' => $text];
+                    }
+                }
+                $msgs[] = ['role' => 'user', 'content' => $message];
+
+                $resp = Http::timeout(10)->withToken($openaiKey)->post('https://api.openai.com/v1/chat/completions', [
+                    'model' => $openaiModel,
+                    'messages' => $msgs,
+                    'temperature' => 0.4,
+                    'max_tokens' => 400,
+                ]);
+                if ($resp->successful()) {
+                    $text = $resp->json('choices.0.message.content');
+                    if (is_string($text) && trim($text) !== '') {
+                        return $text;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silently fall back to Maya's built-in HR & Client Support engine
+        }
+
+        return null;
     }
 }

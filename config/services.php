@@ -44,4 +44,16 @@ return [
         'project_id' => env('FIREBASE_PROJECT_ID', 'workspace-bb7f2'),
     ],
 
+    // Maya AI Agent (ajath.in) for HR & Client Support
+    'maya' => [
+        'api_url' => env('MAYA_API_URL'),
+        'api_key' => env('MAYA_API_KEY'),
+        'model' => env('MAYA_MODEL', 'gemini-2.0-flash'),
+        'gemini_api_key' => env('GEMINI_API_KEY'),
+        'openai_api_key' => env('OPENAI_API_KEY'),
+        'portal_url' => env('MAYA_PORTAL_URL', 'https://www.ajath.in'),
+        'hr_email' => env('MAYA_HR_EMAIL', 'hr@ajath.com'),
+        'support_email' => env('MAYA_SUPPORT_EMAIL', 'support@ajath.com'),
+    ],
+
 ];

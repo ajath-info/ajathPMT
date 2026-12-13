@@ -27,6 +27,39 @@
         </a>
     </div>
 
+    <!-- Maya AI Agent (HR & Client Support) Banner -->
+    <div class="rounded-3xl p-6 sm:p-7 bg-gradient-to-r from-[#172536] via-[#1f324a] to-[#263e5c] text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+        <div class="flex items-center gap-4">
+            <div class="relative shrink-0">
+                <img src="{{ asset('images/maya-avatar.jpg') }}" alt="Maya AI Agent" class="w-16 h-16 rounded-full object-cover border-2 border-[#f26b4e] shadow-md">
+                <span class="w-3.5 h-3.5 rounded-full bg-[#22c55e] border-2 border-[#172536] absolute bottom-0.5 right-0.5"></span>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h2 class="text-lg font-black tracking-tight text-white">Maya · Ajath AI Support</h2>
+                    <span class="px-2 py-0.5 rounded-full bg-[#f26b4e] text-white text-[10px] font-bold uppercase tracking-wider">Online</span>
+                </div>
+                <p class="text-xs text-white/85 mt-1 max-w-xl">
+                    Instant AI assistance powered by Ajath AI (ajath.in) for HR queries (leave, payroll, onboarding, policies) and Client Support (project deliverables, GST invoices, access & escalations).
+                </p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            @if(strtoupper((string) session('user_role', 'MEMBER')) !== 'CLIENT')
+            <button type="button"
+                    onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', department: 'hr' } }))"
+                    class="px-4 py-2 rounded-full bg-[#f26b4e] hover:bg-[#e0583b] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs">
+                Chat with Maya · HR Support
+            </button>
+            @endif
+            <button type="button"
+                    onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', department: 'client' } }))"
+                    class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition-colors cursor-pointer">
+                Chat with Maya · Client Support
+            </button>
+        </div>
+    </div>
+
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
         <!-- Shortcuts Card -->

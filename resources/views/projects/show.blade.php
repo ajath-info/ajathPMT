@@ -2426,14 +2426,6 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
 
     </div>
 
-    <!-- Bottom-Left "↑ Back to top" Pill Button (Desktop only, shown after scroll) -->
-    <button type="button"
-            onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-            class="hidden lg:inline-flex fixed bottom-12 left-7 z-30 px-3 py-1 rounded-full bg-[#f4f1ea]/95 hover:bg-white border border-[#dedad1] text-[12px] text-[#1d2d35] font-normal shadow-2xs items-center gap-1 transition-colors cursor-pointer">
-        <span>↑</span>
-        <span>Back to top</span>
-    </button>
-
     <!-- Basecamp "Move the Needle — Progress & Status Gauge" Video & Explainer Modal -->
     <div x-show="gaugeHelpModal"
          x-cloak
