@@ -249,6 +249,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/pings/{userId}', [MyStuffController::class, 'sendPing'])->name('my.pings.send');
     Route::get('/support', [MyStuffController::class, 'support'])->name('my.support');
     Route::post('/support/agent', [MyStuffController::class, 'aiSupportAgent'])->name('my.support.agent');
+    Route::get('/support/agents', [MyStuffController::class, 'mayaAgents'])->name('my.support.agents.index');
+    Route::post('/support/agents', [MyStuffController::class, 'storeMayaAgent'])->name('my.support.agents.store');
+    Route::delete('/support/agents/{slug}', [MyStuffController::class, 'destroyMayaAgent'])->name('my.support.agents.destroy');
     Route::get('/apps', [MyStuffController::class, 'apps'])->name('my.apps');
     Route::get('/mobile', [MyStuffController::class, 'apps']);
     Route::get('/my/apps', [MyStuffController::class, 'apps']);

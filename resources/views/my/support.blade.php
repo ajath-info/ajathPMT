@@ -27,7 +27,7 @@
         </a>
     </div>
 
-    <!-- Maya AI Agent (HR & Client Support) Banner -->
+    <!-- Maya AI Agent Hub Banner -->
     <div class="rounded-3xl p-6 sm:p-7 bg-gradient-to-r from-[#172536] via-[#1f324a] to-[#263e5c] text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
         <div class="flex items-center gap-4">
             <div class="relative shrink-0">
@@ -35,30 +35,61 @@
                 <span class="w-3.5 h-3.5 rounded-full bg-[#22c55e] border-2 border-[#172536] absolute bottom-0.5 right-0.5"></span>
             </div>
             <div>
-                <div class="flex items-center gap-2">
-                    <h2 class="text-lg font-black tracking-tight text-white">Maya · Ajath AI Support</h2>
-                    <span class="px-2 py-0.5 rounded-full bg-[#f26b4e] text-white text-[10px] font-bold uppercase tracking-wider">Online</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-lg font-black tracking-tight text-white">Maya · Ajath AI Agent Hub</h2>
+                    <span class="px-2 py-0.5 rounded-full bg-[#f26b4e] text-white text-[10px] font-bold uppercase tracking-wider">{{ count($mayaAgents ?? []) }} Agents Online</span>
                 </div>
                 <p class="text-xs text-white/85 mt-1 max-w-xl">
-                    Instant AI assistance powered by Ajath AI (ajath.in) for HR queries (leave, payroll, onboarding, policies) and Client Support (project deliverables, GST invoices, access & escalations).
+                    Role-specialized AI agents powered by Ajath AI (ajath.in) — covering HR Support, Client Support, Project Manager, UI/UX Designer, iOS, Android, Backend, QA, DevOps, and custom team agents.
                 </p>
             </div>
         </div>
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            @if(strtoupper((string) session('user_role', 'MEMBER')) !== 'CLIENT')
+            @if(!($isClient ?? false))
             <button type="button"
-                    onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', department: 'hr' } }))"
+                    onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', agent: 'hr' } }))"
                     class="px-4 py-2 rounded-full bg-[#f26b4e] hover:bg-[#e0583b] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs">
-                Chat with Maya · HR Support
+                Open Maya Hub
             </button>
             @endif
             <button type="button"
-                    onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', department: 'client' } }))"
+                    onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', agent: 'client' } }))"
                     class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition-colors cursor-pointer">
-                Chat with Maya · Client Support
+                Client Support
             </button>
         </div>
     </div>
+
+    <!-- Maya Specialist Agents Roster -->
+    @if(!empty($mayaAgents))
+    <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-2xs space-y-4">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <h2 class="text-base font-black text-slate-900">Maya Specialist Agents</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Click any specialist agent to start a dedicated chat right inside the workspace.</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            @foreach($mayaAgents as $ag)
+            <button type="button"
+                    onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', agent: '{{ $ag['slug'] }}' } }))"
+                    class="text-left p-4 rounded-2xl border border-[#e5e2dc] bg-[#f8fafc] hover:border-[#f26b4e] transition-all cursor-pointer flex items-start gap-3">
+                <span class="w-9 h-9 rounded-xl text-white text-xs font-black inline-flex items-center justify-center shrink-0 shadow-2xs"
+                      style="background-color: {{ $ag['color'] ?? '#f26b4e' }}">
+                    {{ $ag['short'] ?? 'AI' }}
+                </span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-sm font-bold text-[#1d2d35] truncate">{{ $ag['name'] }}</span>
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 shrink-0">{{ $ag['category'] ?? 'Specialist' }}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1 leading-snug">{{ $ag['tagline'] ?? '' }}</p>
+                </div>
+            </button>
+            @endforeach
+        </div>
+    </div>
+    @endif
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 

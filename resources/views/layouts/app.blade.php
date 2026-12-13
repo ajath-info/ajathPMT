@@ -2339,57 +2339,156 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 </a>
             </nav>
 
-            <!-- Right: Maya AI Agent (HR & Client Support) & Guides Popover -->
+            <!-- Right: Maya Multi-Agent AI Hub (HR, Client, PM, UI/UX, iOS, Android, Backend, QA, DevOps) -->
             @php
                 $mayaIsClient = isset($navUserRole) && strtoupper((string) $navUserRole) === 'CLIENT';
-                $mayaDefaultDept = $mayaIsClient ? 'client' : 'hr';
+                $mayaOrgId = (int) session('active_org_id', 1);
+                $mayaService = app(\App\Services\MayaAgentService::class);
+                $mayaAgentsList = $mayaService->getAgentsForOrg($mayaOrgId, $mayaIsClient);
+                $mayaDefaultSlug = $mayaIsClient ? 'client' : 'hr';
                 $mayaAvatarUrl = asset('images/maya-avatar.jpg');
             @endphp
             <script>
+                window.BC_MAYA_AGENTS = {!! json_encode($mayaAgentsList, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};
                 window.bcSupportWidgetData = function () {
                     const isClient = {{ $mayaIsClient ? 'true' : 'false' }};
-                    const defaultDept = '{{ $mayaDefaultDept }}';
+                    const initialAgents = Array.isArray(window.BC_MAYA_AGENTS) && window.BC_MAYA_AGENTS.length ? window.BC_MAYA_AGENTS : [];
+                    const defaultSlug = '{{ $mayaDefaultSlug }}';
                     const userName = '{{ addslashes(Auth::user()->name ?? 'there') }}';
-                    const defaultQuickReplies = {
-                        hr: ['Leave & Out of Office', 'Payroll & HR policy', 'Onboarding & team access', 'My tasks & check-ins'],
-                        client: ['Project status & deliverables', 'Invoices & GST billing', 'Client access & visibility', 'Report an issue / escalate']
+                    const findBySlug = (list, slug) => list.find((a) => a.slug === slug) || list[0] || {
+                        slug: defaultSlug,
+                        name: isClient ? 'Client Support' : 'HR Support',
+                        short: isClient ? 'CS' : 'HR',
+                        color: isClient ? '#1b74d8' : '#f26b4e',
+                        tagline: isClient ? 'Project updates, GST invoices & escalations' : 'Leave, payroll, onboarding & HR policies',
+                        quick_replies: []
                     };
+                    const startAgent = findBySlug(initialAgents, defaultSlug);
+
                     return {
                         supportOpen: false,
                         supportTab: 'contact',
-                        department: defaultDept,
+                        agents: initialAgents,
+                        activeSlug: startAgent.slug,
+                        agentPickerOpen: false,
+                        createAgentOpen: false,
+                        newAgentName: '',
+                        newAgentTagline: '',
+                        newAgentSaving: false,
+                        newAgentError: '',
                         isClient: isClient,
                         mayaAvatar: '{{ $mayaAvatarUrl }}',
                         guideSearch: '',
                         selectedGuide: null,
                         aiInput: '',
                         aiTyping: false,
-                        quickReplies: defaultQuickReplies[defaultDept],
+                        quickReplies: Array.isArray(startAgent.quick_replies) ? startAgent.quick_replies : [],
                         aiMessages: [
                             {
                                 role: 'assistant',
-                                department: defaultDept,
+                                agentSlug: startAgent.slug,
+                                agentName: startAgent.name,
+                                agentColor: startAgent.color,
                                 time: 'Just now',
                                 text: isClient
-                                    ? 'Hi ' + userName + '! I’m Maya, your Ajath Client Support Agent. Ask me about project status, deliverables, invoices & GST billing, or report an issue.'
-                                    : 'Hi ' + userName + '! I’m Maya, your Ajath AI Agent for HR & Client Support. Choose HR Support or Client Support above, or ask me anything right here.'
+                                    ? 'Hi ' + userName + '! I’m Maya (Client Support). Ask me about project status, deliverables, GST invoices, or escalations.'
+                                    : 'Hi ' + userName + '! I’m Maya — your Ajath AI Team Hub with ' + initialAgents.length + ' specialist agents (HR, Client Support, Project Manager, UI/UX, iOS, Android, Backend, QA & DevOps). Pick any specialist above or ask me right here.'
                             }
                         ],
-                        switchDepartment(dept) {
-                            if (this.isClient && dept === 'hr') return;
-                            if (this.department === dept) return;
-                            this.department = dept;
+                        currentAgent() {
+                            return findBySlug(this.agents, this.activeSlug);
+                        },
+                        switchAgent(slug, silent = false) {
+                            const target = findBySlug(this.agents, this.isClient ? 'client' : slug);
+                            if (!target) return;
+                            const changed = this.activeSlug !== target.slug;
+                            this.activeSlug = target.slug;
                             this.supportTab = 'contact';
-                            this.quickReplies = defaultQuickReplies[dept] || defaultQuickReplies.client;
-                            this.aiMessages.push({
-                                role: 'assistant',
-                                department: dept,
-                                time: 'Just now',
-                                text: dept === 'hr'
-                                    ? 'Switched to HR Support. Ask me about leave & Out of Office, payroll, onboarding, HR policies, or team access.'
-                                    : 'Switched to Client Support. Ask me about project deliverables, invoices & GST billing, client access, or issue escalation.'
+                            this.agentPickerOpen = false;
+                            this.createAgentOpen = false;
+                            this.quickReplies = Array.isArray(target.quick_replies) ? target.quick_replies : [];
+                            if (changed && !silent) {
+                                this.aiMessages.push({
+                                    role: 'assistant',
+                                    agentSlug: target.slug,
+                                    agentName: target.name,
+                                    agentColor: target.color,
+                                    time: 'Just now',
+                                    text: 'Switched to Maya · ' + target.name + '. ' + (target.tagline || 'How can I help?')
+                                });
+                                this.scrollChatToBottom();
+                            }
+                        },
+                        switchDepartment(dept) {
+                            this.switchAgent(dept);
+                        },
+                        createCustomAgent() {
+                            const name = (this.newAgentName || '').trim();
+                            if (!name || this.newAgentSaving) return;
+                            this.newAgentSaving = true;
+                            this.newAgentError = '';
+                            const self = this;
+                            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                            fetch('{{ route('my.support.agents.store') }}', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': token
+                                },
+                                body: JSON.stringify({
+                                    name: name,
+                                    tagline: (this.newAgentTagline || '').trim()
+                                })
+                            })
+                            .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
+                            .then(function(data) {
+                                self.newAgentSaving = false;
+                                if (data && Array.isArray(data.agents)) {
+                                    self.agents = data.agents;
+                                }
+                                self.newAgentName = '';
+                                self.newAgentTagline = '';
+                                self.createAgentOpen = false;
+                                self.agentPickerOpen = false;
+                                if (data && data.agent && data.agent.slug) {
+                                    self.switchAgent(data.agent.slug, true);
+                                    self.aiMessages.push({
+                                        role: 'assistant',
+                                        agentSlug: data.agent.slug,
+                                        agentName: data.agent.name,
+                                        agentColor: data.agent.color,
+                                        time: 'Just now',
+                                        text: (data.created ? 'Created new specialist agent: ' : 'Agent already exists — switched to: ') + data.agent.name + '. ' + (data.agent.tagline || '')
+                                    });
+                                    self.scrollChatToBottom();
+                                }
+                            })
+                            .catch(function() {
+                                self.newAgentSaving = false;
+                                self.newAgentError = 'Could not create agent. Please try again.';
                             });
-                            this.scrollChatToBottom();
+                        },
+                        deleteCustomAgent(slug) {
+                            const self = this;
+                            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                            fetch('/support/agents/' + encodeURIComponent(slug), {
+                                method: 'DELETE',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': token
+                                }
+                            })
+                            .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
+                            .then(function(data) {
+                                if (data && Array.isArray(data.agents)) {
+                                    self.agents = data.agents;
+                                    if (self.activeSlug === slug) {
+                                        self.switchAgent('hr', true);
+                                    }
+                                }
+                            })
+                            .catch(function() {});
                         },
                         scrollChatToBottom() {
                             this.$nextTick(function() {
@@ -2409,6 +2508,11 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         },
                         guides: [
                             {
+                                title: 'Maya Specialist Agents',
+                                summary: 'Switch between HR Support, Client Support, Project Manager, UI/UX Designer, iOS, Android, Backend, QA, and DevOps — or create custom agents.',
+                                body: 'Click the Agents button in Maya’s header to pick any built-in specialist or create your own custom agent. Visit /support to browse the full Maya Agent Roster.'
+                            },
+                            {
                                 title: 'HR: Leave & Out of Office',
                                 summary: 'Set your Out of Office dates in Account & Settings, notify HR (hr@ajath.com), and coordinate task handoffs before taking time off.',
                                 body: 'Open Account & Settings → Out of Office (/my/settings?ooo=1), toggle "I’m out", pick your dates, and save so teammates see your OUT badge. Notify hr@ajath.com and Ping your lead (/pings) with your handoff plan.'
@@ -2417,11 +2521,6 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 title: 'Client Support: Invoices & Deliverables',
                                 summary: 'Track shared project milestones, review Docs & Files, and view GST invoices directly from Ajath Workspace & BillBook.',
                                 body: 'Open /projects to review shared Message Boards, To-dos, Schedule, and Docs & Files. Visit /invoices (powered by Ajath BillBook at https://invoice.ajath.com) for billing and GST invoices, or email support@ajath.com.'
-                            },
-                            {
-                                title: 'Adminland overview',
-                                summary: 'Adminland is the control center for managing people, administrators, groups, companies, tool names, and workspace settings.',
-                                body: 'Adminland (/adminland) lets administrators manage people, add/remove administrators, configure user groups and companies, rename project tools, change message categories, merge people, and manage retention settings.'
                             },
                             {
                                 title: 'Inviting coworkers and clients',
@@ -2433,8 +2532,16 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             const q = (customPrompt || this.aiInput || '').trim();
                             if (!q) return;
                             this.supportTab = 'contact';
-                            const activeDept = this.isClient ? 'client' : this.department;
-                            this.aiMessages.push({ role: 'user', department: activeDept, time: 'Just now', text: q });
+                            this.agentPickerOpen = false;
+                            this.createAgentOpen = false;
+                            const active = this.currentAgent();
+                            this.aiMessages.push({
+                                role: 'user',
+                                agentSlug: active.slug,
+                                agentName: active.name,
+                                time: 'Just now',
+                                text: q
+                            });
                             if (!customPrompt) this.aiInput = '';
                             this.aiTyping = true;
                             const self = this;
@@ -2444,9 +2551,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 return { role: item.role, text: item.text };
                             });
 
-                            const fallbackReply = activeDept === 'hr'
-                                ? 'I can help with HR & workspace requests! Update Out of Office at /my/settings?ooo=1, check My Tasks at /my/tasks, or email hr@ajath.com for payroll and HR policies.'
-                                : 'I can help with Client Support! Check project updates at /projects, invoices & GST billing at /invoices, or email support@ajath.com for immediate escalation.';
+                            const fallbackReply = 'I’m Maya (' + active.name + '). Please try again in a moment, or browse /projects, /my/tasks, and /support.';
 
                             const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
                             fetch('{{ route('my.support.agent') }}', {
@@ -2458,22 +2563,29 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 },
                                 body: JSON.stringify({
                                     message: q,
-                                    department: activeDept,
+                                    agent: active.slug,
+                                    department: active.slug,
                                     history: historyPayload
                                 })
                             })
                             .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
                             .then(function(data) {
                                 self.aiTyping = false;
-                                if (data && data.department && !self.isClient) {
-                                    self.department = data.department;
+                                if (data && Array.isArray(data.agents) && data.agents.length) {
+                                    self.agents = data.agents;
                                 }
+                                if (data && data.agent_slug && !self.isClient) {
+                                    self.activeSlug = data.agent_slug;
+                                }
+                                const resolved = self.currentAgent();
                                 if (data && Array.isArray(data.quick_replies) && data.quick_replies.length) {
                                     self.quickReplies = data.quick_replies;
                                 }
                                 self.aiMessages.push({
                                     role: 'assistant',
-                                    department: (data && data.department) ? data.department : activeDept,
+                                    agentSlug: resolved.slug,
+                                    agentName: (data && data.agent) ? data.agent : resolved.name,
+                                    agentColor: resolved.color,
                                     time: 'Just now',
                                     text: (data && data.reply) ? data.reply : fallbackReply
                                 });
@@ -2483,7 +2595,9 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 self.aiTyping = false;
                                 self.aiMessages.push({
                                     role: 'assistant',
-                                    department: activeDept,
+                                    agentSlug: active.slug,
+                                    agentName: active.name,
+                                    agentColor: active.color,
                                     time: 'Just now',
                                     text: fallbackReply
                                 });
@@ -2494,24 +2608,24 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 };
             </script>
             <div class="relative flex-shrink-0"
-                 @open-support-widget.window="supportOpen = true; supportTab = ($event.detail && $event.detail.tab) ? $event.detail.tab : 'contact'; if ($event.detail && $event.detail.department) { switchDepartment($event.detail.department); }"
+                 @open-support-widget.window="supportOpen = true; supportTab = ($event.detail && $event.detail.tab) ? $event.detail.tab : 'contact'; if ($event.detail && ($event.detail.agent || $event.detail.department)) { switchAgent($event.detail.agent || $event.detail.department); }"
                  x-data="bcSupportWidgetData()">
                 <button type="button"
                         @click="supportOpen = !supportOpen"
                         class="flex items-center gap-1.5 text-[13px] font-medium text-[#1d2d35] hover:underline transition-colors flex-shrink-0 cursor-pointer"
-                        title="Maya — HR & Client Support">
+                        title="Maya — Ajath AI Agents">
                     <span class="relative inline-flex shrink-0">
                         <img src="{{ $mayaAvatarUrl }}" alt="Maya" class="w-5 h-5 rounded-full object-cover border border-[#f26b4e]/70 shadow-2xs">
                         <span class="w-2 h-2 rounded-full bg-[#22c55e] border border-white absolute -bottom-0.5 -right-0.5"></span>
                     </span>
-                    <span class="hidden sm:inline">Maya Support</span>
+                    <span class="hidden sm:inline">Maya Agents</span>
                 </button>
 
-                <!-- Floating Maya AI Agent (HR & Client Support) Popover -->
+                <!-- Floating Maya Multi-Agent AI Hub Popover -->
                 <div x-show="supportOpen"
                      x-cloak
                      @click.outside="supportOpen = false"
-                     class="fixed bottom-[48px] right-4 z-[90] w-[360px] max-w-[calc(100vw-24px)] flex flex-col items-end">
+                     class="fixed bottom-[48px] right-4 z-[90] w-[380px] max-w-[calc(100vw-24px)] flex flex-col items-end">
 
                     <!-- Top Floating "Close ✕" Pill -->
                     <button type="button"
@@ -2522,20 +2636,20 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     </button>
 
                     <!-- Main Popover Card -->
-                    <div class="w-full rounded-[12px] overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.32)] border border-[#d4d0c8] bg-[#eef1f5] flex flex-col h-[535px] max-h-[calc(100vh-115px)]">
+                    <div class="w-full rounded-[12px] overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.34)] border border-[#d4d0c8] bg-[#eef1f5] flex flex-col h-[560px] max-h-[calc(100vh-110px)]">
 
                         <!-- Maya Ajath AI Brand Header -->
-                        <div class="bg-gradient-to-r from-[#172536] via-[#1f324a] to-[#263e5c] text-white pt-3 pb-3.5 px-4 flex-shrink-0">
-                            <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="bg-gradient-to-r from-[#172536] via-[#1f324a] to-[#263e5c] text-white pt-3 pb-3 px-4 flex-shrink-0">
+                            <div class="flex items-center justify-between gap-2 mb-2.5">
                                 <div class="flex items-center gap-1.5 bg-white/10 p-0.5 rounded-full text-[12px] font-semibold">
                                     <button type="button"
                                             @click="supportTab = 'contact'"
                                             class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition-colors cursor-pointer"
                                             :class="supportTab === 'contact' ? 'bg-[#f26b4e] text-white shadow-xs' : 'text-white/85 hover:text-white'">
-                                        <span>Maya Agent</span>
+                                        <span>Maya Agents</span>
                                     </button>
                                     <button type="button"
-                                            @click="supportTab = 'guides'; selectedGuide = null"
+                                            @click="supportTab = 'guides'; selectedGuide = null; agentPickerOpen = false; createAgentOpen = false"
                                             class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition-colors cursor-pointer"
                                             :class="supportTab === 'guides' ? 'bg-[#f26b4e] text-white shadow-xs' : 'text-white/85 hover:text-white'">
                                         <span>Guides</span>
@@ -2548,41 +2662,95 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 </a>
                             </div>
 
-                            <!-- Maya Identity Bar -->
+                            <!-- Active Maya Agent Bar -->
                             <div class="flex items-center gap-3 text-left">
                                 <div class="relative shrink-0">
                                     <img src="{{ $mayaAvatarUrl }}" alt="Maya AI Agent"
-                                         class="w-11 h-11 rounded-full object-cover border-2 border-[#f26b4e] shadow-sm">
-                                    <span class="w-3 h-3 rounded-full bg-[#22c55e] border-2 border-[#172536] absolute bottom-0 right-0"></span>
+                                         class="w-10 h-10 rounded-full object-cover border-2 border-[#f26b4e] shadow-sm">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#22c55e] border-2 border-[#172536] absolute bottom-0 right-0"></span>
                                 </div>
                                 <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-1.5">
-                                        <h3 class="text-[16px] font-bold tracking-tight leading-tight text-white">Maya</h3>
-                                        <span class="px-1.5 py-0.5 rounded bg-[#f26b4e] text-white text-[10px] font-bold uppercase tracking-wide leading-none">Ajath AI</span>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <h3 class="text-[15px] font-bold tracking-tight leading-tight text-white">Maya</h3>
+                                        <span class="px-1.5 py-0.5 rounded text-white text-[10px] font-bold uppercase tracking-wide leading-none"
+                                              :style="'background-color:' + (currentAgent().color || '#f26b4e')"
+                                              x-text="currentAgent().name"></span>
                                     </div>
-                                    <p class="text-[11.5px] text-white/85 mt-0.5 truncate"
-                                       x-text="supportTab === 'guides' ? 'Workspace, HR & Client Help Guides' : (isClient ? 'Client Support · Always online' : (department === 'hr' ? 'HR & Workspace Support · Online' : 'Client Support · Online'))"></p>
+                                    <p class="text-[11px] text-white/80 mt-0.5 truncate"
+                                       x-text="supportTab === 'guides' ? 'Workspace, HR & Client Help Guides' : (currentAgent().tagline || 'Online')"></p>
                                 </div>
                             </div>
 
-                            <!-- HR Support / Client Support Desk Switcher -->
-                            <div x-show="supportTab === 'contact' && !isClient" class="mt-3 grid grid-cols-2 gap-1.5">
+                            <!-- Specialist Agent Switcher & "+ New" Controls -->
+                            <div x-show="supportTab === 'contact' && !isClient" class="mt-2.5 flex items-center gap-1.5">
                                 <button type="button"
-                                        @click="switchDepartment('hr')"
-                                        class="py-1.5 px-2.5 rounded-[7px] text-[12px] font-semibold transition-all cursor-pointer border"
-                                        :class="department === 'hr' ? 'bg-[#f26b4e] text-white border-[#f26b4e] shadow-xs' : 'bg-white/10 text-white/90 border-white/15 hover:bg-white/20'">
-                                    HR Support
+                                        @click="agentPickerOpen = !agentPickerOpen; createAgentOpen = false"
+                                        class="flex-1 py-1.5 px-2.5 rounded-[7px] text-[12px] font-semibold transition-all cursor-pointer border flex items-center justify-between"
+                                        :class="agentPickerOpen ? 'bg-[#f26b4e] text-white border-[#f26b4e]' : 'bg-white/10 text-white border-white/15 hover:bg-white/20'">
+                                    <span class="truncate" x-text="'Switch Specialist (' + agents.length + ' Agents)'"></span>
+                                    <span class="text-[10px] ml-1" x-text="agentPickerOpen ? '▲' : '▼'"></span>
                                 </button>
                                 <button type="button"
-                                        @click="switchDepartment('client')"
-                                        class="py-1.5 px-2.5 rounded-[7px] text-[12px] font-semibold transition-all cursor-pointer border"
-                                        :class="department === 'client' ? 'bg-[#f26b4e] text-white border-[#f26b4e] shadow-xs' : 'bg-white/10 text-white/90 border-white/15 hover:bg-white/20'">
-                                    Client Support
+                                        @click="createAgentOpen = !createAgentOpen; agentPickerOpen = false"
+                                        class="py-1.5 px-2.5 rounded-[7px] text-[12px] font-semibold transition-all cursor-pointer border shrink-0"
+                                        :class="createAgentOpen ? 'bg-[#f26b4e] text-white border-[#f26b4e]' : 'bg-white/10 text-white border-white/15 hover:bg-white/20'">
+                                    + New
                                 </button>
                             </div>
                         </div>
 
-                        <!-- TAB 1: Maya AI Interactive Chat (HR & Client Support) -->
+                        <!-- Expandable Specialist Agent Roster Drawer -->
+                        <div x-show="supportTab === 'contact' && agentPickerOpen && !isClient" x-cloak
+                             class="bg-white border-b border-[#dcdfe4] px-3 py-2.5 max-h-[245px] overflow-y-auto flex-shrink-0 text-left">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-[#6b7280] mb-2">
+                                Select a Maya Specialist Agent
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <template x-for="ag in agents" :key="ag.slug">
+                                    <div @click="switchAgent(ag.slug)"
+                                         class="relative rounded-[8px] p-2 border cursor-pointer transition-all flex items-start gap-2"
+                                         :class="activeSlug === ag.slug ? 'border-[#f26b4e] ring-1 ring-[#f26b4e]/40 bg-[#f8fafc]' : 'border-[#e2e5ea] bg-[#f8fafc] hover:border-[#93c5fd]'">
+                                        <span class="w-6 h-6 rounded-[6px] text-white text-[10px] font-extrabold inline-flex items-center justify-center shrink-0 mt-0.5"
+                                              :style="'background-color:' + (ag.color || '#f26b4e')"
+                                              x-text="ag.short || 'AI'"></span>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="text-[12px] font-bold text-[#1d2d35] truncate" x-text="ag.name"></div>
+                                            <div class="text-[10.5px] text-[#6b7280] truncate" x-text="ag.category || 'Specialist'"></div>
+                                        </div>
+                                        <button type="button"
+                                                x-show="!ag.builtin"
+                                                @click.stop="deleteCustomAgent(ag.slug)"
+                                                title="Remove custom agent"
+                                                class="text-[11px] text-[#6b7280] hover:text-[#dc2626] leading-none px-1 cursor-pointer">×</button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Inline "+ New Agent" Creator Form -->
+                        <div x-show="supportTab === 'contact' && createAgentOpen && !isClient" x-cloak
+                             class="bg-white border-b border-[#dcdfe4] px-3.5 py-3 flex-shrink-0 text-left space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[12px] font-bold text-[#1d2d35]">Create Custom Maya Agent</span>
+                                <button type="button" @click="createAgentOpen = false" class="text-[11px] text-[#6b7280] hover:underline cursor-pointer">Cancel</button>
+                            </div>
+                            <input type="text"
+                                   x-model="newAgentName"
+                                   placeholder="Role name (e.g. SEO Specialist, Security Lead)"
+                                   class="w-full h-[34px] px-2.5 rounded-[6px] border border-[#d1d5db] bg-white text-[12.5px] text-[#1d2d35] focus:outline-none focus:border-[#f26b4e]">
+                            <input type="text"
+                                   x-model="newAgentTagline"
+                                   placeholder="Focus / instructions (optional)"
+                                   class="w-full h-[34px] px-2.5 rounded-[6px] border border-[#d1d5db] bg-white text-[12.5px] text-[#1d2d35] focus:outline-none focus:border-[#f26b4e]">
+                            <div x-show="newAgentError" class="text-[11px] text-[#dc2626]" x-text="newAgentError"></div>
+                            <button type="button"
+                                    @click="createCustomAgent()"
+                                    :disabled="newAgentSaving || !newAgentName.trim()"
+                                    class="w-full py-1.5 rounded-[6px] bg-[#f26b4e] hover:bg-[#e0583b] disabled:opacity-50 text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                                    x-text="newAgentSaving ? 'Creating...' : 'Create Specialist Agent'"></button>
+                        </div>
+
+                        <!-- TAB 1: Maya AI Interactive Chat -->
                         <div x-show="supportTab === 'contact'" class="flex-1 flex flex-col min-h-0 bg-[#eef1f5]">
                             <div id="bc-ai-support-scroll" class="flex-1 overflow-y-auto px-3 py-3 space-y-2.5 text-left">
                                 <template x-for="(m, mIdx) in aiMessages" :key="mIdx">
@@ -2591,8 +2759,9 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                              :class="m.role === 'user' ? 'bg-[#1b74d8] text-white' : 'bg-white text-[#1d2d35] border border-[#e2e5ea]'">
                                             <div x-show="m.role === 'assistant'" class="flex items-center gap-1.5 mb-1">
                                                 <img :src="mayaAvatar" alt="Maya" class="w-4 h-4 rounded-full object-cover">
-                                                <span class="text-[11px] font-bold text-[#f26b4e]"
-                                                      x-text="'Maya · ' + ((m.department || department) === 'hr' ? 'HR Support' : 'Client Support')"></span>
+                                                <span class="text-[11px] font-bold"
+                                                      :style="'color:' + (m.agentColor || '#f26b4e')"
+                                                      x-text="'Maya · ' + (m.agentName || currentAgent().name)"></span>
                                             </div>
                                             <template x-if="m.role === 'assistant'">
                                                 <div class="whitespace-pre-line" x-html="formatAiReply(m.text)"></div>
@@ -2607,7 +2776,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 <div x-show="aiTyping" x-cloak class="flex flex-col items-start">
                                     <div class="rounded-[10px] px-3 py-2 text-[12px] bg-white text-[#6b7280] border border-[#e2e5ea] shadow-2xs italic inline-flex items-center gap-2">
                                         <img :src="mayaAvatar" alt="Maya" class="w-4 h-4 rounded-full object-cover">
-                                        <span>Maya is typing...</span>
+                                        <span x-text="'Maya (' + currentAgent().name + ') is thinking...'"></span>
                                     </div>
                                 </div>
 
@@ -2626,7 +2795,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             <form @submit.prevent="sendAiMessage()" class="bg-white border-t border-[#dcdfe4] px-3 py-2.5 flex items-center gap-2 flex-shrink-0">
                                 <input type="text"
                                        x-model="aiInput"
-                                       :placeholder="department === 'hr' && !isClient ? 'Ask Maya about HR, leave, payroll...' : 'Ask Maya about projects, billing, support...'"
+                                       :placeholder="'Ask Maya (' + currentAgent().name + ')...'"
                                        class="flex-1 text-[13px] text-[#1d2d35] placeholder-[#6b7280] focus:outline-none bg-transparent">
                                 <button type="submit" class="px-3 py-1.5 rounded-[6px] bg-[#f26b4e] hover:bg-[#e0583b] text-white text-[12px] font-semibold cursor-pointer transition-colors">
                                     Send
