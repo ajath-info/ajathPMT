@@ -42,7 +42,7 @@
                                     {{ $m->created_at?->timezone('Asia/Kolkata')->format('M j, Y · g:ia') }}
                                     @if($m->category) &middot; <span class="px-1.5 py-0.5 rounded bg-[#f2f0ec]">{{ $m->category }}</span> @endif
                                 </div>
-                                <p class="text-[13.5px] text-[#283c46] line-clamp-2 mt-1">{{ \Illuminate\Support\Str::limit(strip_tags((string) $m->content), 200) }}</p>
+                                <p class="text-[13.5px] text-[#283c46] line-clamp-2 mt-1">{{ \App\Support\RichText::plainSnippet((string) $m->content, 200) }}</p>
                             </div>
                             @if(($m->comments_count ?? 0) > 0)
                                 <span class="px-2 py-0.5 rounded-full bg-[#388bfd] text-white text-[11px] font-bold shrink-0">{{ $m->comments_count }}</span>

@@ -589,7 +589,7 @@ class ProjectController extends Controller
         $discussions = $discussionsQuery->take(6)->get();
 
         foreach ($discussions as $disc) {
-            $clean = trim(preg_replace('/\s+/', ' ', strip_tags($disc->content ?? '')));
+            $clean = \App\Support\RichText::plainSnippet($disc->content ?? '', 300);
             $clean = preg_replace('/^.*?at\s+\d+:\d+\s+[AP]M\s+\s*/i', '', $clean);
             $clean = ltrim($clean, "•·- \t");
             $disc->snippet = \Illuminate\Support\Str::limit($clean, 140);
@@ -721,7 +721,7 @@ class ProjectController extends Controller
             $nameParts = explode(' ', trim($d->author->name ?? 'Team Member'));
             $shortName = $nameParts[0] . (isset($nameParts[1]) ? ' ' . substr($nameParts[1], 0, 1) . '.' : '');
 
-            $cleanContent = trim(preg_replace('/\s+/', ' ', strip_tags($d->content ?? '')));
+            $cleanContent = \App\Support\RichText::plainSnippet($d->content ?? '', 500);
             $cleanContent = preg_replace('/^.*?at\s+\d+:\d+\s+[AP]M\s+\s*/i', '', $cleanContent);
             $cleanContent = ltrim($cleanContent, "•·- \t");
             $snippetLimit = ($d->project_id == 26) ? 290 : 180;
@@ -886,7 +886,7 @@ class ProjectController extends Controller
                     'action' => 'commented on',
                     'title' => $dc->discussion->title ?? 'Message',
                     'url' => route('projects.discussions.show', [$project->id, $dc->discussion_id]),
-                    'snippet' => \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($dc->content ?? ''))), 180),
+                    'snippet' => \App\Support\RichText::plainSnippet($dc->content ?? '', 180),
                     'created_at' => $dtIst,
                     'time_str' => strtolower($dtIst->format('g:ia')),
                     'date_key' => $dtIst->format('Y-m-d'),
@@ -912,7 +912,7 @@ class ProjectController extends Controller
                     'action' => !empty($pDoc->folder_name) ? ('uploaded a file to ' . $pDoc->folder_name . ':') : 'added a document:',
                     'title' => $pDoc->title,
                     'url' => route('projects.docs', ['id' => $project->id, 'doc_id' => $pDoc->id]),
-                    'snippet' => \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($pDoc->content ?? ''))), 140),
+                    'snippet' => \App\Support\RichText::plainSnippet($pDoc->content ?? '', 140),
                     'created_at' => $dtIst,
                     'time_str' => strtolower($dtIst->format('g:ia')),
                     'date_key' => $dtIst->format('Y-m-d'),
@@ -1714,7 +1714,7 @@ class ProjectController extends Controller
             'id' => time(),
             'percent' => (int) $request->input('percent', 35),
             'status' => $request->input('status', 'on_track'),
-            'notes' => trim((string) $request->input('notes', '')),
+            'notes' => \App\Support\RichText::sanitize($request->input('notes', '')),
             'author' => $user->name ?? 'Manjot Singh',
             'avatar' => ($user->avatar_url && !str_contains($user->avatar_url, 'dicebear')) ? $user->avatar_url : '/uploads/avatars/22369668.png',
             'created_at' => now()->format('M j, Y \a\t g:ia'),
@@ -1795,6 +1795,35 @@ class ProjectController extends Controller
             ->findOrFail($discId);
 
         return view('projects.discussion_detail', compact('project', 'user', 'userRole', 'discussion'));
+    }
+
+    public function updateDiscussion(Request $request, $id, $discId)
+    {
+        $user = Auth::user();
+        $project = Project::findOrFail($id);
+        $this->checkProjectAccess($project, $user);
+
+        $discussion = Discussion::where('project_id', $project->id)->findOrFail($discId);
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'category' => 'nullable|string|max:100',
+            'content' => 'required|string',
+        ]);
+
+        $cleanContent = \App\Support\RichText::sanitize($validated['content']);
+        if ($cleanContent === '') {
+            return back()->withErrors(['content' => 'Please enter message content before saving.']);
+        }
+
+        $discussion->title = trim($validated['title']);
+        if (!empty($validated['category'])) {
+            $discussion->category = trim($validated['category']);
+        }
+        $discussion->content = $cleanContent;
+        $discussion->save();
+
+        return redirect()->route('projects.discussions.show', [$project->id, $discussion->id])->with('success', 'Message updated!');
     }
 
     public function storeComment(Request $request, $id, $discId)
@@ -1895,10 +1924,11 @@ class ProjectController extends Controller
             $title = 'Untitled Document';
         }
 
+        $cleanDocContent = \App\Support\RichText::sanitize($validated['content'] ?? '');
         $doc = Document::create([
             'project_id' => $project->id,
             'title' => $title,
-            'content' => $validated['content'] ?? '',
+            'content' => $cleanDocContent,
             'folder_name' => $validated['folder_name'] ?? null,
             'file_path' => $filePath,
             'file_size' => $fileSize,
@@ -2108,7 +2138,7 @@ class ProjectController extends Controller
             'attachment' => 'nullable|file|max:20480',
         ]);
 
-        $content = trim((string) $request->input('content', ''));
+        $content = str_replace(["\r\n", "\r"], "\n", trim((string) $request->input('content', '')));
         $savedAudioB64 = null;
 
         if ($request->filled('audio_base64')) {
@@ -2375,10 +2405,11 @@ class ProjectController extends Controller
             'answer' => 'required|string|max:5000',
         ]);
 
+        $cleanAnswer = \App\Support\RichText::sanitize($validated['answer']);
         $ans = \App\Models\CheckinAnswer::create([
             'checkin_id' => $validated['checkin_id'],
             'user_id' => $user->id,
-            'answer' => $validated['answer'],
+            'answer' => $cleanAnswer !== '' ? $cleanAnswer : trim($validated['answer']),
         ]);
 
         $checkinQ = \App\Models\Checkin::find($validated['checkin_id']);
@@ -3117,7 +3148,7 @@ class ProjectController extends Controller
             'subject' => $validated['subject'],
             'from_name' => $validated['from_name'] ?? $user->name,
             'from_email' => $validated['from_email'] ?? $user->email,
-            'body' => $validated['body'] ?? '',
+            'body' => \App\Support\RichText::sanitize($validated['body'] ?? ''),
             'forwarded_by' => $user->id,
         ]);
 

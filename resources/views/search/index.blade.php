@@ -74,7 +74,7 @@
                                 <a href="{{ route('projects.discussions.show', [$m->project_id, $m->id]) }}" class="py-2.5 block hover:bg-[#fbfaf8] px-2 -mx-2 rounded">
                                     <div class="text-[15px] font-bold text-[#1b6ac9]">{{ $m->title }}</div>
                                     <div class="text-[12.5px] text-[#6d6a65]">{{ $m->project->name ?? 'Project' }} &middot; {{ $m->author->name ?? 'Team' }} &middot; {{ $m->created_at?->timezone('Asia/Kolkata')->format('M j, Y') }}</div>
-                                    <p class="text-[13.5px] text-[#1d2d35] line-clamp-2 mt-0.5">{{ \Illuminate\Support\Str::limit(strip_tags((string) $m->content), 180) }}</p>
+                                    <p class="text-[13.5px] text-[#1d2d35] line-clamp-2 mt-0.5">{{ \App\Support\RichText::plainSnippet((string) $m->content, 180) }}</p>
                                 </a>
                             @endforeach
                         </div>
@@ -133,7 +133,7 @@
                             @foreach($results['comments'] as $cm)
                                 <a href="{{ $cm->discussion ? route('projects.discussions.show', [$cm->discussion->project_id, $cm->discussion->id]) : '#' }}" class="py-2.5 block hover:bg-[#fbfaf8] px-2 -mx-2 rounded">
                                     <div class="text-[13.5px] text-[#1d2d35]"><strong>{{ $cm->author->name ?? 'Team' }}</strong> on <span class="text-[#1b6ac9] font-semibold">{{ $cm->discussion->title ?? 'Message' }}</span></div>
-                                    <p class="text-[13px] text-[#6d6a65] line-clamp-2">{{ \Illuminate\Support\Str::limit(strip_tags((string) $cm->content), 160) }}</p>
+                                    <p class="text-[13px] text-[#6d6a65] line-clamp-2">{{ \App\Support\RichText::plainSnippet((string) $cm->content, 160) }}</p>
                                 </a>
                             @endforeach
                         </div>

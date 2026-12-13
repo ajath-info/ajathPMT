@@ -61,7 +61,7 @@
                             From <strong>{{ $ef->from_name ?: 'Sender' }}</strong>@if($ef->from_email) &lt;{{ $ef->from_email }}&gt;@endif
                         </div>
                         @if($ef->body)
-                            <div class="mt-2.5 text-[14px] text-[#283c46] whitespace-pre-line leading-relaxed bg-[#fbfaf8] rounded-[8px] border border-[#ece9e2] p-3.5">{{ $ef->body }}</div>
+                            <div class="mt-2.5 text-[14px] text-[#283c46] leading-relaxed bg-[#fbfaf8] rounded-[8px] border border-[#ece9e2] p-3.5">{!! \App\Support\RichText::render($ef->body) !!}</div>
                         @endif
                     </div>
                 @empty

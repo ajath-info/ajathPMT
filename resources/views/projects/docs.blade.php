@@ -1235,8 +1235,8 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                 @endif
 
                 @if($hasReadableBody)
-                    <div class="mt-6 prose max-w-none text-[15px] leading-relaxed text-[#1d2d35] whitespace-pre-line bg-[#fdfcfa] border border-[#ece9e2] rounded-[8px] p-6">
-                        {{ $rawDocContent }}
+                    <div class="mt-6 prose max-w-none text-[15px] leading-relaxed text-[#1d2d35] bg-[#fdfcfa] border border-[#ece9e2] rounded-[8px] p-6">
+                        {!! \App\Support\RichText::render($rawDocContent) !!}
                     </div>
                 @elseif(!$hasRealFile)
                     <div class="mt-6 p-6 rounded-[10px] border border-[#e5e2dc] bg-[#fbfaf8]">
@@ -1904,7 +1904,7 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                                     @else
                                         <p class="text-[14.5px] leading-snug mt-0.5">
                                             <span class="text-[#856d47]">{{ $authorName }} • {{ $dateStr }} •</span>
-                                            <span class="text-[#1d2d35]">{{ ($doc->content && !str_starts_with($doc->content, 'Document:')) ? $doc->content : $itemSizeStr }}</span>
+                                            <span class="text-[#1d2d35]">{{ ($doc->content && !str_starts_with($doc->content, 'Document:')) ? \App\Support\RichText::plainSnippet($doc->content, 160) : $itemSizeStr }}</span>
                                         </p>
                                     @endif
                                 </div>

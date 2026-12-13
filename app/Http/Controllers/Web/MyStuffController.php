@@ -549,7 +549,7 @@ class MyStuffController extends Controller
             $nameParts = explode(' ', trim($d->author->name ?? 'Team Member'));
             $shortName = $nameParts[0] . (isset($nameParts[1]) ? ' ' . substr($nameParts[1], 0, 1) . '.' : '');
 
-            $cleanContent = trim(preg_replace('/\s+/', ' ', strip_tags($d->content ?? '')));
+            $cleanContent = \App\Support\RichText::plainSnippet($d->content ?? '', 500);
             $cleanContent = preg_replace('/^.*?at\s+\d+:\d+\s+[AP]M\s+\s*/i', '', $cleanContent);
             $cleanContent = ltrim($cleanContent, "•·- \t");
             $snippet = \Illuminate\Support\Str::limit($cleanContent, 275);
@@ -841,7 +841,7 @@ class MyStuffController extends Controller
                 'project_id' => $md->project_id,
                 'project_name' => $md->project->name ?? 'Project',
                 'url' => route('projects.discussions.show', [$md->project_id, $md->id]),
-                'snippet' => Str::limit(trim(strip_tags((string) $md->content)), 180),
+                'snippet' => \App\Support\RichText::plainSnippet((string) $md->content, 180),
                 'time_str' => strtolower($dt->format('g:ia')),
                 'date_key' => $dt->format('Y-m-d'),
                 'sort_key' => $dt->toDateTimeString(),
@@ -864,7 +864,7 @@ class MyStuffController extends Controller
                 'project_id' => $mc->discussion->project_id,
                 'project_name' => $mc->discussion->project->name ?? 'Project',
                 'url' => route('projects.discussions.show', [$mc->discussion->project_id, $mc->discussion->id]),
-                'snippet' => Str::limit(trim(strip_tags((string) $mc->content)), 180),
+                'snippet' => \App\Support\RichText::plainSnippet((string) $mc->content, 180),
                 'time_str' => strtolower($dt->format('g:ia')),
                 'date_key' => $dt->format('Y-m-d'),
                 'sort_key' => $dt->toDateTimeString(),
@@ -1287,8 +1287,7 @@ class MyStuffController extends Controller
             $prevSender = $senderKind;
             $prevTs = $dt->timestamp;
 
-            $cleanText = html_entity_decode(strip_tags((string) $m->content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $cleanText = mb_convert_encoding(trim($cleanText), 'UTF-8', 'UTF-8');
+            $cleanText = \App\Support\RichText::toPlainText((string) $m->content);
 
             $formatted[] = [
                 'id' => (int) $m->id,
@@ -1322,11 +1321,12 @@ class MyStuffController extends Controller
             'content' => 'required|string|max:2000',
         ]);
 
+        $cleanPing = str_replace(["\r\n", "\r"], "\n", trim((string) $validated['content']));
         $msg = ChatMessage::create([
             'organization_id' => session('active_org_id', 1),
             'sender_id' => $user->id,
             'recipient_id' => $targetUser->id,
-            'content' => $validated['content'],
+            'content' => $cleanPing,
             'type' => 'direct',
         ]);
 

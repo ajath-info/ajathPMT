@@ -128,8 +128,8 @@ html.bc-theme-dark .bc-needle-privacy-ribbon {
                                 </span>
                             </div>
                             @if(!empty($nd['notes']))
-                                <div class="mt-3 text-[15px] text-[#1d2d35] leading-relaxed whitespace-pre-line">
-                                    {{ $nd['notes'] }}
+                                <div class="mt-3 text-[15px] text-[#1d2d35] leading-relaxed">
+                                    {!! \App\Support\RichText::render($nd['notes']) !!}
                                 </div>
                             @endif
                         </div>

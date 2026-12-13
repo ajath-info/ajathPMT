@@ -86,7 +86,7 @@
                             <div class="rounded-[10px] border border-[#dcd8d0] bg-[#f9f8f6] p-4 flex items-start justify-between gap-3">
                                 <div>
                                     <div class="text-[13px] font-bold text-[#1d2d35]">{{ $b->user->name ?? 'Team Member' }}</div>
-                                    <div class="text-[13.5px] text-[#1d2d35] mt-1">{{ $b->content }}</div>
+                                    <div class="text-[13.5px] text-[#1d2d35] mt-1">{!! \App\Support\RichText::render($b->content) !!}</div>
                                     <div class="text-[11.5px] text-[#6d6a65] mt-1">{{ $b->created_at?->timezone('Asia/Kolkata')->format('M j, Y · g:ia') }}</div>
                                 </div>
                             </div>

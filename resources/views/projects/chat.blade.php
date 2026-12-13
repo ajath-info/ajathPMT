@@ -468,52 +468,63 @@
 
                         // Format Basecamp inline @Mention chips (Matching media_1793346732747_1a06b573.png)
                         $mentionsManjot = (stripos($rawContent, '@Manjot') !== false);
-                        $formattedHtml = e($rawContent);
-                        $formattedHtml = preg_replace(
-                            '/@Shachish(?:\s+Sneh)?\b/i',
-                            '<span class="inline-flex items-center gap-1.5 align-middle"><img src="/uploads/avatars/25036340.png" alt="Shachish" class="w-[20px] h-[20px] rounded-full object-cover"><span>Shachish</span></span>',
-                            $formattedHtml
-                        );
-                        $formattedHtml = preg_replace(
-                            '/@Manjot(?:\s+Singh)?\b/i',
-                            '<span class="inline-flex items-center gap-1.5 align-middle"><span class="relative inline-flex w-[20px] h-[20px]"><img src="/uploads/avatars/22369668.png" alt="Manjot" class="w-[20px] h-[20px] rounded-full object-cover"><span class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 bg-[#ffd500] text-[#1d2d35] text-[5.5px] font-black uppercase px-0.5 rounded-[1.5px] leading-none">OUT</span></span><span>Manjot</span></span>',
-                            $formattedHtml
-                        );
-                        $formattedHtml = preg_replace(
-                            '/@Shiv(?:\s+Narayan)?\b/i',
-                            '<span class="inline-flex items-center gap-1.5 align-middle"><span class="w-[20px] h-[20px] rounded-full bg-[#9333ea] text-white text-[9px] font-bold inline-flex items-center justify-center">SN</span><span>Shiv</span></span>',
-                            $formattedHtml
-                        );
-                        $formattedHtml = preg_replace(
-                            '/@Gaurav(?:\s+Khulbey)?\b/i',
-                            '<span class="inline-flex items-center gap-1.5 align-middle"><span class="w-[20px] h-[20px] rounded-full bg-[#d946ef] text-white text-[9px] font-bold inline-flex items-center justify-center">GK</span><span>Gaurav</span></span>',
-                            $formattedHtml
-                        );
-                        $formattedHtml = preg_replace(
-                            '/@Prashant\b/i',
-                            '<span class="inline-flex items-center gap-1.5 align-middle"><img src="/uploads/avatars/22369670.png" alt="Prashant" class="w-[20px] h-[20px] rounded-full object-cover"><span>Prashant</span></span>',
-                            $formattedHtml
-                        );
-                        $formattedHtml = preg_replace(
-                            '/@Amit(?:\s+Rai)?\b/i',
-                            '<span class="inline-flex items-center gap-1.5 align-middle"><img src="/uploads/avatars/36088205.png" alt="Amit" class="w-[20px] h-[20px] rounded-full object-cover"><span>Amit</span></span>',
-                            $formattedHtml
-                        );
-                        $formattedHtml = preg_replace(
-                            '/\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/i',
-                            '<a href="$2" target="_blank" rel="noopener" class="text-[#1b6ac9] underline hover:text-[#124b8f] break-all">$1</a>',
-                            $formattedHtml
-                        );
-                        $formattedHtml = preg_replace(
-                            '/(?<!["\'>])(https?:\/\/[^\s<]+)/i',
-                            '<a href="$1" target="_blank" rel="noopener" class="text-[#1b6ac9] underline hover:text-[#124b8f] break-all">$1</a>',
-                            $formattedHtml
-                        );
-                        // Markdown Rich Text Formatting (**bold**, *italic*, ~~strike~~, `code`)
-                        $formattedHtml = preg_replace('/\*\*(.+?)\*\*/s', '<strong class="font-bold">$1</strong>', $formattedHtml);
-                        $formattedHtml = preg_replace('/(?<!\*)\*([^\*\n]+)\*(?!\*)/', '<em class="italic">$1</em>', $formattedHtml);
-                        $formattedHtml = preg_replace('/~~(.+?)~~/s', '<del class="line-through">$1</del>', $formattedHtml);
-                        $formattedHtml = preg_replace('/`([^`\n]+)`/', '<code class="px-1.5 py-0.5 rounded bg-black/[0.06] font-mono text-[13px]">$1</code>', $formattedHtml);
+                        if (\App\Support\RichText::isHtml($rawContent)) {
+                            $formattedHtml = \App\Support\RichText::render($rawContent);
+                        } else {
+                            $normChat = str_replace(["\r\n", "\r"], "\n", (string) $rawContent);
+                            $formattedHtml = e($normChat);
+                            $formattedHtml = preg_replace(
+                                '/(?<![A-Za-z0-9._%+\-])@Shachish(?:\s+Sneh)?\b/i',
+                                '<span class="inline-flex items-center gap-1.5 align-middle"><img src="/uploads/avatars/25036340.png" alt="Shachish" class="w-[20px] h-[20px] rounded-full object-cover"><span>Shachish</span></span>',
+                                $formattedHtml
+                            );
+                            $formattedHtml = preg_replace(
+                                '/(?<![A-Za-z0-9._%+\-])@Manjot(?:\s+Singh)?\b/i',
+                                '<span class="inline-flex items-center gap-1.5 align-middle"><span class="relative inline-flex w-[20px] h-[20px]"><img src="/uploads/avatars/22369668.png" alt="Manjot" class="w-[20px] h-[20px] rounded-full object-cover"><span class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 bg-[#ffd500] text-[#1d2d35] text-[5.5px] font-black uppercase px-0.5 rounded-[1.5px] leading-none">OUT</span></span><span>Manjot</span></span>',
+                                $formattedHtml
+                            );
+                            $formattedHtml = preg_replace(
+                                '/(?<![A-Za-z0-9._%+\-])@Shiv(?:\s+Narayan)?\b/i',
+                                '<span class="inline-flex items-center gap-1.5 align-middle"><span class="w-[20px] h-[20px] rounded-full bg-[#9333ea] text-white text-[9px] font-bold inline-flex items-center justify-center">SN</span><span>Shiv</span></span>',
+                                $formattedHtml
+                            );
+                            $formattedHtml = preg_replace(
+                                '/(?<![A-Za-z0-9._%+\-])@Gaurav(?:\s+Khulbey)?\b/i',
+                                '<span class="inline-flex items-center gap-1.5 align-middle"><span class="w-[20px] h-[20px] rounded-full bg-[#d946ef] text-white text-[9px] font-bold inline-flex items-center justify-center">GK</span><span>Gaurav</span></span>',
+                                $formattedHtml
+                            );
+                            $formattedHtml = preg_replace(
+                                '/(?<![A-Za-z0-9._%+\-])@Prashant\b/i',
+                                '<span class="inline-flex items-center gap-1.5 align-middle"><img src="/uploads/avatars/22369670.png" alt="Prashant" class="w-[20px] h-[20px] rounded-full object-cover"><span>Prashant</span></span>',
+                                $formattedHtml
+                            );
+                            $formattedHtml = preg_replace(
+                                '/(?<![A-Za-z0-9._%+\-])@Amit(?:\s+Rai)?\b/i',
+                                '<span class="inline-flex items-center gap-1.5 align-middle"><img src="/uploads/avatars/36088205.png" alt="Amit" class="w-[20px] h-[20px] rounded-full object-cover"><span>Amit</span></span>',
+                                $formattedHtml
+                            );
+                            $formattedHtml = preg_replace(
+                                '/\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/i',
+                                '<a href="$2" target="_blank" rel="noopener" class="text-[#1b6ac9] underline hover:text-[#124b8f] break-all">$1</a>',
+                                $formattedHtml
+                            );
+                            $formattedHtml = preg_replace(
+                                '/(?<!["\'>])(https?:\/\/[^\s<]+)/i',
+                                '<a href="$1" target="_blank" rel="noopener" class="text-[#1b6ac9] underline hover:text-[#124b8f] break-all">$1</a>',
+                                $formattedHtml
+                            );
+                            $formattedHtml = preg_replace(
+                                '/(?<![A-Za-z0-9._%+\-"\'>])([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})/',
+                                '<a href="mailto:$1" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
+                                $formattedHtml
+                            );
+                            // Markdown Rich Text Formatting (**bold**, *italic*, ~~strike~~, `code`)
+                            $formattedHtml = preg_replace('/\*\*(.+?)\*\*/s', '<strong class="font-bold">$1</strong>', $formattedHtml);
+                            $formattedHtml = preg_replace('/(?<!\*)\*([^\*\n]+)\*(?!\*)/', '<em class="italic">$1</em>', $formattedHtml);
+                            $formattedHtml = preg_replace('/~~(.+?)~~/s', '<del class="line-through">$1</del>', $formattedHtml);
+                            $formattedHtml = preg_replace('/`([^`\n]+)`/', '<code class="px-1.5 py-0.5 rounded bg-black/[0.06] font-mono text-[13px]">$1</code>', $formattedHtml);
+                            $formattedHtml = str_replace("\n", '<br>', $formattedHtml);
+                        }
 
                         // Detect Voice Note (either text 'Voice Note (0:06)' or audio attachment)
                         $isVoiceNote = false;
@@ -690,7 +701,7 @@
                                         <span class="font-medium break-all">{{ $displayFileName }}</span>
                                     </div>
                                 @else
-                                    <div class="text-[14.5px] leading-[1.45] whitespace-pre-line break-words">{!! $formattedHtml !!}</div>
+                                    <div class="text-[14.5px] leading-[1.45] break-words">{!! $formattedHtml !!}</div>
                                 @endif
                             </div>
 
@@ -863,7 +874,7 @@
                                                 <span class="text-[#6d6a65] text-[11.5px]">{{ strtolower($msg->created_at->format('g:ia')) }}</span>
                                             </div>
                                         @endif
-                                        <div class="text-[14.5px] leading-[1.45] whitespace-pre-line break-words">{!! $formattedHtml !!}</div>
+                                        <div class="text-[14.5px] leading-[1.45] break-words">{!! $formattedHtml !!}</div>
                                     </div>
                                     <div class="relative self-center" @click.outside="if (openMsgMenuId === {{ $msg->id }}) openMsgMenuId = null">
                                         <button type="button"
@@ -1054,12 +1065,15 @@
                         <button type="submit" class="px-3 py-1 rounded-full bg-[#199849] hover:bg-[#147a3a] text-white font-bold text-[12px] cursor-pointer">Send</button>
                     </div>
 
-                    <div class="flex items-center border border-[#d6d2c9] focus-within:border-[1.5px] focus-within:border-[#1b6ac9] rounded-[7px] bg-white px-4 py-2.5">
-                        <input type="text"
-                               name="content"
-                               x-ref="chatTextInput"
-                               autocomplete="off"
-                               class="flex-1 text-[14.5px] text-[#1d2d35] bg-transparent focus:outline-none">
+                    <div class="flex items-end border border-[#d6d2c9] focus-within:border-[1.5px] focus-within:border-[#1b6ac9] rounded-[7px] bg-white px-4 py-2.5">
+                        <textarea name="content"
+                                  rows="1"
+                                  x-ref="chatTextInput"
+                                  autocomplete="off"
+                                  placeholder="Write a message (Enter to send, Shift+Enter for new line)..."
+                                  oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px';"
+                                  onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.defaultPrevented){event.preventDefault();if(this.value.trim()!==''||(this.form.querySelector('input[type=file]')&&this.form.querySelector('input[type=file]').files.length>0)){this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit();}}"
+                                  class="flex-1 text-[14.5px] text-[#1d2d35] bg-transparent focus:outline-none resize-none leading-[1.45] max-h-[140px] overflow-y-auto"></textarea>
 
                         <!-- Hidden submit button so pressing Enter inside input submits form (unless @mention menu is open) -->
                         <button type="submit" class="hidden" aria-hidden="true"></button>

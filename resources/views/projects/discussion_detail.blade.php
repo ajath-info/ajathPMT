@@ -14,12 +14,17 @@
     $cleanedBody = $rawContent;
 
     // Many imported discussions start with "Author Name • Oct 01, 2021 at 1:24 PM • ..."
+    $hadImportedHeader = false;
     if (preg_match('/^([^•\n]+)\s*•\s*([A-Za-z]{3}\s+\d{1,2},\s+\d{4})(?:\s+at\s+\d{1,2}:\d{2}\s*[AP]M)?\s*•?\s*(.*)$/is', $rawContent, $m)) {
+        $hadImportedHeader = true;
         if ($parsedAuthorName === 'Ajath Infotech' || empty($discussion->author)) {
             $parsedAuthorName = trim($m[1]);
         }
         $parsedDateStr = preg_replace('/\s+0(\d),/', ' $1,', trim($m[2]));
         $cleanedBody = trim($m[3]);
+    }
+    if ($hadImportedHeader && !str_contains($cleanedBody, "\n") && !\App\Support\RichText::isHtml($cleanedBody)) {
+        $cleanedBody = \App\Support\RichText::formatLegacyImportedFlat($cleanedBody);
     }
 
     if (stripos($parsedAuthorName, 'Shubham') !== false && empty($parsedJobTitle)) {
@@ -46,10 +51,10 @@
     ];
     $authorBadgeBg = $badgeColors[$authorInitials] ?? '#15b79e';
 
-    // Split legacy plain-text bullet points ONLY if body is not rich HTML and contains "•"
+    // Split legacy plain-text bullet points ONLY if body is not rich HTML and contains bullet list items ("•")
     $bodyLines = [];
     $bodyHeading = null;
-    if (!\App\Support\RichText::isHtml($cleanedBody) && str_contains($cleanedBody, '•')) {
+    if (!\App\Support\RichText::isHtml($cleanedBody) && (substr_count($cleanedBody, '•') >= 2 || preg_match('/(?:^|\n)\s*•\s*/', $cleanedBody))) {
         $segments = array_values(array_filter(array_map('trim', explode('•', $cleanedBody))));
         if (!empty($segments)) {
             if (str_ends_with($segments[0], ':')) {
@@ -75,7 +80,7 @@
     $formatMentions = function (string $text): string {
         $escaped = e($text);
         return preg_replace_callback(
-            '/@([A-Za-z][A-Za-z0-9_]*(?:\s+(?:Sneh|Singh|Khulbey|Kaur|Kumar|Narayan|Verma|Aneja|Shree|Garg|Banger))?)/',
+            '/(?<![A-Za-z0-9._%+\-])@([A-Za-z][A-Za-z0-9_]*(?:\s+(?:Sneh|Singh|Khulbey|Kaur|Kumar|Narayan|Verma|Aneja|Shree|Garg|Banger))?)(?![A-Za-z0-9.\-]*\.[A-Za-z]{2,})/',
             function ($matches) {
                 $name = trim($matches[1]);
                 $lower = strtolower($name);
@@ -107,6 +112,7 @@
 
 <div x-data="{
          commenting: {{ $isShubhamOct2021 ? 'false' : 'true' }},
+         editingMessage: false,
          notifyMuted: false,
          editSubscribersOpen: (new URLSearchParams(window.location.search)).get('subscription') === 'edit',
          notifyNewMode: 'next_comment',
@@ -237,7 +243,7 @@
                     </svg>
                     <span data-bookmark-label>Bookmark</span>
                 </button>
-                <button type="button" @click="commenting = true" class="text-[#1d2d35] hover:underline cursor-pointer">
+                <button type="button" @click="editingMessage = !editingMessage" class="text-[#1d2d35] hover:underline cursor-pointer" x-text="editingMessage ? 'Cancel edit' : 'Edit'">
                     Edit
                 </button>
                 <div class="relative inline-block">
@@ -353,7 +359,7 @@
                         </ul>
                     @else
                         <div class="mt-2.5 text-[10px] text-[#1d2d35] leading-[1.35] line-clamp-6">
-                            {!! $formatMentions($cleanedBody) !!}
+                            {!! \App\Support\RichText::render($cleanedBody, $formatMentions) !!}
                         </div>
                     @endif
                 </div>
@@ -487,6 +493,43 @@
             @else
                 <!-- Standard Basecamp Message Board Entry View (Exact match to media_1793328896802_8ceeb03d.png) -->
                 <div class="pt-4">
+                    <!-- Inline Edit Message Form -->
+                    <form x-show="editingMessage"
+                          x-cloak
+                          action="{{ route('projects.discussions.update', [$project->id, $discussion->id]) }}"
+                          method="POST"
+                          class="mb-8 p-5 rounded-[10px] border border-[#d8d4cc] bg-[#fbfaf8] space-y-4">
+                        @csrf
+                        @method('PUT')
+                        <div>
+                            <label class="block text-[12.5px] font-bold text-[#1d2d35] mb-1">Title</label>
+                            <input type="text"
+                                   name="title"
+                                   required
+                                   value="{{ $discussion->title }}"
+                                   class="w-full px-3.5 py-2 bg-white border border-[#d6d2c9] rounded-[8px] text-[15px] font-bold text-[#1d2d35] focus:outline-none focus:border-[#1b6ac9]">
+                        </div>
+                        <div>
+                            <label class="block text-[12.5px] font-bold text-[#1d2d35] mb-1">Message</label>
+                            <x-rich-editor
+                                name="content"
+                                :value="$cleanedBody"
+                                input-id="bc-discussion-edit-editor"
+                                placeholder="Write your message..."
+                                min-height="180px"
+                                :required="true" />
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <button type="submit" class="px-5 py-2 rounded-full bg-[#199849] hover:bg-[#147a3a] text-white font-bold text-[13.5px] transition-colors cursor-pointer">
+                                Save changes
+                            </button>
+                            <button type="button" @click="editingMessage = false" class="px-4 py-2 rounded-full border border-[#d6d2c9] bg-white hover:bg-[#f2f0ec] text-[#1d2d35] font-medium text-[13.5px] transition-colors cursor-pointer">
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+
+                    <div x-show="!editingMessage">
                     <h1 class="text-[28px] sm:text-[31px] font-extrabold text-[#1d2d35] tracking-[-0.025em] leading-[1.15]">
                         {{ $discussion->title }}
                     </h1>
@@ -512,7 +555,7 @@
                             @if(!empty($bodyLines))
                                 <ul class="pl-6 list-disc space-y-1.5 text-[16.5px] text-[#1d2d35] leading-[1.45]">
                                     @foreach($bodyLines as $bLine)
-                                        <li>{!! $formatMentions($bLine) !!}</li>
+                                        <li>{!! \App\Support\RichText::render($bLine, $formatMentions) !!}</li>
                                     @endforeach
                                 </ul>
                             @else
@@ -608,6 +651,7 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
                     </div>
                 </div>
             @endif

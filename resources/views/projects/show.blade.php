@@ -814,7 +814,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                         {{ $project->name }}
                     </h1>
                     @if($project->description)
-                    <p class="text-[15.5px] font-normal text-[#1d2d35] mt-1 leading-snug">
+                    <p class="text-[15.5px] font-normal text-[#1d2d35] mt-1 leading-snug whitespace-pre-line">
                         {{ $project->description }}
                     </p>
                     @endif
@@ -1036,7 +1036,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             </h1>
 
             @if(($project->description || $project->client_subtitle || $project->id == 4) && $project->id != 5)
-            <p @click="openDetailsEditor()" class="text-[15.5px] font-normal text-[#1d2d35] mt-1 leading-snug cursor-pointer">
+            <p @click="openDetailsEditor()" class="text-[15.5px] font-normal text-[#1d2d35] mt-1 leading-snug cursor-pointer whitespace-pre-line">
                 {{ $project->description ?: ($project->client_subtitle ?: 'Company-wide announcements and stuff everyone needs to know.') }}
             </p>
             @endif
@@ -1422,7 +1422,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                                         @endif
                                     @else
                                         <p class="text-[11.5px] text-[#1d2d35] leading-[1.28] mt-0.5 line-clamp-2">
-                                            {{ $msg->content }}
+                                            {{ \App\Support\RichText::plainSnippet($msg->content, 160) }}
                                         </p>
                                     @endif
                                 </div>

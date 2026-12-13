@@ -84,18 +84,9 @@
                         if (str_starts_with($raw, 'Subject:')) {
                             $formatted = preg_replace('/^Subject:\s*(.*?)\s+Hi\s+\[Name\],/is', '<strong>Subject:</strong> $1<br><br>Hi [Name],<br><br>', $escaped);
                             $formatted = preg_replace('/\s+Best,\s+\[Your Name\]\s+\[Your Contact Info\]/is', '<br><br>Best,<br>[Your Name]<br>[Your Contact Info]', $formatted);
+                            $formatted = str_replace(["\r\n", "\r", "\n"], '<br>', $formatted);
                         } else {
-                            $formatted = nl2br($escaped);
-                            $formatted = preg_replace(
-                                '~(https?://[^\s<]+)~i',
-                                '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
-                                $formatted
-                            );
-                            $formatted = preg_replace(
-                                '~([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})~',
-                                '<a href="mailto:$1" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
-                                $formatted
-                            );
+                            $formatted = \App\Support\RichText::render($raw);
                         }
 
                         // Timestamp matching Basecamp screenshot (e.g. 11:37am)
@@ -215,14 +206,17 @@
             <!-- Bottom Input Bar (Blue Focus Outline + Right Action Icons) -->
             @if(!$isNikhilRemoved)
             <div class="px-5 py-3.5 bg-white flex-shrink-0">
-                <form action="{{ route('my.pings.send', $targetUser->id) }}" method="POST" class="border-2 border-[#1b6ac9] rounded-[8px] px-3.5 py-2 flex items-center justify-between gap-2 bg-white">
+                <form action="{{ route('my.pings.send', $targetUser->id) }}" method="POST" class="border-2 border-[#1b6ac9] rounded-[8px] px-3.5 py-2 flex items-end justify-between gap-2 bg-white">
                     @csrf
-                    <input type="text" 
-                           name="content" 
-                           required 
-                           autofocus 
-                           class="flex-1 text-[14.5px] text-[#1d2d35] bg-transparent focus:outline-none"
-                           aria-label="Ping message">
+                    <textarea name="content"
+                              rows="1"
+                              required
+                              autofocus
+                              placeholder="Type a Ping (Enter to send, Shift+Enter for new line)..."
+                              oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px';"
+                              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();if(this.value.trim()!==''){this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit();}}"
+                              class="flex-1 text-[14.5px] text-[#1d2d35] bg-transparent focus:outline-none resize-none leading-[1.45] max-h-[140px] overflow-y-auto py-0.5"
+                              aria-label="Ping message"></textarea>
 
                     <div class="flex items-center gap-3 text-[#283c46] flex-shrink-0">
                         <button type="button" class="hover:text-black cursor-pointer" title="Emoji">

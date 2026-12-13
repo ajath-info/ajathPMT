@@ -161,6 +161,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/projects/{id}/messages/new', [ProjectController::class, 'discussions'])->name('projects.messages.new');
     Route::post('/projects/{id}/discussions', [ProjectController::class, 'storeDiscussion'])->name('projects.discussions.store');
     Route::get('/projects/{id}/discussions/{discId}', [ProjectController::class, 'showDiscussion'])->name('projects.discussions.show');
+    Route::match(['put', 'patch', 'post'], '/projects/{id}/discussions/{discId}', [ProjectController::class, 'updateDiscussion'])->name('projects.discussions.update');
     Route::post('/projects/{id}/discussions/{discId}/comments', [ProjectController::class, 'storeComment'])->name('projects.discussions.comment');
 
     Route::get('/projects/{id}/docs', [ProjectController::class, 'docs'])->name('projects.docs');

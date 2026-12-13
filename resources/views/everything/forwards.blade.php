@@ -24,7 +24,7 @@
                             {{ $fw->created_at?->timezone('Asia/Kolkata')->format('M j, Y · g:ia') }}
                         </div>
                         @if(!empty($fw->body))
-                            <p class="text-[13.5px] text-[#283c46] line-clamp-2 mt-1">{{ \Illuminate\Support\Str::limit(strip_tags((string) $fw->body), 180) }}</p>
+                            <p class="text-[13.5px] text-[#283c46] line-clamp-2 mt-1">{{ \App\Support\RichText::plainSnippet((string) $fw->body, 180) }}</p>
                         @endif
                     </a>
                 @empty

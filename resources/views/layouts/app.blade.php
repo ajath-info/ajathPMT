@@ -152,6 +152,7 @@
                     if (opts.initialHtml && this.editableEl) {
                         this.editableEl.innerHTML = opts.initialHtml;
                     }
+                    try { document.execCommand('defaultParagraphSeparator', false, 'div'); } catch (e) {}
                     this.sync(true);
                     const form = root && root.closest('form');
                     if (form) {
@@ -389,6 +390,15 @@
                             this.saveSelection();
                             await this.uploadAndInsert(f, true);
                         }
+                        return;
+                    }
+                    const htmlData = ev.clipboardData ? ev.clipboardData.getData('text/html') : '';
+                    const textData = ev.clipboardData ? ev.clipboardData.getData('text/plain') : '';
+                    if (!htmlData && textData && /[\r\n]/.test(textData)) {
+                        ev.preventDefault();
+                        const safeHtml = this.escapeHtml(textData.replace(/\r\n?/g, '\n')).replace(/\n/g, '<br>');
+                        document.execCommand('insertHTML', false, safeHtml);
+                        this.sync();
                     }
                 },
                 async uploadAndInsert(file, imageOnly) {
@@ -692,7 +702,10 @@
             pointer-events: none;
             display: block;
         }
-        .bc-rich-content p { margin: 0.25em 0; }
+        .bc-rich-content { white-space: normal; word-break: break-word; overflow-wrap: break-word; }
+        .bc-rich-content > div, .bc-rich-content > p { display: block; }
+        .bc-rich-content div:empty, .bc-rich-content p:empty { min-height: 1.4em; }
+        .bc-rich-content p { margin: 0.35em 0; }
         .bc-rich-content p:first-child { margin-top: 0; }
         .bc-rich-content p:last-child { margin-bottom: 0; }
         .bc-rich-content h1, .bc-rich-content h2 { font-size: 1.35em; font-weight: 800; line-height: 1.25; margin: 0.55em 0 0.3em; }
@@ -1658,6 +1671,8 @@
         const targetKey = this.activeDrawerPing.slug || this.activeDrawerPing.id;
         this.drawerMessageInput = '';
         this.$nextTick(() => {
+            const inp = document.getElementById('drawer-ping-input');
+            if (inp) inp.style.height = 'auto';
             const el = document.getElementById('drawer-ping-messages');
             if (el) el.scrollTop = el.scrollHeight;
         });
@@ -3213,12 +3228,14 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 <!-- Bottom Input Box & Toolbar -->
                 <div class="px-3.5 pt-2 pb-2.5 border-t border-[#e4e7ec] bg-white">
                     <form @submit.prevent="sendDrawerPing()">
-                        <input id="drawer-ping-input"
-                               type="text"
-                               x-model="drawerMessageInput"
-                               autocomplete="off"
-                               placeholder="Type a Ping and press Enter..."
-                               class="w-full border-[1.5px] border-[#1b6ac9] rounded-[8px] bg-white px-3 py-2 text-[13.5px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none">
+                        <textarea id="drawer-ping-input"
+                                  rows="1"
+                                  x-model="drawerMessageInput"
+                                  autocomplete="off"
+                                  placeholder="Type a Ping (Enter to send, Shift+Enter for new line)..."
+                                  @input="$el.style.height = 'auto'; $el.style.height = Math.min($el.scrollHeight, 120) + 'px';"
+                                  @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); sendDrawerPing(); }"
+                                  class="w-full border-[1.5px] border-[#1b6ac9] rounded-[8px] bg-white px-3 py-2 text-[13.5px] text-[#1d2d35] placeholder-[#8c8881] focus:outline-none resize-none leading-[1.4] max-h-[120px] overflow-y-auto block"></textarea>
                     </form>
 
                     <div class="mt-2 flex items-center justify-between text-[#4a4640] px-0.5">

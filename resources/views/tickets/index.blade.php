@@ -325,7 +325,7 @@
                                 {{ $t->subject }}
                             </h3>
                             @if($t->description)
-                                <p class="text-[13px] text-[#5c6570] leading-relaxed whitespace-pre-line">{{ $t->description }}</p>
+                                <div class="text-[13px] text-[#5c6570] leading-relaxed">{!! \App\Support\RichText::render($t->description) !!}</div>
                             @endif
 
                             <!-- Meta Info -->
@@ -351,13 +351,13 @@
                                                 <span class="font-normal text-[#6b7280]">· {{ $t->hr_acknowledged_at->diffForHumans() }}</span>
                                             @endif
                                         </div>
-                                        <div class="text-[#5c6570] mt-0.5">{{ $t->hr_acknowledgement_note }}</div>
+                                        <div class="text-[#5c6570] mt-0.5 whitespace-pre-line">{{ $t->hr_acknowledgement_note }}</div>
                                     </div>
                                 </div>
                             @endif
 
                             @if($t->resolution_note)
-                                <div class="mt-1.5 text-[12px] text-[#5c6570]">
+                                <div class="mt-1.5 text-[12px] text-[#5c6570] whitespace-pre-line">
                                     <strong class="text-[#1d2d35]">Resolution:</strong> {{ $t->resolution_note }}
                                 </div>
                             @endif

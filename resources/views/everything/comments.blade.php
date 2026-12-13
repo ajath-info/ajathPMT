@@ -29,7 +29,7 @@
                             <span class="font-semibold text-[#1b6ac9]">{{ $c->title }}</span>
                             <span class="text-[#6d6a65]">&middot; {{ $c->project_name }} &middot; {{ $c->created_at?->timezone('Asia/Kolkata')->format('M j, Y · g:ia') }}</span>
                         </div>
-                        <p class="text-[14px] text-[#283c46] mt-1 line-clamp-3">{{ strip_tags((string) $c->content) }}</p>
+                        <p class="text-[14px] text-[#283c46] mt-1 line-clamp-3">{{ \App\Support\RichText::plainSnippet((string) $c->content, 240) }}</p>
                     </a>
                 @empty
                     <p class="py-10 text-center text-[#6d6a65]">No comments found.</p>

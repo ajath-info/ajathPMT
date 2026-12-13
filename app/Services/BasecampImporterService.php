@@ -232,7 +232,7 @@ class BasecampImporterService
                                 $disc->title = $msg['subject'] ?? 'Untitled Message';
                                 $disc->category = $msg['category']['name'] ?? 'General';
                                 $disc->board_name = $tool['title'] ?? 'Message Board';
-                                $disc->content = strip_tags($msg['content'] ?? '');
+                                $disc->content = \App\Support\RichText::sanitize($msg['content'] ?? '');
                                 $disc->author_id = $authorId;
                                 $disc->is_client_visible = (bool) ($msg['visible_to_clients'] ?? false);
                                 if (!empty($msg['created_at'])) {
@@ -248,7 +248,7 @@ class BasecampImporterService
                                 if (!empty($msg['comments_url'])) {
                                     $comments = Http::withHeaders($headers)->get($msg['comments_url'])->json() ?? [];
                                     foreach ($comments as $c) {
-                                        $cContent = trim(strip_tags($c['content'] ?? ''));
+                                        $cContent = \App\Support\RichText::sanitize($c['content'] ?? '');
                                         $cAuthor = $userMap[$c['creator']['id'] ?? 0] ?? $currentUserId;
                                         $exists = DiscussionComment::where('discussion_id', $disc->id)
                                             ->where('author_id', $cAuthor)
@@ -295,7 +295,7 @@ class BasecampImporterService
                                                 [
                                                     'list_name' => $tlist['title'] ?? ($tlist['name'] ?? 'To-dos'),
                                                     'title' => $td['content'] ?? ($td['title'] ?? 'Untitled To-do'),
-                                                    'description' => trim(strip_tags($td['description'] ?? ($td['notes'] ?? ''))) ?: null,
+                                                    'description' => \App\Support\RichText::sanitize($td['description'] ?? ($td['notes'] ?? '')) ?: null,
                                                     'status' => ($td['completed'] ?? false) ? 'DONE' : 'TODO',
                                                     'due_date' => $td['due_on'] ?? null,
                                                     'priority' => 'MEDIUM',
@@ -321,7 +321,7 @@ class BasecampImporterService
                                     'basecamp_id' => (string) $doc['id'],
                                 ]);
                                 $d->title = $doc['title'] ?? 'Untitled Document';
-                                $d->content = strip_tags($doc['content'] ?? '');
+                                $d->content = \App\Support\RichText::sanitize($doc['content'] ?? '');
                                 $d->author_id = $userMap[$doc['creator']['id'] ?? 0] ?? $currentUserId;
                                 if (!empty($doc['created_at'])) {
                                     $d->created_at = Carbon::parse($doc['created_at']);
@@ -343,7 +343,7 @@ class BasecampImporterService
                                 $d->folder_name = trim((string) ($up['parent']['title'] ?? '')) ?: null;
                                 $d->file_size = isset($up['byte_size']) ? (int) $up['byte_size'] : null;
                                 $d->mime_type = $up['content_type'] ?? null;
-                                $d->content = strip_tags($up['description'] ?? '');
+                                $d->content = \App\Support\RichText::sanitize($up['description'] ?? '');
                                 $d->author_id = $userMap[$up['creator']['id'] ?? 0] ?? $currentUserId;
                                 if (!empty($up['created_at'])) {
                                     $d->created_at = Carbon::parse($up['created_at']);
@@ -365,7 +365,7 @@ class BasecampImporterService
                                 if ($lineBcId !== '' && ChatMessage::where('project_id', $proj->id)->where('basecamp_id', $lineBcId)->exists()) {
                                     continue;
                                 }
-                                $content = trim(strip_tags($line['content'] ?? ''));
+                                $content = \App\Support\RichText::toPlainText($line['content'] ?? '');
                                 $attName = $line['attachments'][0]['filename'] ?? null;
                                 $attSize = isset($line['attachments'][0]['byte_size']) ? (int) $line['attachments'][0]['byte_size'] : null;
                                 if ($content === '' && $attName) {

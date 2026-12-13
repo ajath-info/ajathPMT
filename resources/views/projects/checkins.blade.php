@@ -116,8 +116,8 @@
                                     <div class="mt-3 space-y-2">
                                         @foreach($q->answers->take(3) as $ans)
                                             <div class="text-[13.5px] text-[#1d2d35] flex items-start gap-2">
-                                                <span class="font-bold">{{ $ans->user->name ?? 'Team Member' }}:</span>
-                                                <span class="text-[#4a4640]">{{ $ans->answer }}</span>
+                                                <span class="font-bold shrink-0">{{ $ans->user->name ?? 'Team Member' }}:</span>
+                                                <div class="text-[#4a4640] min-w-0 flex-1">{!! \App\Support\RichText::render($ans->answer) !!}</div>
                                             </div>
                                         @endforeach
                                     </div>
@@ -378,7 +378,7 @@
                                     <span class="font-bold text-[15px] text-[#1d2d35]">{{ $ans->user->name }}</span>
                                     <span class="text-[13px] text-[#6d6a65]">{{ $ans->created_at->diffForHumans() }}</span>
                                 </div>
-                                <div class="mt-1 text-[15px] text-[#1d2d35] whitespace-pre-line leading-relaxed">{{ $ans->answer }}</div>
+                                <div class="mt-1 text-[15px] text-[#1d2d35] leading-relaxed">{!! \App\Support\RichText::render($ans->answer) !!}</div>
                             </div>
                         </div>
                     @empty

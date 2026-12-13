@@ -140,23 +140,15 @@
 
     $formattedNotes = '';
     if ($rawNotes !== '') {
-        if (\App\Support\RichText::isHtml($rawNotes)) {
-            $formattedNotes = \App\Support\RichText::render($rawNotes);
-        } else {
+        if ($isDependencyItem && !\App\Support\RichText::isHtml($rawNotes) && !str_contains($rawNotes, "\n")) {
             $escaped = e($rawNotes);
-            if ($isDependencyItem) {
-                $formattedNotes = preg_replace(
-                    '~^(https?://[^\s<]+)\s*(.*)$~is',
-                    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">$1</a> <strong class="font-bold">$2</strong>',
-                    $escaped
-                );
-            } else {
-                $formattedNotes = preg_replace(
-                    '~(https?://[^\s<]+)~i',
-                    '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">$1</a>',
-                    $escaped
-                );
-            }
+            $formattedNotes = '<div class="bc-rich-content">' . preg_replace(
+                '~^(https?://[^\s<]+)\s*(.*)$~is',
+                '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f] font-normal">$1</a> <strong class="font-bold">$2</strong>',
+                $escaped
+            ) . '</div>';
+        } else {
+            $formattedNotes = \App\Support\RichText::render($rawNotes);
         }
     }
 
@@ -545,9 +537,9 @@ html.bc-theme-dark .bc-completed-pill {
                                     </span>
                                 </div>
                             @elseif($isCardTableItem && $rawNotes !== '')
-                                {{ $rawNotes }}
+                                {!! \App\Support\RichText::render($rawNotes) !!}
                             @elseif($formattedNotes !== '')
-                                {!! nl2br($formattedNotes) !!}
+                                {!! $formattedNotes !!}
                             @else
                                 <button type="button" @click="editing = true" class="font-normal text-[#87837c] hover:text-[#1d2d35] transition-colors cursor-pointer">
                                     Add extra details or attach a file...
@@ -713,7 +705,12 @@ html.bc-theme-dark .bc-completed-pill {
 
                 <div>
                     <label class="block text-xs font-bold text-[#1d2d35] mb-1">Notes</label>
-                    <textarea name="description" rows="4" placeholder="Add extra details, links, or instructions..." class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-[#1b6ac9]">{{ $task->description }}</textarea>
+                    <x-rich-editor
+                        name="description"
+                        :value="$task->description"
+                        input-id="bc-task-edit-notes"
+                        placeholder="Add extra details, links, or instructions..."
+                        min-height="120px" />
                 </div>
 
                 <div class="flex items-center gap-2 pt-2">
@@ -746,21 +743,7 @@ html.bc-theme-dark .bc-completed-pill {
                             : strtoupper(substr($cName, 0, 2));
                         $cAvatar = $resolveAvatarFor($cAuthor, $cName);
 
-                        if (\App\Support\RichText::isHtml($comment->content)) {
-                            $cFormatted = \App\Support\RichText::render($comment->content);
-                        } else {
-                            $cEscaped = e($comment->content);
-                            $cFormatted = preg_replace(
-                                '~(https?://[^\s<]+)~i',
-                                '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
-                                $cEscaped
-                            );
-                            $cFormatted = preg_replace(
-                                '~([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})~',
-                                '<a href="mailto:$1" class="text-[#1b6ac9] underline hover:text-[#124b8f]">$1</a>',
-                                $cFormatted
-                            );
-                        }
+                        $cFormatted = \App\Support\RichText::render($comment->content);
                     @endphp
                     <div class="flex items-start gap-3.5 pb-2">
                         <!-- Left 42px Circular Avatar -->
@@ -815,7 +798,7 @@ html.bc-theme-dark .bc-completed-pill {
 
                             <!-- Comment Text + Bottom-Right Reply & Boost Controls (media_1793277737739 & 29fcb578) -->
                             <div class="mt-1 flex items-end justify-between gap-4">
-                                <div class="text-[15px] text-[#1d2d35] leading-[1.55] whitespace-pre-line break-words">
+                                <div class="text-[15px] text-[#1d2d35] leading-[1.55] break-words flex-1 min-w-0">
                                     {!! $cFormatted !!}
                                 </div>
 
