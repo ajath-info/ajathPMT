@@ -2337,6 +2337,24 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 <a href="{{ request()->routeIs('invoices.*') || request()->routeIs('projects.invoices') ? route('home') : route('invoices.index') }}" class="transition-colors whitespace-nowrap inline-flex items-center gap-1 {{ request()->routeIs('invoices.*') || request()->routeIs('projects.invoices') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline text-[#1b6ac9] font-medium' }}">
                     <span>Invoices &amp; Billing</span>
                 </a>
+                @php
+                    $dockOpenTickets = 0;
+                    try {
+                        if (\Illuminate\Support\Facades\Schema::hasTable('support_tickets')) {
+                            $dtq = \App\Models\SupportTicket::where('organization_id', (int) session('active_org_id', 1))->where('status', 'OPEN');
+                            if (isset($navUserRole) && strtoupper((string) $navUserRole) === 'CLIENT') {
+                                $dtq->where(fn ($q) => $q->where('created_by', Auth::id())->orWhere('assigned_to', Auth::id()));
+                            }
+                            $dockOpenTickets = $dtq->count();
+                        }
+                    } catch (\Throwable $e) {}
+                @endphp
+                <a href="{{ request()->routeIs('tickets.*') ? route('home') : route('tickets.index') }}" class="transition-colors whitespace-nowrap inline-flex items-center gap-1 {{ request()->routeIs('tickets.*') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline text-[#f26b4e] font-semibold' }}">
+                    <span>Tickets</span>
+                    @if($dockOpenTickets > 0)
+                        <span class="px-1.5 py-0.5 rounded-full bg-[#f26b4e] text-white text-[10px] font-extrabold leading-none">{{ $dockOpenTickets }}</span>
+                    @endif
+                </a>
             </nav>
 
             <!-- Right: Maya Multi-Agent AI Hub (HR, Client, PM, UI/UX, iOS, Android, Backend, QA, DevOps) -->
@@ -2382,6 +2400,14 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         selectedGuide: null,
                         aiInput: '',
                         aiTyping: false,
+                        ticketStats: { total: 0, open: 0, closed: 0, hr_acknowledged: 0 },
+                        recentTickets: [],
+                        ticketsLoaded: false,
+                        ticketSubject: '',
+                        ticketDept: defaultSlug,
+                        ticketPriority: 'MEDIUM',
+                        ticketSaving: false,
+                        ticketNotice: '',
                         quickReplies: Array.isArray(startAgent.quick_replies) ? startAgent.quick_replies : [],
                         aiMessages: [
                             {
@@ -2421,6 +2447,62 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         },
                         switchDepartment(dept) {
                             this.switchAgent(dept);
+                        },
+                        loadTickets() {
+                            const self = this;
+                            fetch('{{ route('tickets.index') }}', { headers: { 'Accept': 'application/json' } })
+                                .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
+                                .then(function(data) {
+                                    self.ticketsLoaded = true;
+                                    if (data && data.stats) self.ticketStats = data.stats;
+                                    if (data && Array.isArray(data.tickets)) self.recentTickets = data.tickets;
+                                })
+                                .catch(function() {});
+                        },
+                        createQuickTicket() {
+                            const subj = (this.ticketSubject || '').trim();
+                            if (!subj || this.ticketSaving) return;
+                            this.ticketSaving = true;
+                            this.ticketNotice = '';
+                            const self = this;
+                            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                            fetch('{{ route('tickets.store') }}', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': token
+                                },
+                                body: JSON.stringify({
+                                    subject: subj,
+                                    department: this.isClient ? 'client' : (this.ticketDept || 'hr'),
+                                    priority: this.ticketPriority || 'MEDIUM',
+                                    auto_hr_ack: !this.isClient
+                                })
+                            })
+                            .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
+                            .then(function(data) {
+                                self.ticketSaving = false;
+                                self.ticketSubject = '';
+                                if (data && data.ticket) {
+                                    self.ticketNotice = 'Created ' + data.ticket.ticket_number + (data.ticket.hr_acknowledged ? ' · Acknowledged by Maya HR Agent' : '');
+                                }
+                                self.loadTickets();
+                            })
+                            .catch(function() {
+                                self.ticketSaving = false;
+                                self.ticketNotice = 'Could not create ticket.';
+                            });
+                        },
+                        ticketAction(ticketId, action) {
+                            const self = this;
+                            const token = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                            fetch('/tickets/' + ticketId + '/' + action, {
+                                method: 'POST',
+                                headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token }
+                            })
+                            .then(function() { self.loadTickets(); })
+                            .catch(function() {});
                         },
                         createCustomAgent() {
                             const name = (this.newAgentName || '').trim();
@@ -2641,16 +2723,22 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         <!-- Maya Ajath AI Brand Header -->
                         <div class="bg-gradient-to-r from-[#172536] via-[#1f324a] to-[#263e5c] text-white pt-3 pb-3 px-4 flex-shrink-0">
                             <div class="flex items-center justify-between gap-2 mb-2.5">
-                                <div class="flex items-center gap-1.5 bg-white/10 p-0.5 rounded-full text-[12px] font-semibold">
+                                <div class="flex items-center gap-1 bg-white/10 p-0.5 rounded-full text-[11.5px] font-semibold">
                                     <button type="button"
                                             @click="supportTab = 'contact'"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition-colors cursor-pointer"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors cursor-pointer"
                                             :class="supportTab === 'contact' ? 'bg-[#f26b4e] text-white shadow-xs' : 'text-white/85 hover:text-white'">
-                                        <span>Maya Agents</span>
+                                        <span>Agents</span>
+                                    </button>
+                                    <button type="button"
+                                            @click="supportTab = 'tickets'; agentPickerOpen = false; createAgentOpen = false; loadTickets()"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                                            :class="supportTab === 'tickets' ? 'bg-[#f26b4e] text-white shadow-xs' : 'text-white/85 hover:text-white'">
+                                        <span>Tickets</span>
                                     </button>
                                     <button type="button"
                                             @click="supportTab = 'guides'; selectedGuide = null; agentPickerOpen = false; createAgentOpen = false"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition-colors cursor-pointer"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors cursor-pointer"
                                             :class="supportTab === 'guides' ? 'bg-[#f26b4e] text-white shadow-xs' : 'text-white/85 hover:text-white'">
                                         <span>Guides</span>
                                     </button>
@@ -2803,7 +2891,96 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                             </form>
                         </div>
 
-                        <!-- TAB 2: Workspace, HR & Client Guides -->
+                        <!-- TAB 2: Maya Quick Tickets & Mini Dashboard -->
+                        <div x-show="supportTab === 'tickets'" x-cloak class="flex-1 flex flex-col min-h-0 bg-[#eef1f5]">
+                            <div class="px-3 pt-3 pb-2 space-y-2 flex-shrink-0 border-b border-[#dcdfe4] bg-white">
+                                <div class="grid grid-cols-3 gap-1.5 text-center">
+                                    <div class="rounded-[7px] p-1.5 bg-[#f8fafc] border border-[#e2e5ea]">
+                                        <div class="text-[15px] font-black text-[#f26b4e] leading-tight" x-text="ticketStats.open"></div>
+                                        <div class="text-[10px] font-bold uppercase text-[#6b7280]">Open</div>
+                                    </div>
+                                    <div class="rounded-[7px] p-1.5 bg-[#f8fafc] border border-[#e2e5ea]">
+                                        <div class="text-[15px] font-black text-[#199849] leading-tight" x-text="ticketStats.closed"></div>
+                                        <div class="text-[10px] font-bold uppercase text-[#6b7280]">Closed</div>
+                                    </div>
+                                    <div class="rounded-[7px] p-1.5 bg-[#f8fafc] border border-[#e2e5ea]">
+                                        <div class="text-[15px] font-black text-[#9333ea] leading-tight" x-text="ticketStats.hr_acknowledged"></div>
+                                        <div class="text-[10px] font-bold uppercase text-[#6b7280]">HR Ack</div>
+                                    </div>
+                                </div>
+                                <form @submit.prevent="createQuickTicket()" class="space-y-1.5 text-left">
+                                    <input type="text" x-model="ticketSubject" required
+                                           placeholder="New ticket subject (e.g. Leave request, Bug...)"
+                                           class="w-full h-[32px] px-2.5 rounded-[6px] border border-[#d1d5db] bg-white text-[12px] text-[#1d2d35] focus:outline-none focus:border-[#f26b4e]">
+                                    <div class="flex items-center gap-1.5">
+                                        <select x-show="!isClient" x-model="ticketDept" class="flex-1 h-[30px] px-2 rounded-[6px] border border-[#d1d5db] bg-white text-[11.5px] text-[#1d2d35]">
+                                            <template x-for="ag in agents" :key="ag.slug">
+                                                <option :value="ag.slug" x-text="ag.name"></option>
+                                            </template>
+                                        </select>
+                                        <select x-model="ticketPriority" class="h-[30px] px-2 rounded-[6px] border border-[#d1d5db] bg-white text-[11.5px] text-[#1d2d35]">
+                                            <option value="LOW">Low</option>
+                                            <option value="MEDIUM">Medium</option>
+                                            <option value="HIGH">High</option>
+                                            <option value="URGENT">Urgent</option>
+                                        </select>
+                                        <button type="submit" :disabled="ticketSaving || !ticketSubject.trim()"
+                                                class="h-[30px] px-3 rounded-[6px] bg-[#199849] hover:bg-[#147c3b] disabled:opacity-50 text-white text-[11.5px] font-bold cursor-pointer shrink-0">
+                                            + Raise
+                                        </button>
+                                    </div>
+                                    <div x-show="ticketNotice" class="text-[11px] font-semibold text-[#199849]" x-text="ticketNotice"></div>
+                                </form>
+                            </div>
+
+                            <div class="flex-1 overflow-y-auto px-3 py-2.5 space-y-2 text-left">
+                                <template x-if="recentTickets.length === 0">
+                                    <div class="text-center py-6 text-[12px] text-[#6b7280]">No tickets yet. Raise one above or open the full dashboard.</div>
+                                </template>
+                                <template x-for="tk in recentTickets" :key="tk.id">
+                                    <div class="bg-white rounded-[8px] p-2.5 border border-[#e2e5ea] space-y-1.5">
+                                        <div class="flex items-center justify-between gap-1.5">
+                                            <div class="flex items-center gap-1 flex-wrap">
+                                                <span class="font-mono text-[10.5px] font-extrabold text-[#1d2d35]" x-text="tk.ticket_number"></span>
+                                                <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold text-white"
+                                                      :class="tk.status === 'OPEN' ? 'bg-[#f26b4e]' : 'bg-[#199849]'"
+                                                      x-text="tk.status"></span>
+                                                <span x-show="tk.hr_acknowledged" class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-[#9333ea] text-white">✓ HR Ack</span>
+                                            </div>
+                                            <span class="text-[10px] text-[#6b7280]" x-text="tk.created_at_human"></span>
+                                        </div>
+                                        <div class="text-[12.5px] font-bold text-[#1d2d35] leading-snug" x-text="tk.subject"></div>
+                                        <div class="text-[11px] text-[#6b7280]" x-text="'Assigned: ' + (tk.assignee_name || 'Unassigned') + ' · ' + (tk.assigned_agent_name || tk.department)"></div>
+                                        <div class="flex items-center gap-1.5 pt-0.5">
+                                            <button type="button" x-show="!isClient && !tk.hr_acknowledged"
+                                                    @click="ticketAction(tk.id, 'acknowledge-hr')"
+                                                    class="px-2 py-0.5 rounded bg-[#9333ea] hover:bg-[#7e22ce] text-white text-[10.5px] font-bold cursor-pointer">
+                                                HR Ack
+                                            </button>
+                                            <button type="button" x-show="tk.status === 'OPEN'"
+                                                    @click="ticketAction(tk.id, 'close')"
+                                                    class="px-2 py-0.5 rounded bg-[#199849] hover:bg-[#147c3b] text-white text-[10.5px] font-bold cursor-pointer">
+                                                Close
+                                            </button>
+                                            <button type="button" x-show="tk.status === 'CLOSED'"
+                                                    @click="ticketAction(tk.id, 'reopen')"
+                                                    class="px-2 py-0.5 rounded bg-[#1b74d8] hover:bg-[#1458a6] text-white text-[10.5px] font-bold cursor-pointer">
+                                                Reopen
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div class="bg-white border-t border-[#dcdfe4] px-3 py-2 flex items-center justify-between flex-shrink-0">
+                                <span class="text-[11px] text-[#6b7280]">Full assign &amp; filter dashboard</span>
+                                <a href="{{ route('tickets.index') }}" class="text-[12px] font-bold text-[#1b6ac9] hover:underline">
+                                    Open Tickets Dashboard ↗
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- TAB 3: Workspace, HR & Client Guides -->
                         <div x-show="supportTab === 'guides'" x-cloak class="flex-1 flex flex-col min-h-0">
                             <div class="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
                                 <!-- Single Guide Detail View -->

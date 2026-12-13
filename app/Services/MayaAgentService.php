@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Organization;
 use App\Models\OrganizationMember;
 use App\Models\Project;
+use App\Models\SupportTicket;
 use App\Models\Task;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class MayaAgentService
@@ -291,6 +293,77 @@ class MayaAgentService
                 'department' => $agent['slug'],
                 'reply' => "Hi {$user->name}! I'm Maya ({$agent['name']}). {$agent['tagline']}. How can I help you today?",
                 'quick_replies' => $agent['quick_replies'],
+                'llm_connected' => $this->isLlmConfigured(),
+            ];
+        }
+
+        // Chat command: "create/raise/open ticket for/about/: <subject>"
+        if (Schema::hasTable('support_tickets') && preg_match('/\b(create|raise|open|log|submit|new)\s+(a\s+)?(support\s+|hr\s+|client\s+)?ticket\s*(?:for|about|regarding|:|\-)\s*(.+)/i', $message, $tm)) {
+            $subject = trim($tm[4], " .\n\r\t\"'");
+            if ($subject !== '') {
+                $dept = $isClient ? 'client' : ($agent['slug'] ?: 'hr');
+                if (!$isClient && stripos($tm[3] ?? '', 'client') !== false) {
+                    $dept = 'client';
+                } elseif (!$isClient && stripos($tm[3] ?? '', 'hr') !== false) {
+                    $dept = 'hr';
+                }
+                $ticketNum = SupportTicket::nextTicketNumber();
+                $autoAck = !$isClient;
+                $ticket = SupportTicket::create([
+                    'ticket_number' => $ticketNum,
+                    'organization_id' => $orgId,
+                    'subject' => Str::limit($subject, 240, ''),
+                    'description' => "Created via Maya ({$agent['name']}) chat by {$user->name}.",
+                    'department' => $dept,
+                    'priority' => preg_match('/\b(urgent|asap|critical|emergency)\b/i', $message) ? 'URGENT' : 'MEDIUM',
+                    'status' => 'OPEN',
+                    'created_by' => $user->id,
+                    'assigned_agent' => $dept,
+                    'hr_acknowledged' => $autoAck,
+                    'hr_acknowledged_at' => $autoAck ? now() : null,
+                    'hr_acknowledged_by' => $autoAck ? 'Maya · HR Agent' : null,
+                    'hr_acknowledgement_note' => $autoAck ? "Acknowledged by Maya · HR Agent ({$ticketNum}). Ticket logged and ready for assignment." : null,
+                ]);
+
+                $reply = "Ticket {$ticket->ticket_number} created and marked OPEN!\n"
+                    . "• Subject: {$ticket->subject}\n"
+                    . "• Department: " . ($agent['name'] ?? strtoupper($dept)) . " · Priority: {$ticket->priority}\n"
+                    . ($autoAck ? "• HR Acknowledgement: ✓ Acknowledged by Maya · HR Agent\n" : '')
+                    . "• View, assign, or close it on the Tickets Dashboard: /tickets";
+
+                return [
+                    'agent' => $agent['name'],
+                    'agent_slug' => $agent['slug'],
+                    'department' => $agent['slug'],
+                    'reply' => $reply,
+                    'quick_replies' => ['Show open & closed tickets', 'Leave & Out of Office', 'Project status & deliverables'],
+                    'ticket_created' => $ticket->ticket_number,
+                    'llm_connected' => $this->isLlmConfigured(),
+                ];
+            }
+        }
+
+        // Live ticket dashboard summary query
+        if (Schema::hasTable('support_tickets') && preg_match('/\b(tickets?\s+(dashboard|status|summary|count|list)|open\s+(and\s+closed\s+)?tickets?|closed\s+tickets?|my\s+tickets?)\b/i', $lower)) {
+            $tq = SupportTicket::where('organization_id', $orgId);
+            if ($isClient) {
+                $tq->where(fn ($q) => $q->where('created_by', $user->id)->orWhere('assigned_to', $user->id));
+            }
+            $all = $tq->get();
+            $open = $all->where('status', 'OPEN')->count();
+            $closed = $all->where('status', 'CLOSED')->count();
+            $acked = $all->where('hr_acknowledged', true)->count();
+            $mine = $all->where('status', 'OPEN')->where('assigned_to', $user->id)->count();
+
+            return [
+                'agent' => $agent['name'],
+                'agent_slug' => $agent['slug'],
+                'department' => $agent['slug'],
+                'reply' => "Live Tickets Dashboard Summary ({$orgName}):\n"
+                    . "• Open Tickets: {$open} | Closed Tickets: {$closed} | Total: {$all->count()}\n"
+                    . "• HR Acknowledged: {$acked} | Assigned to you (Open): {$mine}\n"
+                    . "• Open /tickets to create, assign, acknowledge via HR Agent, or close tickets — or type \"create ticket: <subject>\" right here.",
+                'quick_replies' => ['Create ticket: Laptop / IT access', 'Create ticket: Leave approval', 'Leave & Out of Office'],
                 'llm_connected' => $this->isLlmConfigured(),
             ];
         }

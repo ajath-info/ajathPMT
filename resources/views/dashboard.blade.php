@@ -184,6 +184,27 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                 </a>
                 @endif
 
+                <!-- Support & HR Tickets Dashboard -->
+                @php
+                    $homeOpenTickets = 0;
+                    try {
+                        if (\Illuminate\Support\Facades\Schema::hasTable('support_tickets')) {
+                            $htq = \App\Models\SupportTicket::where('organization_id', (int) session('active_org_id', 1))->where('status', 'OPEN');
+                            if (strtoupper((string) session('user_role', 'MEMBER')) === 'CLIENT') {
+                                $htq->where(fn ($q) => $q->where('created_by', Auth::id())->orWhere('assigned_to', Auth::id()));
+                            }
+                            $homeOpenTickets = $htq->count();
+                        }
+                    } catch (\Throwable $e) {}
+                @endphp
+                <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
+                    <i data-lucide="ticket" class="w-4 h-4 text-[#f26b4e] stroke-[2]"></i>
+                    <span>Tickets</span>
+                    @if($homeOpenTickets > 0)
+                        <span class="px-1.5 py-0.5 rounded-full bg-[#f26b4e] text-white text-[10px] font-extrabold leading-none">{{ $homeOpenTickets }}</span>
+                    @endif
+                </a>
+
                 <!-- Droplet customize icon (Right-aligned below Adminland) -->
                 <div class="pt-1 pr-1">
                     <button type="button" @click="window.toggleBasecampDarkLight && window.toggleBasecampDarkLight()" class="text-[#5a656d] hover:text-[#1d2d35] p-1 rounded-full transition-colors cursor-pointer" title="Toggle Dark / Light Theme">
@@ -283,6 +304,14 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                             <span>Invoices &amp; Billing</span>
                         </a>
                         @endif
+
+                        <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
+                            <i data-lucide="ticket" class="w-4 h-4 text-[#f26b4e] stroke-[2]"></i>
+                            <span>Tickets</span>
+                            @if(($homeOpenTickets ?? 0) > 0)
+                                <span class="px-1.5 py-0.5 rounded-full bg-[#f26b4e] text-white text-[10px] font-extrabold leading-none">{{ $homeOpenTickets }}</span>
+                            @endif
+                        </a>
 
                         <button type="button" @click="window.toggleBasecampDarkLight && window.toggleBasecampDarkLight()" class="text-[#5a656d] hover:text-[#1d2d35] p-1 rounded-full transition-colors ml-0.5 cursor-pointer" title="Toggle Dark / Light Theme">
                             <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">

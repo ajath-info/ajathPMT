@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\PeopleController;
 use App\Http\Controllers\Web\AdminlandController;
 use App\Http\Controllers\Web\MyStuffController;
+use App\Http\Controllers\Web\TicketController;
 use App\Http\Controllers\Web\ReportsController;
 use App\Http\Controllers\Web\EverythingController;
 
@@ -252,6 +253,15 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/support/agents', [MyStuffController::class, 'mayaAgents'])->name('my.support.agents.index');
     Route::post('/support/agents', [MyStuffController::class, 'storeMayaAgent'])->name('my.support.agents.store');
     Route::delete('/support/agents/{slug}', [MyStuffController::class, 'destroyMayaAgent'])->name('my.support.agents.destroy');
+
+    // Support & HR Ticketing Dashboard (Open / Close / Assign / Maya HR Acknowledge)
+    Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');
+    Route::post('/tickets', [TicketController::class, 'store'])->name('tickets.store');
+    Route::post('/tickets/{ticket}/assign', [TicketController::class, 'assign'])->name('tickets.assign');
+    Route::post('/tickets/{ticket}/acknowledge-hr', [TicketController::class, 'acknowledgeHr'])->name('tickets.acknowledge_hr');
+    Route::post('/tickets/{ticket}/close', [TicketController::class, 'close'])->name('tickets.close');
+    Route::post('/tickets/{ticket}/reopen', [TicketController::class, 'reopen'])->name('tickets.reopen');
+    Route::delete('/tickets/{ticket}', [TicketController::class, 'destroy'])->name('tickets.destroy');
     Route::get('/apps', [MyStuffController::class, 'apps'])->name('my.apps');
     Route::get('/mobile', [MyStuffController::class, 'apps']);
     Route::get('/my/apps', [MyStuffController::class, 'apps']);
