@@ -277,10 +277,12 @@ class BasecampOAuthSyncService
         $emit("Syncing {$totalCount} Basecamp projects (scope={$scope})...");
 
         foreach ($targetProjs as $idx => $p) {
+            $n = $idx + 1;
             $pid = (string) ($p['id'] ?? '');
             $pName = (string) ($p['name'] ?? ('Project ' . $pid));
             $isPriority = (($p['status'] ?? '') === 'active') || in_array((int) $pid, self::PRIORITY_PROJECT_IDS, true) || ($onlyProjectBcId !== null);
 
+            try {
             $payload = [
                 'projects' => [],
                 'discussions' => [],
@@ -440,7 +442,6 @@ class BasecampOAuthSyncService
 
             $pStats = $this->fullSync->syncPayload($payload, (int) $org->id, $fallbackUserId);
             $mergeStats($totals, $pStats);
-            $n = $idx + 1;
             $emit(sprintf(
                 '[%d/%d] %s: +%d/%d disc, %d comments, %d tasks, %d docs, %d chats',
                 $n, $totalCount, $pName,
@@ -448,6 +449,10 @@ class BasecampOAuthSyncService
                 $pStats['discussion_comments_synced'], $pStats['tasks_synced'],
                 $pStats['documents_synced'], $pStats['chat_messages_synced']
             ));
+            } catch (\Throwable $e) {
+                $emit(sprintf('[WARN] [%d/%d] %s (%s): %s', $n, $totalCount, $pName, $pid, $e->getMessage()));
+            }
+            unset($payload);
         }
 
         return $totals;
@@ -525,13 +530,21 @@ class BasecampOAuthSyncService
 
     private function requestWithRetry(string $url, int $attempt = 0)
     {
-        $res = Http::timeout(30)
-            ->withHeaders([
-                'Authorization' => 'Bearer ' . $this->accessToken,
-                'User-Agent' => self::USER_AGENT,
-                'Accept' => 'application/json',
-            ])
-            ->get($url);
+        try {
+            $res = Http::timeout(30)
+                ->withHeaders([
+                    'Authorization' => 'Bearer ' . $this->accessToken,
+                    'User-Agent' => self::USER_AGENT,
+                    'Accept' => 'application/json',
+                ])
+                ->get($url);
+        } catch (\Throwable $e) {
+            if ($attempt < 3) {
+                sleep(2 * ($attempt + 1));
+                return $this->requestWithRetry($url, $attempt + 1);
+            }
+            return null;
+        }
 
         if ($res->status() === 401 && $attempt === 0 && $this->org) {
             try {

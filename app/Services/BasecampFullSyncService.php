@@ -225,6 +225,9 @@ class BasecampFullSyncService
         }
 
         Slugger::flushCache();
+        $this->discussionCache = [];
+        $this->taskCache = [];
+        $this->checkinCache = [];
 
         return $stats;
     }

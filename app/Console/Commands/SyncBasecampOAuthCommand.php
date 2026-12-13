@@ -21,6 +21,9 @@ class SyncBasecampOAuthCommand extends Command
 
     public function handle(BasecampOAuthSyncService $service): int
     {
+        @set_time_limit(0);
+        @ini_set('memory_limit', '1024M');
+
         $org = Organization::find((int) $this->option('org')) ?? Organization::firstOrFail();
         $fallbackUserId = (int) (User::find(1)?->id ?? User::firstOrFail()->id);
         $token = $this->option('token') ? (string) $this->option('token') : null;
