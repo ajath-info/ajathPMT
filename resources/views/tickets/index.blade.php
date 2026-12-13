@@ -224,6 +224,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                     @if(!$isClient)
                     <label class="inline-flex items-center gap-2 text-[12.5px] font-semibold text-[#1d2d35] cursor-pointer">
+                        <input type="hidden" name="auto_hr_ack" value="0">
                         <input type="checkbox" name="auto_hr_ack" value="1" checked class="w-4 h-4 rounded border-[#d4d0c8]">
                         <span>Auto-acknowledge immediately via Maya · HR Agent</span>
                     </label>
