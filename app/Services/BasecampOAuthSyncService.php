@@ -193,7 +193,8 @@ class BasecampOAuthSyncService
         ?string $overrideAccountId = null,
         string $scope = 'all',
         ?string $onlyProjectBcId = null,
-        ?callable $log = null
+        ?callable $log = null,
+        int $offset = 0
     ): array {
         $this->org = $org;
         $cfg = self::getOAuthConfig($org);
@@ -274,9 +275,13 @@ class BasecampOAuthSyncService
         }
 
         $totalCount = count($targetProjs);
-        $emit("Syncing {$totalCount} Basecamp projects (scope={$scope})...");
+        $offset = max(0, $offset);
+        $emit("Syncing {$totalCount} Basecamp projects (scope={$scope}" . ($offset > 0 ? ", offset={$offset}" : '') . ")...");
 
         foreach ($targetProjs as $idx => $p) {
+            if ($idx < $offset) {
+                continue;
+            }
             $n = $idx + 1;
             $pid = (string) ($p['id'] ?? '');
             $pName = (string) ($p['name'] ?? ('Project ' . $pid));

@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Organization;
 use App\Models\Project;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 class BasecampMediaMirrorService
@@ -73,12 +72,19 @@ class BasecampMediaMirrorService
     private ?Organization $org = null;
     private int $maxBytes = 52428800; // 50 MB default
     private bool $imagesOnly = false;
+    /** @var callable|null */
+    private $customDownloader = null;
 
     /** @var array<string, string|null> */
     private array $blobCache = [];
 
     public function __construct(private BasecampOAuthSyncService $oauthService)
     {
+    }
+
+    public function setCustomDownloader(?callable $downloader): void
+    {
+        $this->customDownloader = $downloader;
     }
 
     /**
@@ -121,6 +127,7 @@ class BasecampMediaMirrorService
             'urls_replaced' => 0,
             'blobs_downloaded' => 0,
             'blobs_reused' => 0,
+            'blobs_oversized' => 0,
             'blobs_failed' => 0,
             'bytes_downloaded' => 0,
         ];
@@ -180,14 +187,15 @@ class BasecampMediaMirrorService
                         $stats['urls_replaced'] += $replacedCount;
                     }
 
-                    if ($processed % 50 === 0 || $processed === $totalRows) {
+                    if ($processed % 15 === 0 || $processed === $totalRows) {
                         $emit(sprintf(
-                            '  [%s] %d/%d rows | downloaded=%d reused=%d failed=%d (%.1f MB)',
+                            '  [%s] %d/%d rows | downloaded=%d reused=%d oversized=%d failed=%d (%.1f MB)',
                             $table,
                             $processed,
                             $totalRows,
                             $stats['blobs_downloaded'],
                             $stats['blobs_reused'],
+                            $stats['blobs_oversized'],
                             $stats['blobs_failed'],
                             $stats['bytes_downloaded'] / 1048576
                         ));
@@ -292,22 +300,34 @@ class BasecampMediaMirrorService
         }
 
         $tmpPath = $absDir . DIRECTORY_SEPARATOR . $safeUuid . '.' . Str::random(8) . '.part';
+        $wasOversized = false;
 
-        foreach ($apiUrls as $idx => $apiUrl) {
+        foreach ($apiUrls as $apiUrl) {
             @unlink($tmpPath);
             $res = $this->downloadToFile($apiUrl, $tmpPath);
-            if (!$res) {
+            if ($res === null) {
                 continue;
             }
+            if (!empty($res['oversized'])) {
+                @unlink($tmpPath);
+                $wasOversized = true;
+                break;
+            }
 
+            clearstatcache(true, $tmpPath);
             $size = is_file($tmpPath) ? (int) filesize($tmpPath) : 0;
-            if ($size <= 0 || $size > $this->maxBytes) {
+            if ($size <= 0) {
                 @unlink($tmpPath);
                 continue;
             }
+            if ($size > $this->maxBytes) {
+                @unlink($tmpPath);
+                $wasOversized = true;
+                break;
+            }
 
-            $ct = strtolower(trim(explode(';', (string) $res->header('Content-Type'))[0]));
-            $cd = (string) $res->header('Content-Disposition');
+            $ct = strtolower(trim(explode(';', (string) ($res['content_type'] ?? ''))[0]));
+            $cd = (string) ($res['content_disposition'] ?? '');
 
             // Never save HTML error/login pages as mirrored attachments
             if ($ct === 'text/html' || $ct === 'application/xhtml+xml') {
@@ -348,21 +368,113 @@ class BasecampMediaMirrorService
 
         @unlink($tmpPath);
         $this->blobCache[$cacheKey] = null;
-        $stats['blobs_failed']++;
+        if ($wasOversized) {
+            $stats['blobs_oversized'] = ($stats['blobs_oversized'] ?? 0) + 1;
+        } else {
+            $stats['blobs_failed']++;
+        }
         return null;
     }
 
-    private function downloadToFile(string $url, string $tmpPath, int $attempt = 0)
+    /**
+     * Leak-free native cURL streaming downloader (explicit curl_close + fclose in finally)
+     * so open file descriptors stay constant even on strict ulimit -n=100 shared hosting.
+     * Immediately aborts downloads larger than $this->maxBytes via CURLOPT_PROGRESSFUNCTION.
+     *
+     * @return array{status:int,content_type:string,content_disposition:string,oversized?:bool}|null
+     */
+    private function downloadToFile(string $url, string $tmpPath, int $attempt = 0): ?array
     {
+        if ($this->customDownloader !== null) {
+            return ($this->customDownloader)($url, $tmpPath, $this->maxBytes);
+        }
+
+        $fp = @fopen($tmpPath, 'wb');
+        if ($fp === false) {
+            return null;
+        }
+
+        $ch = curl_init($url);
+        if ($ch === false) {
+            fclose($fp);
+            @unlink($tmpPath);
+            return null;
+        }
+
+        $headers = [];
+        $rateRemaining = null;
+        $retryAfter = null;
+        $abortedOversize = false;
+        $maxBytes = $this->maxBytes;
+        $status = 0;
+        $curlErrno = 0;
+
         try {
-            $res = Http::timeout(60)
-                ->withHeaders([
-                    'Authorization' => 'Bearer ' . $this->accessToken,
-                    'User-Agent' => self::USER_AGENT,
-                ])
-                ->sink($tmpPath)
-                ->get($url);
-        } catch (\Throwable) {
+            curl_setopt_array($ch, [
+                CURLOPT_FILE => $fp,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 5,
+                CURLOPT_CONNECTTIMEOUT => 15,
+                CURLOPT_TIMEOUT => 45,
+                CURLOPT_NOSIGNAL => true,
+                CURLOPT_HTTPHEADER => [
+                    'Authorization: Bearer ' . $this->accessToken,
+                    'User-Agent: ' . self::USER_AGENT,
+                ],
+                CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$headers, &$rateRemaining, &$retryAfter): int {
+                    $len = strlen($line);
+                    $trimmed = trim($line);
+                    if ($trimmed === '') {
+                        return $len;
+                    }
+                    if (stripos($trimmed, 'HTTP/') === 0) {
+                        // Reset per-hop headers when following 302 redirects
+                        $headers = [];
+                        return $len;
+                    }
+                    if (str_contains($trimmed, ':')) {
+                        [$k, $v] = explode(':', $trimmed, 2);
+                        $lk = strtolower(trim($k));
+                        $val = trim($v);
+                        $headers[$lk] = $val;
+                        if ($lk === 'x-ratelimit-remaining') {
+                            $rateRemaining = (int) $val;
+                        } elseif ($lk === 'retry-after') {
+                            $retryAfter = (int) $val;
+                        }
+                    }
+                    return $len;
+                },
+                CURLOPT_NOPROGRESS => false,
+                CURLOPT_PROGRESSFUNCTION => static function ($resource, $dlTotal, $dlNow) use ($maxBytes, &$abortedOversize): int {
+                    if (($dlTotal > 0 && $dlTotal > $maxBytes) || $dlNow > $maxBytes) {
+                        $abortedOversize = true;
+                        return 1; // Non-zero aborts transfer immediately (CURLE_ABORTED_BY_CALLBACK)
+                    }
+                    return 0;
+                },
+            ]);
+
+            curl_exec($ch);
+            $curlErrno = curl_errno($ch);
+            $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        } finally {
+            curl_close($ch);
+            fflush($fp);
+            fclose($fp);
+        }
+
+        if ($abortedOversize) {
+            @unlink($tmpPath);
+            return [
+                'status' => $status,
+                'content_type' => (string) ($headers['content-type'] ?? ''),
+                'content_disposition' => (string) ($headers['content-disposition'] ?? ''),
+                'oversized' => true,
+            ];
+        }
+
+        if ($curlErrno !== 0) {
             @unlink($tmpPath);
             if ($attempt < 2) {
                 sleep(2 * ($attempt + 1));
@@ -371,7 +483,7 @@ class BasecampMediaMirrorService
             return null;
         }
 
-        if ($res->status() === 401 && $attempt === 0 && $this->org) {
+        if ($status === 401 && $attempt === 0 && $this->org) {
             @unlink($tmpPath);
             try {
                 $this->accessToken = $this->oauthService->refreshAccessToken($this->org);
@@ -381,30 +493,33 @@ class BasecampMediaMirrorService
             }
         }
 
-        if ($res->status() === 429 && $attempt < 4) {
+        if ($status === 429 && $attempt < 4) {
             @unlink($tmpPath);
-            $wait = max(3, min(30, (int) ($res->header('Retry-After') ?: 8)));
+            $wait = max(3, min(30, (int) ($retryAfter ?: 8)));
             sleep($wait);
             return $this->downloadToFile($url, $tmpPath, $attempt + 1);
         }
 
-        if ($res->status() >= 500 && $attempt < 2) {
+        if ($status >= 500 && $attempt < 2) {
             @unlink($tmpPath);
             sleep(2);
             return $this->downloadToFile($url, $tmpPath, $attempt + 1);
         }
 
-        if (!$res->successful()) {
+        if ($status < 200 || $status >= 300) {
             @unlink($tmpPath);
             return null;
         }
 
-        $rem = $res->header('X-Ratelimit-Remaining');
-        if ($rem !== null && $rem !== '' && (int) $rem < 25) {
+        if ($rateRemaining !== null && $rateRemaining < 25) {
             sleep(3);
         }
 
-        return $res;
+        return [
+            'status' => $status,
+            'content_type' => (string) ($headers['content-type'] ?? ''),
+            'content_disposition' => (string) ($headers['content-disposition'] ?? ''),
+        ];
     }
 
     private function resolveTargetProjectIds(int $orgId, string $scope, ?string $projectFilter): ?array
