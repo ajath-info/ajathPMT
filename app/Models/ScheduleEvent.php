@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class ScheduleEvent extends Model
 {
     protected $fillable = [
+        'basecamp_id',
         'organization_id',
         'project_id',
         'created_by',

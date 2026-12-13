@@ -702,10 +702,22 @@
             pointer-events: none;
             display: block;
         }
-        .bc-rich-content { white-space: normal; word-break: break-word; overflow-wrap: break-word; }
+        .bc-rich-content { white-space: normal; word-break: break-word; overflow-wrap: break-word; line-height: 1.55; }
         .bc-rich-content > div, .bc-rich-content > p { display: block; }
         .bc-rich-content div:empty, .bc-rich-content p:empty { min-height: 1.4em; }
-        .bc-rich-content p { margin: 0.35em 0; }
+        .bc-rich-content p { margin: 0.45em 0; }
+        .bc-rich-content .bc-mention-inline {
+            display: inline-flex; align-items: center; gap: 4px;
+            font-weight: 600; color: #1d2d35;
+            background: rgba(29, 45, 53, 0.06);
+            padding: 0.5px 6px; border-radius: 9999px;
+            font-size: 0.94em;
+        }
+        html.bc-theme-dark .bc-rich-content .bc-mention-inline {
+            background: rgba(255, 255, 255, 0.10); color: #e6eaed;
+        }
+        .bc-rich-content figure { margin: 0.65em 0; }
+        .bc-rich-content figcaption { font-size: 0.84em; color: #6d6a65; margin-top: 0.25em; }
         .bc-rich-content p:first-child { margin-top: 0; }
         .bc-rich-content p:last-child { margin-bottom: 0; }
         .bc-rich-content h1, .bc-rich-content h2 { font-size: 1.35em; font-weight: 800; line-height: 1.25; margin: 0.55em 0 0.3em; }

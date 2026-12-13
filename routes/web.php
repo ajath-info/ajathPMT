@@ -348,6 +348,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/adminland/import/zip', [AdminlandController::class, 'importZip'])->name('adminland.import.zip');
     Route::post('/adminland/import/api', [AdminlandController::class, 'importApi'])->name('adminland.import.api');
     Route::post('/adminland/import/sync-delta', [AdminlandController::class, 'syncBasecampDelta'])->name('adminland.sync.delta');
+    Route::post('/adminland/import/sync-json', [AdminlandController::class, 'syncBasecampJson'])->name('adminland.sync.json');
     Route::post('/adminland/smtp-test', [AdminlandController::class, 'sendSmtpTest'])->name('adminland.smtp.test');
     Route::post('/adminland/export', [AdminlandController::class, 'export'])->name('adminland.export');
 

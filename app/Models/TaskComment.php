@@ -10,6 +10,7 @@ class TaskComment extends Model
     use HasFactory;
 
     protected $fillable = [
+        'basecamp_id',
         'task_id',
         'author_id',
         'content',

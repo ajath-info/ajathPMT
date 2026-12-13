@@ -10,6 +10,7 @@ class CheckinAnswer extends Model
     use HasFactory;
 
     protected $fillable = [
+        'basecamp_id',
         'checkin_id',
         'user_id',
         'answer',

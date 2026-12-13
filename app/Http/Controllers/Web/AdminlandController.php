@@ -482,6 +482,60 @@ class AdminlandController extends Controller
         }
     }
 
+    public function syncBasecampJson(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
+
+        try {
+            $payload = null;
+            if ($request->hasFile('sync_file')) {
+                $file = $request->file('sync_file');
+                $origName = strtolower((string) $file->getClientOriginalName());
+                $bytes = (string) file_get_contents($file->getRealPath());
+                if (str_ends_with($origName, '.gz')) {
+                    $decoded = @gzdecode($bytes);
+                    $bytes = is_string($decoded) ? $decoded : $bytes;
+                }
+                $payload = json_decode($bytes, true);
+            } else {
+                $rawBody = (string) $request->getContent();
+                if ($rawBody !== '') {
+                    $payload = json_decode($rawBody, true);
+                }
+            }
+
+            if (!is_array($payload)) {
+                if ($request->expectsJson()) {
+                    return response()->json(['ok' => false, 'error' => 'Invalid JSON payload.'], 422);
+                }
+                return back()->with('error', 'Invalid JSON payload. Please upload a valid .json or .json.gz export batch.');
+            }
+
+            $syncService = app(\App\Services\BasecampFullSyncService::class);
+            $stats = $syncService->syncPayload($payload, (int) $org->id, (int) $user->id);
+
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => true, 'stats' => $stats]);
+            }
+
+            return redirect()->route('adminland.import')->with(
+                'success',
+                'Basecamp JSON batch synced! ' . json_encode($stats)
+            );
+        } catch (\Throwable $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'error' => $e->getMessage()], 500);
+            }
+            return back()->with('error', 'Basecamp JSON sync failed: ' . $e->getMessage());
+        }
+    }
+
     public function sendSmtpTest(Request $request)
     {
         $user = Auth::user();

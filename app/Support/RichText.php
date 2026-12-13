@@ -36,7 +36,7 @@ class RichText
         }
 
         return (bool) preg_match(
-            '/<(?:p|br|div|span|strong|b|em|i|u|s|del|strike|h[1-4]|blockquote|pre|code|ul|ol|li|a|img|hr|table|thead|tbody|tr|th|td|figure|audio)\b/i',
+            '/<(?:p|br|div|span|strong|b|em|i|u|s|del|strike|h[1-4]|blockquote|pre|code|ul|ol|li|a|img|hr|table|thead|tbody|tr|th|td|figure|audio|bc-attachment)\b/i',
             $raw
         );
     }
@@ -395,6 +395,11 @@ class RichText
                 continue;
             }
 
+            if ($tag === 'bc-attachment') {
+                self::convertBasecampAttachment($child, $node);
+                continue;
+            }
+
             if (!in_array($tag, self::ALLOWED_TAGS, true)) {
                 // Unwrap unknown tags but preserve safe text children
                 self::sanitizeNode($child);
@@ -470,6 +475,10 @@ class RichText
                     $el->setAttribute('type', trim((string) $attrs['type']));
                 }
             }
+        } elseif ($tag === 'span') {
+            if (isset($attrs['class']) && str_contains($attrs['class'], 'bc-mention-inline')) {
+                $el->setAttribute('class', 'bc-mention-inline');
+            }
         } elseif ($tag === 'td' || $tag === 'th') {
             foreach (['colspan', 'rowspan'] as $spanAttr) {
                 if (isset($attrs[$spanAttr]) && ctype_digit((string) $attrs[$spanAttr])) {
@@ -478,6 +487,82 @@ class RichText
                 }
             }
         }
+    }
+
+    private static function convertBasecampAttachment(\DOMElement $el, \DOMNode $parent): void
+    {
+        $doc = $el->ownerDocument;
+        if (!$doc) {
+            $parent->removeChild($el);
+            return;
+        }
+
+        $contentType = strtolower(trim((string) $el->getAttribute('content-type')));
+        $url = trim((string) $el->getAttribute('url'));
+        $href = trim((string) $el->getAttribute('href'));
+        $filename = trim((string) $el->getAttribute('filename'));
+        $caption = trim((string) $el->getAttribute('caption'));
+
+        // 1. Basecamp @mention pill (<bc-attachment content-type="application/vnd.basecamp.mention">)
+        if ($contentType === 'application/vnd.basecamp.mention') {
+            $mentionName = trim(preg_replace('/\s+/', ' ', (string) $el->textContent) ?? '');
+            if ($mentionName !== '') {
+                $span = $doc->createElement('span');
+                $span->setAttribute('class', 'bc-mention-inline');
+                $span->appendChild($doc->createTextNode($mentionName));
+                $parent->replaceChild($span, $el);
+            } else {
+                $parent->removeChild($el);
+            }
+            return;
+        }
+
+        // 2. Inline image attachment
+        $imgUrl = $url !== '' ? $url : $href;
+        if (str_starts_with($contentType, 'image/') && self::isSafeImageSrc($imgUrl)) {
+            $fig = $doc->createElement('figure');
+            $img = $doc->createElement('img');
+            $img->setAttribute('src', $imgUrl);
+            $img->setAttribute('alt', Str::limit($caption ?: ($filename ?: 'Image'), 200, ''));
+            $fig->appendChild($img);
+            $capText = $caption ?: $filename;
+            if ($capText !== '') {
+                $fc = $doc->createElement('figcaption');
+                $fc->appendChild($doc->createTextNode(Str::limit($capText, 200, '')));
+                $fig->appendChild($fc);
+            }
+            $parent->replaceChild($fig, $el);
+            return;
+        }
+
+        // 3. File / PDF / Document attachment pill
+        $linkUrl = $href !== '' ? $href : $url;
+        if ($filename !== '' && self::isSafeUrl($linkUrl, ['http', 'https'], true)) {
+            $a = $doc->createElement('a');
+            $a->setAttribute('href', $linkUrl);
+            $a->setAttribute('target', '_blank');
+            $a->setAttribute('rel', 'noopener noreferrer');
+            $a->setAttribute('class', 'bc-attachment-pill');
+            $label = '📎 ' . $filename . ($caption !== '' && $caption !== $filename ? ' — ' . $caption : '');
+            $a->appendChild($doc->createTextNode(Str::limit($label, 220, '')));
+            $parent->replaceChild($a, $el);
+            return;
+        }
+
+        // 4. Fallback: preserve readable caption/filename or unwrap safe child content
+        if ($filename !== '' || $caption !== '') {
+            $span = $doc->createElement('span');
+            $span->setAttribute('class', 'bc-mention-inline');
+            $span->appendChild($doc->createTextNode('📎 ' . ($filename ?: $caption)));
+            $parent->replaceChild($span, $el);
+            return;
+        }
+
+        self::sanitizeNode($el);
+        while ($el->firstChild) {
+            $parent->insertBefore($el->firstChild, $el);
+        }
+        $parent->removeChild($el);
     }
 
     private static function isSafeUrl(string $url, array $schemes, bool $allowUploadsRelative): bool

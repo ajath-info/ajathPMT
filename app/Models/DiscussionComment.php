@@ -10,6 +10,7 @@ class DiscussionComment extends Model
     use HasFactory;
 
     protected $fillable = [
+        'basecamp_id',
         'discussion_id',
         'author_id',
         'content',

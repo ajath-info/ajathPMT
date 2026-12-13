@@ -72,10 +72,25 @@
         '🎂','🍴','💰','🏅','🚨','💡','🔧','📈','✅','📢',
     ];
 
-    $parsedShortDateStr = preg_replace('/,\s*\d{4}$/', '', $parsedDateStr);
+    $parsedShortDateStr = preg_replace('/,\s*' . now()->year . '$/', '', $parsedDateStr);
     $currentUserAvatar = ($user->avatar_url && !str_contains($user->avatar_url, 'dicebear') && !str_contains($user->avatar_url, 'avatar_1_1793286396'))
         ? $user->avatar_url
         : '/uploads/avatars/22369668.png';
+
+    $resolveTeamAvatar = function ($authorObj, string $nameStr): ?string {
+        if ($authorObj && !empty($authorObj->avatar_url) && !str_contains((string) $authorObj->avatar_url, 'dicebear') && !str_contains((string) $authorObj->avatar_url, 'pravatar') && !str_contains((string) $authorObj->avatar_url, 'avatar_1_1793286396')) {
+            return $authorObj->avatar_url;
+        }
+        if (stripos($nameStr, 'Shachish') !== false) return '/uploads/avatars/25036340.png';
+        if (stripos($nameStr, 'Manjot') !== false) return '/uploads/avatars/22369668.png';
+        if (stripos($nameStr, 'Prashant') !== false) return '/uploads/avatars/22369670.png';
+        if (stripos($nameStr, 'Harshvardhan') !== false) return '/uploads/avatars/47630095.png';
+        if (stripos($nameStr, 'Nirdesh') !== false) return '/uploads/avatars/48060513.png';
+        if (stripos($nameStr, 'Nikhil') !== false) return '/uploads/avatars/48443395.png';
+        return null;
+    };
+    $authorAvatarUrl = $resolveTeamAvatar($discussion->author, $parsedAuthorName);
+    $notifiedCount = max(1, ($project->members ? $project->members->count() : 0) ?: 7);
 
     $formatMentions = function (string $text): string {
         $escaped = e($text);
@@ -111,7 +126,7 @@
 @endphp
 
 <div x-data="{
-         commenting: {{ $isShubhamOct2021 ? 'false' : 'true' }},
+         commenting: false,
          editingMessage: false,
          notifyMuted: false,
          editSubscribersOpen: (new URLSearchParams(window.location.search)).get('subscription') === 'edit',
@@ -211,7 +226,13 @@
     </div>
 
     <!-- Basecamp White Paper Sheet (Exact Match to media_1793268370293_23fa70f0.jpg) -->
-    <div class="bg-white rounded-t-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] min-h-[calc(100vh-84px)] overflow-visible">
+    <div class="bg-white rounded-t-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] min-h-[calc(100vh-84px)] overflow-visible relative">
+        @if(!empty($discussion->is_client_visible))
+            <div class="hidden sm:flex items-center justify-center absolute top-3 -right-[25px] z-20 px-1 py-2.5 rounded-r-[6px] bg-[#f7d460] text-[#1d2d35] text-[11px] font-semibold tracking-tight shadow-xs select-none"
+                 style="writing-mode: vertical-rl;">
+                <span>The client can see this.&nbsp;</span><button type="button" @click="editingMessage = true" class="underline font-bold cursor-pointer">Change</button>
+            </div>
+        @endif
 
         <!-- Sticky Top Sub-Header Bar: Project ‹ Message Board (‹ Discussion when editing subscription) | Bookmark  Edit  ••• -->
         <div class="px-5 py-2 border-b border-[#ece9e2] flex items-center justify-between text-[13.5px] bg-white sticky top-0 z-10">
@@ -534,32 +555,36 @@
                         {{ $discussion->title }}
                     </h1>
                     <p class="text-[15.5px] text-[#1d2d35] mt-1 mb-6 leading-snug">
-                        {{ $parsedAuthorName }} on {{ $parsedShortDateStr }} • Notified 7 people
+                        {{ $parsedAuthorName }} on {{ $parsedShortDateStr }} • Notified {{ $notifiedCount }} {{ \Illuminate\Support\Str::plural('person', $notifiedCount) }}
                     </p>
 
                     <div class="flex items-start gap-3.5">
                         <button type="button"
-                                onclick="window.openUserProfileModal && window.openUserProfileModal({ id: {{ $discussion->author_id ?: 1 }}, name: '{{ addslashes($parsedAuthorName) }}', initials: '{{ $authorInitials }}', color: '{{ $authorBadgeBg }}', role: 'Member', title: '{{ addslashes($parsedJobTitle) }}' })"
-                                class="w-[44px] h-[44px] rounded-full text-white font-bold text-[18px] flex items-center justify-center flex-shrink-0 mt-0.5 select-none cursor-pointer hover:opacity-90 transition-opacity"
-                                style="background-color: {{ $authorBadgeBg }}">
-                            {{ $authorInitials }}
+                                onclick="window.openUserProfileModal && window.openUserProfileModal({ id: {{ $discussion->author_id ?: 1 }}, name: '{{ addslashes($parsedAuthorName) }}', initials: '{{ $authorInitials }}', color: '{{ $authorBadgeBg }}', avatar: '{{ addslashes($authorAvatarUrl ?? '') }}', role: 'Member', title: '{{ addslashes($parsedJobTitle) }}' })"
+                                class="w-[44px] h-[44px] rounded-full text-white font-bold text-[18px] flex items-center justify-center flex-shrink-0 mt-0.5 select-none cursor-pointer hover:opacity-90 transition-opacity overflow-hidden"
+                                style="{{ $authorAvatarUrl ? '' : ('background-color: ' . $authorBadgeBg) }}">
+                            @if($authorAvatarUrl)
+                                <img src="{{ $authorAvatarUrl }}" alt="{{ $parsedAuthorName }}" class="w-full h-full object-cover">
+                            @else
+                                {{ $authorInitials }}
+                            @endif
                         </button>
 
                         <div class="flex-1 min-w-0">
                             @if($bodyHeading)
-                                <p class="text-[16.5px] font-bold text-[#1d2d35] leading-snug">
+                                <p class="text-[16px] font-bold text-[#1d2d35] leading-snug">
                                     {{ $bodyHeading }}
                                 </p>
                             @endif
 
                             @if(!empty($bodyLines))
-                                <ul class="pl-6 list-disc space-y-1.5 text-[16.5px] text-[#1d2d35] leading-[1.45]">
+                                <ul class="pl-6 list-disc space-y-1.5 text-[16px] text-[#1d2d35] leading-[1.55]">
                                     @foreach($bodyLines as $bLine)
                                         <li>{!! \App\Support\RichText::render($bLine, $formatMentions) !!}</li>
                                     @endforeach
                                 </ul>
                             @else
-                                <div class="text-[16.5px] text-[#1d2d35] leading-[1.45]">{!! \App\Support\RichText::render($cleanedBody, $formatMentions) !!}</div>
+                                <div class="text-[16px] text-[#1d2d35] leading-[1.55]">{!! \App\Support\RichText::render($cleanedBody, $formatMentions) !!}</div>
                             @endif
 
                             <!-- Basecamp Boost Rocket Row + Emoji Pill + 10x5 Full Emoji Grid Popover (Matches media_1793328896802 - 8905134) -->
@@ -659,7 +684,7 @@
             <!-- Any Newly Added Comments -->
             @if($discussion->comments->isNotEmpty())
                 <div class="mt-6 space-y-6 border-t border-[#ece9e2] pt-6">
-                    @foreach($discussion->comments as $comment)
+                    @foreach($discussion->comments->sortBy('created_at') as $comment)
                         @php
                             $cName = $comment->author->name ?? 'Team Member';
                             $cWords = preg_split('/\s+/', trim($cName));
@@ -667,10 +692,14 @@
                                 ? strtoupper(substr($cWords[0], 0, 1) . substr(end($cWords), 0, 1))
                                 : strtoupper(substr($cName, 0, 1));
                             $cTitle = $comment->author->job_title ?? 'Member at Ajath Infotech Pvt Ltd';
+                            $cAvatarUrl = $resolveTeamAvatar($comment->author, $cName);
+                            $cDateLabel = $comment->created_at
+                                ? ($comment->created_at->year === now()->year ? $comment->created_at->format('M j') : $comment->created_at->format('M j, Y'))
+                                : '';
                         @endphp
                         <div class="flex items-start gap-3.5">
-                            @if($comment->author && $comment->author->avatar_url && !str_contains($comment->author->avatar_url, 'dicebear'))
-                                <img src="{{ $comment->author->avatar_url }}" alt="{{ $cName }}" class="w-[44px] h-[44px] rounded-full object-cover flex-shrink-0 mt-0.5">
+                            @if($cAvatarUrl)
+                                <img src="{{ $cAvatarUrl }}" alt="{{ $cName }}" class="w-[44px] h-[44px] rounded-full object-cover flex-shrink-0 mt-0.5">
                             @else
                                 <span class="w-[44px] h-[44px] rounded-full bg-[#15b79e] text-white font-bold text-[16px] flex items-center justify-center flex-shrink-0 mt-0.5 select-none">
                                     {{ $cInits }}
@@ -678,9 +707,9 @@
                             @endif
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between gap-2">
-                                    <div class="text-[16px] text-[#1d2d35] leading-snug">
+                                    <div class="text-[15.5px] text-[#1d2d35] leading-snug">
                                         <span class="font-bold">{{ $cName }},</span>
-                                        <span class="font-normal">{{ $cTitle }} • {{ $comment->created_at->format('M j, Y') }}</span>
+                                        <span class="font-normal">{{ $cTitle }}@if($cDateLabel) • {{ $cDateLabel }}@endif</span>
                                     </div>
                                     <button type="button" class="text-[#1d2d35] hover:bg-slate-100 rounded p-0.5 cursor-pointer">
                                         <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
@@ -689,7 +718,7 @@
                                     </button>
                                 </div>
                                 <div class="mt-1.5 flex items-end justify-between gap-4">
-                                    <div class="text-[16px] text-[#1d2d35] leading-[1.45] flex-1 min-w-0">{!! \App\Support\RichText::render($comment->content, $formatMentions) !!}</div>
+                                    <div class="text-[16px] text-[#1d2d35] leading-[1.55] flex-1 min-w-0">{!! \App\Support\RichText::render($comment->content, $formatMentions) !!}</div>
 
                                     <!-- Comment Reply + Boost Controls -->
                                     <div class="flex items-center gap-1.5 flex-shrink-0 relative">

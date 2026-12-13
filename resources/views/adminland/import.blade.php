@@ -75,10 +75,27 @@
             </ul>
 
             <form action="{{ route('adminland.sync.delta') }}" method="POST" class="flex items-center justify-between pt-2">
+                @csrf
                 <span class="text-[11px] text-slate-400">CLI equivalent: <code>php artisan basecamp:sync-delta</code></span>
                 <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-sm transition-all flex items-center gap-2 cursor-pointer">
                     <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                     <span>Run Safe Delta Sync Now</span>
+                </button>
+            </form>
+        </div>
+
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-4">
+            <div class="space-y-1">
+                <h2 class="text-base font-black text-slate-900">Full Basecamp JSON Batch Sync (HTML Bodies, Comments, Tasks &amp; Docs)</h2>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Upload a Basecamp JSON/Gzip batch (<code>.json</code> or <code>.json.gz</code>) to safely backfill complete non-truncated HTML message bodies, discussion comments, to-do notes, check-in answers, docs, and schedule events without overwriting Workspace-native items.
+                </p>
+            </div>
+            <form action="{{ route('adminland.sync.json') }}" method="POST" enctype="multipart/form-data" class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                @csrf
+                <input type="file" name="sync_file" accept=".json,.gz,application/json,application/gzip" required class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer cursor-pointer">
+                <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl text-xs shadow-sm transition-all cursor-pointer">
+                    Sync JSON Batch
                 </button>
             </form>
         </div>
