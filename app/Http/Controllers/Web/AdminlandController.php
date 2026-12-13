@@ -639,7 +639,7 @@ class AdminlandController extends Controller
     public function importView()
     {
         $user = Auth::user();
-        $orgId = session('active_org_id');
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
 
         $currentMembership = OrganizationMember::where('organization_id', $org->id)
@@ -650,15 +650,154 @@ class AdminlandController extends Controller
             abort(403, 'Only Owners and Administrators can import or export data.');
         }
 
+        $rawOAuth = \App\Services\BasecampOAuthSyncService::getOAuthConfig($org);
+        $oauthCfg = [
+            'account_id' => $rawOAuth['account_id'] ?: '4135299',
+            'client_id' => $rawOAuth['client_id'],
+            'has_secret' => $rawOAuth['client_secret'] !== '',
+            'is_connected' => $rawOAuth['access_token'] !== '',
+            'connected_as' => $rawOAuth['connected_as'],
+            'connected_at' => $rawOAuth['connected_at'],
+            'redirect_uri' => route('adminland.basecamp.oauth.callback'),
+        ];
+
         $userRole = $currentMembership->role;
-        return view('adminland.import', compact('org', 'user', 'userRole'));
+        return view('adminland.import', compact('org', 'user', 'userRole', 'oauthCfg'));
+    }
+
+    public function saveBasecampOAuthApp(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $validated = $request->validate([
+            'account_id' => 'required|string|max:40',
+            'client_id' => 'required|string|max:255',
+            'client_secret' => 'nullable|string|max:255',
+        ]);
+
+        $updates = [
+            'account_id' => trim($validated['account_id']),
+            'client_id' => trim($validated['client_id']),
+        ];
+        if (!empty($validated['client_secret'])) {
+            $updates['client_secret'] = trim($validated['client_secret']);
+        }
+
+        \App\Services\BasecampOAuthSyncService::saveOAuthConfig($org, $updates);
+
+        return redirect()->route('adminland.import', ['tab' => 'api'])
+            ->with('success', 'Basecamp OAuth app credentials saved. Click "Connect with Basecamp" to authorize access.');
+    }
+
+    public function startBasecampOAuth(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        $cfg = \App\Services\BasecampOAuthSyncService::getOAuthConfig($org);
+        if ($cfg['client_id'] === '' || $cfg['client_secret'] === '') {
+            return redirect()->route('adminland.import', ['tab' => 'api'])
+                ->with('error', 'Please save your Basecamp OAuth Client ID and Client Secret first.');
+        }
+
+        $state = \Illuminate\Support\Str::random(40);
+        session(['basecamp_oauth_state' => $state, 'basecamp_oauth_org_id' => $org->id]);
+
+        $authUrl = 'https://launchpad.37signals.com/authorization/new?' . http_build_query([
+            'type' => 'web_server',
+            'client_id' => $cfg['client_id'],
+            'redirect_uri' => route('adminland.basecamp.oauth.callback'),
+            'state' => $state,
+        ]);
+
+        return redirect()->away($authUrl);
+    }
+
+    public function callbackBasecampOAuth(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('basecamp_oauth_org_id') ?: (session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1));
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        if ($request->filled('error')) {
+            return redirect()->route('adminland.import', ['tab' => 'api'])
+                ->with('error', 'Basecamp authorization cancelled: ' . $request->query('error'));
+        }
+
+        $expectedState = (string) session()->pull('basecamp_oauth_state', '');
+        $givenState = (string) $request->query('state', '');
+        if ($expectedState !== '' && !hash_equals($expectedState, $givenState)) {
+            return redirect()->route('adminland.import', ['tab' => 'api'])
+                ->with('error', 'Invalid OAuth state parameter. Please click "Connect with Basecamp" again.');
+        }
+
+        $code = trim((string) $request->query('code', ''));
+        if ($code === '') {
+            return redirect()->route('adminland.import', ['tab' => 'api'])
+                ->with('error', 'Basecamp did not return an authorization code.');
+        }
+
+        try {
+            $sync = app(\App\Services\BasecampOAuthSyncService::class);
+            $res = $sync->exchangeAuthorizationCode($org, $code, route('adminland.basecamp.oauth.callback'));
+            $who = $res['connected_as'] ?: 'Basecamp';
+            return redirect()->route('adminland.import', ['tab' => 'api'])
+                ->with('success', "Connected to Basecamp successfully as {$who}! You can now sync all projects.");
+        } catch (\Throwable $e) {
+            return redirect()->route('adminland.import', ['tab' => 'api'])
+                ->with('error', 'Basecamp OAuth connection failed: ' . $e->getMessage());
+        }
+    }
+
+    public function runBasecampOAuthSync(Request $request)
+    {
+        $user = Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
+
+        $scope = in_array($request->input('scope'), ['active', 'archived', 'all'], true)
+            ? (string) $request->input('scope')
+            : 'active';
+        $projectBcId = trim((string) $request->input('project_bc_id', '')) ?: null;
+
+        try {
+            $sync = app(\App\Services\BasecampOAuthSyncService::class);
+            $stats = $sync->syncAccount($org, (int) $user->id, null, null, $scope, $projectBcId);
+            return redirect()->route('adminland.import', ['tab' => 'api'])->with(
+                'success',
+                sprintf(
+                    'Basecamp sync complete! %d projects, %d discussions updated, %d created, %d comments, %d tasks, %d docs, %d chats.',
+                    $stats['projects_synced'],
+                    $stats['discussions_updated'],
+                    $stats['discussions_created'],
+                    $stats['discussion_comments_synced'],
+                    $stats['tasks_synced'],
+                    $stats['documents_synced'],
+                    $stats['chat_messages_synced']
+                )
+            );
+        } catch (\Throwable $e) {
+            return redirect()->route('adminland.import', ['tab' => 'api'])
+                ->with('error', 'Basecamp OAuth sync failed: ' . $e->getMessage());
+        }
     }
 
     public function importZip(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id');
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
 
         $request->validate([
             'zip_file' => 'required|file|mimes:zip|max:102400', // up to 100MB
@@ -677,20 +816,37 @@ class AdminlandController extends Controller
     public function importApi(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id');
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
+
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
 
         $validated = $request->validate([
-            'account_id' => 'required|string',
+            'account_id' => 'required|string|max:40',
             'api_token' => 'required|string',
         ]);
 
         try {
-            $stats = $this->importer->importFromApi($validated['api_token'], $validated['account_id'], $org->id, $user->id);
+            $sync = app(\App\Services\BasecampOAuthSyncService::class);
+            $stats = $sync->syncAccount($org, (int) $user->id, trim($validated['api_token']), trim($validated['account_id']), 'active');
 
-            return redirect()->route('adminland.import')->with('success', "Basecamp API sync complete! Imported {$stats['projects_imported']} projects, {$stats['tasks_imported']} to-dos, {$stats['discussions_imported']} discussions, {$stats['docs_imported']} docs, and {$stats['people_imported']} people.");
-        } catch (\Exception $e) {
-            return back()->with('error', 'API Sync failed: ' . $e->getMessage());
+            return redirect()->route('adminland.import', ['tab' => 'api'])->with(
+                'success',
+                sprintf(
+                    'Basecamp API sync complete! %d projects, %d discussions updated, %d created, %d comments, %d tasks, %d docs, %d chats.',
+                    $stats['projects_synced'],
+                    $stats['discussions_updated'],
+                    $stats['discussions_created'],
+                    $stats['discussion_comments_synced'],
+                    $stats['tasks_synced'],
+                    $stats['documents_synced'],
+                    $stats['chat_messages_synced']
+                )
+            );
+        } catch (\Throwable $e) {
+            return redirect()->route('adminland.import', ['tab' => 'api'])->with('error', 'API Sync failed: ' . $e->getMessage());
         }
     }
 

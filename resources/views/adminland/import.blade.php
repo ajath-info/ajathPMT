@@ -147,32 +147,105 @@
 
     <!-- Tab 2: API Direct Sync -->
     <div x-show="tab === 'api'" x-cloak class="space-y-6">
+        <!-- Official Basecamp OAuth 2.0 Integration -->
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-6">
-            <div class="space-y-2">
-                <h2 class="text-base font-black text-slate-900">Direct Basecamp API Sync</h2>
-                <p class="text-xs text-slate-600 leading-relaxed">
-                    Connect directly to Basecamp 3/4 via REST API to automatically crawl and import all active projects, archived projects, to-dos, discussions, and documents.
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5">
+                    <h2 class="text-base font-black text-slate-900">Official Basecamp OAuth 2.0 Sync (All 171 Projects)</h2>
+                    <p class="text-xs text-slate-600 leading-relaxed max-w-2xl">
+                        Connect directly to the official Basecamp 4 REST API via 37signals OAuth 2.0 to pull complete HTML message bodies, comments, to-dos, documents, check-ins, schedules, and Campfire history while preserving all Workspace-native records.
+                    </p>
+                </div>
+                @if(!empty($oauthCfg['is_connected']))
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Connected{{ !empty($oauthCfg['connected_as']) ? ': ' . $oauthCfg['connected_as'] : '' }}
+                    </span>
+                @endif
+            </div>
+
+            <div class="p-4 bg-blue-50/70 rounded-2xl border border-blue-200/70 space-y-1.5 text-xs text-blue-950">
+                <p class="font-bold">1. Register an OAuth Integration in Basecamp Launchpad:</p>
+                <p class="text-[11px] text-blue-900">
+                    Open <a href="https://launchpad.37signals.com/integrations" target="_blank" rel="noopener noreferrer" class="underline font-bold">https://launchpad.37signals.com/integrations</a>, click <strong>Register another application</strong>, enable <strong>Basecamp 4</strong>, and set the <strong>Redirect URI</strong> to:
                 </p>
+                <code class="block px-3 py-2 rounded-xl bg-white border border-blue-200 text-[11px] font-mono text-slate-800 select-all break-all">{{ $oauthCfg['redirect_uri'] ?? url('/adminland/import/basecamp/oauth/callback') }}</code>
+            </div>
+
+            <form action="{{ route('adminland.basecamp.oauth.save') }}" method="POST" class="space-y-4">
+                @csrf
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Basecamp Account ID *</label>
+                        <input type="text" name="account_id" value="{{ $oauthCfg['account_id'] ?? '4135299' }}" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">OAuth Client ID *</label>
+                        <input type="text" name="client_id" value="{{ $oauthCfg['client_id'] ?? '' }}" required placeholder="Paste Client ID" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">OAuth Client Secret {{ !empty($oauthCfg['has_secret']) ? '(saved)' : '*' }}</label>
+                        <input type="password" name="client_secret" {{ !empty($oauthCfg['has_secret']) ? '' : 'required' }} placeholder="{{ !empty($oauthCfg['has_secret']) ? 'Leave blank to keep saved secret' : 'Paste Client Secret' }}" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                    <button type="submit" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-2xl text-xs transition-all cursor-pointer">
+                        Save OAuth Credentials
+                    </button>
+
+                    @if(!empty($oauthCfg['client_id']) && !empty($oauthCfg['has_secret']))
+                        <a href="{{ route('adminland.basecamp.oauth.start') }}" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl text-xs shadow-sm transition-all inline-flex items-center gap-2">
+                            <i data-lucide="link" class="w-4 h-4"></i>
+                            <span>{{ !empty($oauthCfg['is_connected']) ? 'Reconnect with Basecamp' : 'Connect with Basecamp' }}</span>
+                        </a>
+                    @endif
+                </div>
+            </form>
+
+            @if(!empty($oauthCfg['is_connected']))
+                <div class="pt-4 border-t border-slate-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs text-slate-600">
+                            <strong>Run Sync:</strong> Active/priority projects can run below; for all 171 projects (active + archived), run <code class="px-1.5 py-0.5 bg-slate-100 rounded text-[11px]">php artisan basecamp:sync-oauth --scope=all</code> in terminal.
+                        </div>
+                        <form action="{{ route('adminland.basecamp.oauth.sync') }}" method="POST" class="flex items-center gap-2">
+                            @csrf
+                            <input type="hidden" name="scope" value="active">
+                            <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl text-xs shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                <span>Sync Active Projects Now</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @endif
+        </div>
+
+        <!-- Legacy Direct Bearer Token Form -->
+        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs space-y-5">
+            <div class="space-y-1">
+                <h2 class="text-sm font-black text-slate-900">Quick Manual Bearer Token Sync</h2>
+                <p class="text-xs text-slate-500">If you already have a Basecamp OAuth Bearer token, paste it below to sync immediately.</p>
             </div>
 
             <form action="{{ route('adminland.import.api') }}" method="POST" class="space-y-4">
                 @csrf
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Basecamp Account ID *</label>
-                    <input type="text" name="account_id" value="4135299" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    <p class="text-[10px] text-slate-400 mt-1">From your URL: https://app.basecamp.com/<strong>4135299</strong>/</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Basecamp Account ID *</label>
+                        <input type="text" name="account_id" value="{{ $oauthCfg['account_id'] ?? '4135299' }}" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Basecamp Bearer Access Token *</label>
+                        <input type="password" name="api_token" required placeholder="Bearer token" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Basecamp OAuth / Access Token *</label>
-                    <input type="password" name="api_token" required placeholder="Bearer token or Personal Access Token" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    <p class="text-[10px] text-slate-400 mt-1">Generated at <a href="https://launchpad.37signals.com/integrations" target="_blank" class="text-amber-600 underline font-bold">37signals Launchpad Integrations</a></p>
-                </div>
-
-                <div class="flex items-center justify-end pt-3 border-t border-slate-100">
-                    <button type="submit" class="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl text-xs shadow-sm transition-all flex items-center gap-2">
+                <div class="flex items-center justify-end pt-2 border-t border-slate-100">
+                    <button type="submit" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-2xl text-xs shadow-sm transition-all flex items-center gap-2 cursor-pointer">
                         <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                        <span>Connect & Sync All Data (Live & Archived)</span>
+                        <span>Sync with Bearer Token</span>
                     </button>
                 </div>
             </form>

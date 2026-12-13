@@ -349,6 +349,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/adminland/import/api', [AdminlandController::class, 'importApi'])->name('adminland.import.api');
     Route::post('/adminland/import/sync-delta', [AdminlandController::class, 'syncBasecampDelta'])->name('adminland.sync.delta');
     Route::post('/adminland/import/sync-json', [AdminlandController::class, 'syncBasecampJson'])->name('adminland.sync.json');
+    Route::post('/adminland/import/basecamp/oauth/save', [AdminlandController::class, 'saveBasecampOAuthApp'])->name('adminland.basecamp.oauth.save');
+    Route::get('/adminland/import/basecamp/oauth/start', [AdminlandController::class, 'startBasecampOAuth'])->name('adminland.basecamp.oauth.start');
+    Route::get('/adminland/import/basecamp/oauth/callback', [AdminlandController::class, 'callbackBasecampOAuth'])->name('adminland.basecamp.oauth.callback');
+    Route::post('/adminland/import/basecamp/oauth/sync', [AdminlandController::class, 'runBasecampOAuthSync'])->name('adminland.basecamp.oauth.sync');
     Route::post('/adminland/smtp-test', [AdminlandController::class, 'sendSmtpTest'])->name('adminland.smtp.test');
     Route::post('/adminland/export', [AdminlandController::class, 'export'])->name('adminland.export');
 

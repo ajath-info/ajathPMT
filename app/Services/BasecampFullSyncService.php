@@ -417,13 +417,16 @@ class BasecampFullSyncService
             $disc = Discussion::where('project_id', $proj->id)->where('basecamp_id', $bcId)->first();
         }
         if (!$disc && $createdAt) {
-            // Fallback match by title + same date ONLY if existing row has no conflicting basecamp_id
+            // Fallback match by title + ±1 day (timezone tolerance) ONLY if existing row has no conflicting basecamp_id
             $disc = Discussion::where('project_id', $proj->id)
                 ->where(function ($q) use ($bcId) {
                     $q->whereNull('basecamp_id')->orWhere('basecamp_id', '')->orWhere('basecamp_id', $bcId);
                 })
                 ->whereRaw('TRIM(title) = ?', [$title])
-                ->whereDate('created_at', $createdAt->toDateString())
+                ->whereBetween('created_at', [
+                    $createdAt->copy()->subDay()->startOfDay(),
+                    $createdAt->copy()->addDay()->endOfDay(),
+                ])
                 ->first();
         }
 
