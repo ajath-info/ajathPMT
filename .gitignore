@@ -5,6 +5,7 @@
 /public/build
 /public/hot
 /public/storage
+/public/uploads/basecamp/
 /storage/*.key
 /storage/framework/cache/*
 /storage/framework/sessions/*

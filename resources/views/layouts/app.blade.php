@@ -757,7 +757,8 @@
         .bc-rich-content th, .bc-rich-content td { border: 1px solid #d6d2c9; padding: 6px 10px; text-align: left; vertical-align: top; }
         .bc-rich-content th { background: #f6f4f0; font-weight: 700; }
         .bc-rich-content hr { border: 0; border-top: 1px solid #d8d4cc; margin: 0.85em 0; }
-        .bc-rich-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 0.4em 0; display: block; }
+        .bc-rich-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 0.4em 0; display: block; border: 1px solid #e7e5e0; }
+        html.bc-theme-dark .bc-rich-content img { border-color: #334155; }
         .bc-rich-content audio { max-width: 100%; margin: 0.4em 0; height: 38px; }
         html.bc-theme-dark .bc-rich-content a { color: #58a6ff; }
         html.bc-theme-dark .bc-rich-content a.bc-attachment-pill { background: #28343d; border-color: #3b4954; color: #e6eaed; }
