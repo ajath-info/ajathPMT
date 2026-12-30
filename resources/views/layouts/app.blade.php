@@ -1173,10 +1173,17 @@
         $navUser = \Illuminate\Support\Facades\Auth::user();
         $navUserId = $navUser ? (int) $navUser->id : null;
         $navOrgId = (int) (session('active_org_id') ?: ($navUser?->organizations()->first()?->id ?? 1));
-        $navUserRole = session('user_role');
-        if (!$navUserRole && $navUserId) {
+        $navUserRole = null;
+        if ($navUserId) {
             $navUserRole = \App\Models\OrganizationMember::where('organization_id', $navOrgId)
-                ->where('user_id', $navUserId)->value('role') ?: 'MEMBER';
+                ->where('user_id', $navUserId)->value('role');
+            if (!$navUserRole) {
+                $navUserRole = session('user_role') ?: 'MEMBER';
+            }
+            $navUserRole = strtoupper((string) $navUserRole);
+            session(['user_role' => $navUserRole]);
+        } else {
+            $navUserRole = strtoupper((string) session('user_role', 'MEMBER'));
         }
         $navIsFullAccess = in_array($navUserRole, ['OWNER', 'ADMIN']);
         $navAccessibleProjectIds = [];
@@ -2344,30 +2351,30 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             <div class="w-6"></div>
             @endauth
 
-            <!-- Center: My Tasks, My Events, My Bookmarks, My Activity, My Notes -->
-            <nav class="flex items-center gap-2 sm:gap-3.5 text-[11.5px] sm:text-[12px] font-normal text-[#1d2d35] overflow-x-auto bc-no-scrollbar py-0.5 mx-2 min-w-0">
-                <a href="{{ request()->routeIs('my.tasks') ? route('home') : route('my.tasks') }}" class="transition-colors whitespace-nowrap {{ request()->routeIs('my.tasks') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline' }}">
-                    My Tasks
+            <!-- Center: My Tasks, My Events, My Bookmarks, My Activity, My Notes, Invoices & Billing, CRM Activity, Tickets -->
+            <nav class="flex-1 flex items-center justify-start md:justify-center gap-1.5 sm:gap-2 lg:gap-3 text-[11px] sm:text-[11.5px] lg:text-[12px] font-normal text-[#1d2d35] overflow-x-auto bc-no-scrollbar py-0.5 mx-2 min-w-0">
+                <a href="{{ request()->routeIs('my.tasks') ? route('home') : route('my.tasks') }}" class="transition-colors whitespace-nowrap shrink-0 {{ request()->routeIs('my.tasks') ? 'bg-[#1d2d35] text-white font-semibold px-2.5 lg:px-3 py-1 rounded-[6px]' : 'px-1 lg:px-1.5 py-1 hover:underline' }}">
+                    <span class="hidden lg:inline">My </span>Tasks
                 </a>
-                <a href="{{ request()->routeIs('my.events') ? route('home') : route('my.events') }}" class="transition-colors whitespace-nowrap {{ request()->routeIs('my.events') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline' }}">
-                    My Events
+                <a href="{{ request()->routeIs('my.events') ? route('home') : route('my.events') }}" class="transition-colors whitespace-nowrap shrink-0 {{ request()->routeIs('my.events') ? 'bg-[#1d2d35] text-white font-semibold px-2.5 lg:px-3 py-1 rounded-[6px]' : 'px-1 lg:px-1.5 py-1 hover:underline' }}">
+                    <span class="hidden lg:inline">My </span>Events
                 </a>
-                <a href="{{ request()->routeIs('my.bookmarks') ? route('home') : route('my.bookmarks') }}" class="transition-colors whitespace-nowrap {{ request()->routeIs('my.bookmarks') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline' }}">
-                    My Bookmarks
+                <a href="{{ request()->routeIs('my.bookmarks') ? route('home') : route('my.bookmarks') }}" class="transition-colors whitespace-nowrap shrink-0 {{ request()->routeIs('my.bookmarks') ? 'bg-[#1d2d35] text-white font-semibold px-2.5 lg:px-3 py-1 rounded-[6px]' : 'px-1 lg:px-1.5 py-1 hover:underline' }}">
+                    <span class="hidden lg:inline">My </span>Bookmarks
                 </a>
                 @php $isMyOwnActivity = request()->routeIs('my.activity') && !request()->has('user_id') && !request()->has('scope'); @endphp
-                <a href="{{ $isMyOwnActivity ? route('home') : route('my.activity') }}" class="transition-colors whitespace-nowrap {{ $isMyOwnActivity ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline' }}">
-                    My Activity
+                <a href="{{ $isMyOwnActivity ? route('home') : route('my.activity') }}" class="transition-colors whitespace-nowrap shrink-0 {{ $isMyOwnActivity ? 'bg-[#1d2d35] text-white font-semibold px-2.5 lg:px-3 py-1 rounded-[6px]' : 'px-1 lg:px-1.5 py-1 hover:underline' }}">
+                    <span class="hidden lg:inline">My </span>Activity
                 </a>
-                <a href="{{ request()->routeIs('my.notes') ? route('home') : route('my.notes') }}" class="transition-colors whitespace-nowrap {{ request()->routeIs('my.notes') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline' }}">
-                    My Notes
+                <a href="{{ request()->routeIs('my.notes') ? route('home') : route('my.notes') }}" class="transition-colors whitespace-nowrap shrink-0 {{ request()->routeIs('my.notes') ? 'bg-[#1d2d35] text-white font-semibold px-2.5 lg:px-3 py-1 rounded-[6px]' : 'px-1 lg:px-1.5 py-1 hover:underline' }}">
+                    <span class="hidden lg:inline">My </span>Notes
                 </a>
-                <a href="{{ request()->routeIs('invoices.*') || request()->routeIs('projects.invoices') ? route('home') : route('invoices.index') }}" class="transition-colors whitespace-nowrap inline-flex items-center gap-1 {{ request()->routeIs('invoices.*') || request()->routeIs('projects.invoices') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline text-[#1b6ac9] font-medium' }}">
-                    <span>Invoices &amp; Billing</span>
+                <a href="{{ request()->routeIs('invoices.*') || request()->routeIs('projects.invoices') ? route('home') : route('invoices.index') }}" class="transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1 {{ request()->routeIs('invoices.*') || request()->routeIs('projects.invoices') ? 'bg-[#1d2d35] text-white font-semibold px-2.5 lg:px-3 py-1 rounded-[6px]' : 'px-1 lg:px-1.5 py-1 hover:underline text-[#1b6ac9] font-medium' }}">
+                    <span class="hidden xl:inline">Invoices &amp; </span><span>Billing</span>
                 </a>
                 @if(isset($navUserRole) && in_array(strtoupper((string) $navUserRole), ['OWNER', 'ADMIN'], true))
-                    <a href="{{ request()->routeIs('crm.activity') ? route('home') : route('crm.activity') }}" class="transition-colors whitespace-nowrap inline-flex items-center gap-1 {{ request()->routeIs('crm.activity') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline text-[#7c3aed] font-semibold' }}">
-                        <span>CRM Activity</span>
+                    <a href="{{ request()->routeIs('crm.activity') ? route('home') : route('crm.activity') }}" class="transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1 {{ request()->routeIs('crm.activity') ? 'bg-[#1d2d35] text-white font-semibold px-2.5 lg:px-3 py-1 rounded-[6px]' : 'px-1 lg:px-1.5 py-1 hover:underline text-[#7c3aed] font-semibold' }}">
+                        <span>CRM<span class="hidden sm:inline"> Activity</span></span>
                     </a>
                 @endif
                 @php
@@ -2382,7 +2389,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         }
                     } catch (\Throwable $e) {}
                 @endphp
-                <a href="{{ request()->routeIs('tickets.*') ? route('home') : route('tickets.index') }}" class="transition-colors whitespace-nowrap inline-flex items-center gap-1 {{ request()->routeIs('tickets.*') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline text-[#f26b4e] font-semibold' }}">
+                <a href="{{ request()->routeIs('tickets.*') ? route('home') : route('tickets.index') }}" class="transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1 {{ request()->routeIs('tickets.*') ? 'bg-[#1d2d35] text-white font-semibold px-2.5 lg:px-3 py-1 rounded-[6px]' : 'px-1 lg:px-1.5 py-1 hover:underline text-[#f26b4e] font-semibold' }}">
                     <span>Tickets</span>
                     @if($dockOpenTickets > 0)
                         <span class="px-1.5 py-0.5 rounded-full bg-[#f26b4e] text-white text-[10px] font-extrabold leading-none">{{ $dockOpenTickets }}</span>
@@ -2733,7 +2740,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                         <img src="{{ $mayaAvatarUrl }}" alt="Maya" class="w-5 h-5 rounded-full object-cover border border-[#f26b4e]/70 shadow-2xs">
                         <span class="w-2 h-2 rounded-full bg-[#22c55e] border border-white absolute -bottom-0.5 -right-0.5"></span>
                     </span>
-                    <span class="hidden sm:inline">Maya Agents</span>
+                    <span class="hidden" :class="pingsModal ? 'xl:inline' : 'lg:inline'">Maya Agents</span>
                 </button>
 
                 <!-- Floating Maya Multi-Agent AI Hub Popover -->
