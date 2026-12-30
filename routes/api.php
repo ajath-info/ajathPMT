@@ -8,10 +8,17 @@ use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\DiscussionController;
 use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\ChatController;
+use App\Http\Controllers\Api\CrmIntegrationController;
 
 // Public auth routes
 Route::post('/auth/register', [AuthController::class, 'register']);
 Route::post('/auth/login', [AuthController::class, 'login'])->name('api.login');
+
+// Ajath CRM <-> Workspace signed integration endpoints (HMAC-SHA256 verified)
+Route::prefix('integrations/crm')->group(function () {
+    Route::get('/ping', [CrmIntegrationController::class, 'ping']);
+    Route::post('/leads/project', [CrmIntegrationController::class, 'upsertProjectFromLead']);
+});
 
 // Protected routes (Sanctum authenticated)
 Route::middleware('auth:sanctum')->group(function () {

@@ -56,4 +56,11 @@ return [
         'support_email' => env('MAYA_SUPPORT_EMAIL', 'support@ajath.com'),
     ],
 
+    // Ajath CRM <-> Workspace automated project sync
+    'crm' => [
+        'sync_secret' => env('CRM_SYNC_SECRET', ''),
+        'default_org_id' => env('CRM_DEFAULT_ORG_ID'),
+        'portal_url' => env('CRM_PORTAL_URL', 'https://crm.ajath.com'),
+    ],
+
 ];

@@ -25,6 +25,9 @@ class Project extends Model
         'client_subtitle',
         'badge_text',
         'basecamp_id',
+        'crm_lead_uuid',
+        'crm_source',
+        'crm_payload',
         'tools_config',
         'archived_at',
         'archived_by',
@@ -33,6 +36,7 @@ class Project extends Model
 
     protected $casts = [
         'is_pinned' => 'boolean',
+        'crm_payload' => 'array',
         'tools_config' => 'array',
         'archived_at' => 'datetime',
         'trashed_at' => 'datetime',
