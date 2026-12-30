@@ -340,7 +340,7 @@ class PeopleController extends Controller
         $joinUrl = $baseUrl . '/join/' . $userSlug . '?token=' . $token;
         $declineUrl = $baseUrl . '/join/' . $userSlug . '/decline?token=' . $token;
         $supportUrl = $baseUrl . '/support';
-        $logoUrl = $baseUrl . '/images/basecamp-email-logo.png';
+        $logoUrl = $baseUrl . '/images/ajath-logo.png?v=20261230';
 
         $customHtml = '';
         if (!empty($customMessage)) {
@@ -357,18 +357,18 @@ class PeopleController extends Controller
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>{$escapedInviter} invited you to their Basecamp ({$escapedOrg})</title>
+    <title>{$escapedInviter} invited you to Ajath Workspace ({$escapedOrg})</title>
 </head>
 <body style="margin:0;padding:24px 20px;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d2d35;">
     <div style="max-width:560px;">
         <div style="margin-bottom:14px;">
-            <img src="{$logoUrl}" width="38" height="36" alt="Basecamp" style="display:block;border:0;outline:none;">
+            <img src="{$logoUrl}" height="32" alt="Ajath" style="display:block;height:32px;width:auto;border:0;outline:none;">
         </div>
         <h1 style="margin:0 0 10px;font-size:20px;font-weight:700;line-height:1.3;color:#1d2d35;">
-            {$escapedInviter} invited you to their Basecamp
+            {$escapedInviter} invited you to Ajath Workspace
         </h1>
         <p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:#1d2d35;">
-            Basecamp is a place that helps everyone stay organized and on the same page. It&rsquo;s really straightforward and easy. To join {$escapedFirstName}, click this button:
+            Ajath Workspace is a place that helps everyone stay organized and on the same page. It&rsquo;s really straightforward and easy. To join {$escapedFirstName}, click this button:
         </p>
         {$customHtml}
         <div style="margin:18px 0 20px;">

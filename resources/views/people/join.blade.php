@@ -4,22 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Join {{ $org->name ?? 'Ajath Infotech Pvt Ltd' }} on Basecamp</title>
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/logo.png') }}">
+    <title>Join {{ $org->name ?? 'Ajath Infotech Pvt Ltd' }} on Ajath</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/logo.png') }}?v=20261230">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=20261230">
     <script src="https://cdn.tailwindcss.com"></script>
     <script type="module" src="/js/firebase-init.js?v=20261124_1"></script>
 </head>
 <body class="min-h-full bg-[#fbfaf8] font-sans text-[#1d2d35] flex flex-col items-center justify-center p-6">
 
-    <!-- Top Basecamp Brand Pill -->
-    <div class="mb-6 flex items-center gap-2">
-        <span class="w-7 h-7 rounded-full bg-[#3cb371] flex items-center justify-center shadow-2xs shrink-0 overflow-hidden">
-            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none">
-                <path d="M3 19L10.5 7.5L14.5 13.5L17.5 9.5L21 19H3Z" fill="#1e7e48"/>
-                <path d="M10.5 7.5L7.5 12L10 13L12 11L13.5 12L10.5 7.5Z" fill="#ffffff"/>
-            </svg>
-        </span>
-        <span class="font-bold text-[21px] tracking-[-0.02em] text-[#1d2d35]">Basecamp</span>
+    <!-- Top Ajath Brand Logo -->
+    <div class="mb-6 flex items-center justify-center">
+        <img src="{{ asset('images/ajath-logo.png') }}?v=20261230" alt="Ajath" class="h-[34px] w-auto object-contain">
     </div>
 
     <!-- Basecamp White Invitation Acceptance Sheet -->

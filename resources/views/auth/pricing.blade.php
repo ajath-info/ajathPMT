@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Basecamp Pricing — Trying is believing. Sign up free, today.</title>
+    <title>Ajath Pricing — Trying is believing. Sign up free, today.</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/logo.png') }}?v=20261230">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=20261230">
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js"></script>
     <style>
@@ -26,25 +28,11 @@
           }
       }">
 
-    {{-- Top Dark Header Bar with Centered Basecamp Logo --}}
+    {{-- Top Dark Header Bar with Centered Ajath Logo --}}
     <header class="w-full bg-[#0e151a] border-b border-[#1c262e] py-5 flex items-center justify-center">
-        <a href="{{ route('login') }}" class="inline-flex items-center justify-center hover:opacity-90 transition-opacity" title="Back to Basecamp Sign in">
-            <svg class="w-[50px] h-[42px] drop-shadow-sm" viewBox="0 0 64 54" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M32 3C16.5 3 5 17.5 5 33.5C5 44.5 14.5 50 32 50C49.5 50 59 44.5 59 33.5C59 17.5 47.5 3 32 3Z" fill="url(#bcPricingSky)" stroke="#9ab3d8" stroke-width="2"/>
-                <path d="M8 35.5C11.5 29 17.5 22 22.5 22C26.5 22 28.5 26.5 31 26.5C34 26.5 37.5 17.5 42.5 17.5C47.5 17.5 53.5 27.5 56.5 35.5C54 43.5 45.5 47.5 32 47.5C18.5 47.5 10 43.5 8 35.5Z" fill="url(#bcPricingGreen)"/>
-                <path d="M8.5 35C12 28.5 17.5 22.5 22.5 22.5C26.5 22.5 28.5 27 31 27C34 27 37.5 18 42.5 18C47.5 18 53 27.5 56 35" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-                <defs>
-                    <linearGradient id="bcPricingSky" x1="32" y1="3" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-                        <stop stop-color="#c8dcfa"/>
-                        <stop offset="1" stop-color="#eef5ff"/>
-                    </linearGradient>
-                    <linearGradient id="bcPricingGreen" x1="32" y1="17.5" x2="32" y2="47.5" gradientUnits="userSpaceOnUse">
-                        <stop stop-color="#4ade80"/>
-                        <stop offset="0.55" stop-color="#22c55e"/>
-                        <stop offset="1" stop-color="#15803d"/>
-                    </linearGradient>
-                </defs>
-            </svg>
+        <a href="{{ route('login') }}" class="inline-flex items-center justify-center gap-2.5 hover:opacity-90 transition-opacity" title="Back to Ajath Sign in">
+            <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath" class="w-[40px] h-[40px] object-contain">
+            <span class="font-extrabold text-[24px] tracking-[-0.03em] text-white lowercase leading-none">ajath</span>
         </a>
     </header>
 
@@ -65,11 +53,8 @@
             <div class="bg-[#1b252c] rounded-[4px] px-8 py-8 text-center border border-[#24313a] flex flex-col justify-between">
                 <div>
                     <div class="flex items-center justify-center gap-2">
-                        <svg class="w-6 h-5 shrink-0" viewBox="0 0 64 54" fill="none">
-                            <path d="M32 3C16.5 3 5 17.5 5 33.5C5 44.5 14.5 50 32 50C49.5 50 59 44.5 59 33.5C59 17.5 47.5 3 32 3Z" fill="#dbeafe"/>
-                            <path d="M8 35.5C11.5 29 17.5 22 22.5 22C26.5 22 28.5 26.5 31 26.5C34 26.5 37.5 17.5 42.5 17.5C47.5 17.5 53.5 27.5 56.5 35.5C54 43.5 45.5 47.5 32 47.5C18.5 47.5 10 43.5 8 35.5Z" fill="#22c55e"/>
-                        </svg>
-                        <h2 class="text-[22px] font-extrabold text-white tracking-tight">Basecamp Personal</h2>
+                        <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath" class="w-6 h-6 object-contain shrink-0">
+                        <h2 class="text-[22px] font-extrabold text-white tracking-tight">Ajath Personal</h2>
                     </div>
                     <p class="mt-3 text-[14.5px] text-[#cfd8dc] leading-relaxed">
                         <strong class="font-bold text-white">One project, free forever.</strong> Invite up to 3 people.<br>
@@ -91,11 +76,8 @@
             <div class="bg-[#1b252c] rounded-[4px] px-8 py-8 text-center border border-[#24313a] flex flex-col justify-between">
                 <div>
                     <div class="flex items-center justify-center gap-2">
-                        <svg class="w-6 h-5 shrink-0" viewBox="0 0 64 54" fill="none">
-                            <path d="M32 3C16.5 3 5 17.5 5 33.5C5 44.5 14.5 50 32 50C49.5 50 59 44.5 59 33.5C59 17.5 47.5 3 32 3Z" fill="#dbeafe"/>
-                            <path d="M8 35.5C11.5 29 17.5 22 22.5 22C26.5 22 28.5 26.5 31 26.5C34 26.5 37.5 17.5 42.5 17.5C47.5 17.5 53.5 27.5 56.5 35.5C54 43.5 45.5 47.5 32 47.5C18.5 47.5 10 43.5 8 35.5Z" fill="#22c55e"/>
-                        </svg>
-                        <h2 class="text-[22px] font-extrabold text-white tracking-tight">Basecamp Business</h2>
+                        <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath" class="w-6 h-6 object-contain shrink-0">
+                        <h2 class="text-[22px] font-extrabold text-white tracking-tight">Ajath Business</h2>
                     </div>
                     <p class="mt-3 text-[14.5px] text-[#cfd8dc] leading-relaxed">
                         <strong class="font-bold text-white">Unlimited projects, unlimited people, every feature we offer.</strong> Try it all, risk free.
@@ -232,15 +214,12 @@
             </div>
         </div>
 
-        {{-- Wavy Divider with Basecamp Mountain Icon --}}
+        {{-- Wavy Divider with Ajath Icon --}}
         <div class="my-16 flex items-center justify-center gap-3 text-[#37474f]">
             <svg class="w-32 h-3" viewBox="0 0 120 10" fill="none">
                 <path d="M0 5 Q 5 0, 10 5 T 20 5 T 30 5 T 40 5 T 50 5 T 60 5 T 70 5 T 80 5 T 90 5 T 100 5 T 110 5 T 120 5" stroke="currentColor" stroke-width="1.5" fill="none"/>
             </svg>
-            <svg class="w-5 h-4 text-[#4b5e69]" viewBox="0 0 64 54" fill="none">
-                <path d="M32 5C17 5 6 18 6 33C6 43 15 48 32 48C49 48 58 43 58 33C58 18 47 5 32 5Z" stroke="currentColor" stroke-width="4"/>
-                <path d="M9 35C13 28 18 22 23 22C27 22 29 27 31 27C34 27 38 18 43 18C48 18 53 28 56 35" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
-            </svg>
+            <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath" class="w-6 h-6 object-contain opacity-85">
             <svg class="w-32 h-3" viewBox="0 0 120 10" fill="none">
                 <path d="M0 5 Q 5 0, 10 5 T 20 5 T 30 5 T 40 5 T 50 5 T 60 5 T 70 5 T 80 5 T 90 5 T 100 5 T 110 5 T 120 5" stroke="currentColor" stroke-width="1.5" fill="none"/>
             </svg>
@@ -531,12 +510,9 @@
             {{-- Bottom 37signals Attribution & Links --}}
             <div class="mt-10 space-y-3 text-[13px] text-[#cfd8dc]">
                 <p class="flex flex-wrap items-center justify-center gap-1.5">
-                    <span class="inline-flex items-center gap-1 font-bold text-white">
-                        <svg class="w-4 h-3.5" viewBox="0 0 64 54" fill="none">
-                            <path d="M32 5C17 5 6 18 6 33C6 43 15 48 32 48C49 48 58 43 58 33C58 18 47 5 32 5Z" stroke="currentColor" stroke-width="5"/>
-                            <path d="M9 35C13 28 18 22 23 22C27 22 29 27 31 27C34 27 38 18 43 18C48 18 53 28 56 35" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
-                        </svg>
-                        Basecamp&trade;
+                    <span class="inline-flex items-center gap-1.5 font-bold text-white">
+                        <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath" class="w-4 h-4 object-contain">
+                        Ajath&trade;
                     </span>
                     <span>is designed, built, and backed by</span>
                     <span class="inline-flex items-center gap-1 font-bold text-white">

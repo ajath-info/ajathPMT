@@ -77,10 +77,10 @@
             });
         })();
     </script>
-    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/logo.png') }}">
-    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('images/logo.png') }}">
-    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/logo.png') }}">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/logo.png') }}?v=20261230">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('images/logo.png') }}?v=20261230">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=20261230">
+    <link rel="apple-touch-icon" href="{{ asset('images/logo.png') }}?v=20261230">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -782,6 +782,8 @@
         html.bc-theme-dark header {
             background-color: #152026 !important;
         }
+        html.bc-theme-dark .ajath-logo-light { display: none !important; }
+        html.bc-theme-dark .ajath-logo-dark { display: inline-flex !important; }
         html.bc-theme-dark footer {
             background-color: #1c262d !important;
             border-color: #2f3b44 !important;
@@ -1840,14 +1842,12 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                     <button @click="navDropdown = !navDropdown; navSelectedIndex = -1; if(navDropdown) $nextTick(() => $refs.navSearchInput && $refs.navSearchInput.focus())" 
                             class="flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 rounded-full border transition-all group cursor-pointer focus:outline-none min-w-0"
                             :class="navDropdown ? 'border-[#1d70b8] bg-white text-[#1d2d35] shadow-2xs' : 'border-transparent hover:bg-slate-200/50 text-[#1d2d35]'">
-                        <!-- Basecamp Circular Mountain Icon -->
-                        <span class="w-6 h-6 rounded-full bg-[#3cb371] flex items-center justify-center shadow-2xs shrink-0 overflow-hidden">
-                            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none">
-                                <path d="M3 19L10.5 7.5L14.5 13.5L17.5 9.5L21 19H3Z" fill="#1e7e48"/>
-                                <path d="M10.5 7.5L7.5 12L10 13L12 11L13.5 12L10.5 7.5Z" fill="#ffffff"/>
-                            </svg>
+                        <!-- Ajath Brand Logo -->
+                        <img src="{{ asset('images/ajath-logo.png') }}?v=20261230" alt="Ajath" class="ajath-logo-light h-[24px] sm:h-[26px] w-auto object-contain shrink-0">
+                        <span class="ajath-logo-dark hidden items-center gap-1.5 shrink-0">
+                            <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath" class="w-6 h-6 object-contain">
+                            <span class="font-extrabold text-[17px] tracking-[-0.03em] text-white lowercase leading-none">ajath</span>
                         </span>
-                        <span class="font-bold text-[15px] sm:text-[16.5px] tracking-[-0.02em] text-[#1d2d35] truncate">Basecamp</span>
                         <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-[#1d2d35] stroke-[2.2] transition-transform shrink-0" :class="navDropdown ? 'rotate-180 text-blue-600' : ''"></i>
                     </button>
 

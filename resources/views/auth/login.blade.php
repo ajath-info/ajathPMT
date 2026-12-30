@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Log in to Basecamp')
+@section('title', 'Log in to Ajath')
 
 @section('content')
 <div class="w-full" x-data="{
@@ -19,8 +19,9 @@
 }">
     {{-- White Login Card (Exact Match to media_1793282319134_7301cdd4.jpg) --}}
     <div class="w-full bg-white rounded-[12px] border border-[#e5e2dc] shadow-[0_2px_12px_rgba(0,0,0,0.06)] px-7 pt-6 pb-7">
-        <h1 class="text-[17px] font-extrabold text-[#1d1c1b] text-center mb-4">
-            Log in to Basecamp
+        <h1 class="text-[17px] font-extrabold text-[#1d1c1b] text-center mb-4 inline-flex w-full items-center justify-center gap-2">
+            <span>Log in to</span>
+            <img src="{{ asset('images/ajath-logo.png') }}?v=20261230" alt="Ajath" class="h-[24px] w-auto object-contain inline-block">
         </h1>
 
         @if (session('status') || session('success'))
@@ -110,7 +111,7 @@
         </form>
     </div>
 
-    {{-- Bottom Links: Forgot your password? & New to Basecamp? Sign up for free --}}
+    {{-- Bottom Links: Forgot your password? & New to Ajath? Sign up for free --}}
     <div class="mt-5 text-center space-y-2.5 text-[12px]">
         <div>
             <a href="{{ route('password.request') }}" class="underline text-[#1d64c8] hover:opacity-80 cursor-pointer">
@@ -118,7 +119,7 @@
             </a>
         </div>
         <div class="text-[#1d1c1b]">
-            New to Basecamp?
+            New to Ajath?
             <a href="{{ route('pricing') }}" class="underline text-[#1d64c8] hover:opacity-80">Sign up for free</a>
         </div>
     </div>

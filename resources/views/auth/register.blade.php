@@ -1,11 +1,14 @@
 @extends('layouts.auth')
 
-@section('title', 'Sign up for Basecamp')
+@section('title', 'Sign up for Ajath')
 
 @section('content')
 <div class="w-full">
     <div class="bg-white rounded-[10px] border border-[#e5e5e5] shadow-[0_2px_12px_rgba(0,0,0,0.06)] px-6 py-7">
-        <h1 class="text-[20px] font-bold text-[#1d2d35] text-center mb-5 tracking-[-0.01em]">Sign up for Basecamp</h1>
+        <h1 class="text-[20px] font-bold text-[#1d2d35] text-center mb-5 tracking-[-0.01em] inline-flex w-full items-center justify-center gap-2">
+            <span>Sign up for</span>
+            <img src="{{ asset('images/ajath-logo.png') }}?v=20261230" alt="Ajath" class="h-[24px] w-auto object-contain inline-block">
+        </h1>
 
         @if ($errors->any())
         <div class="mb-4 bg-[#fef2f2] border border-[#fecaca] text-[#dc2626] text-[13px] rounded-[6px] px-3.5 py-2.5 text-center font-medium">

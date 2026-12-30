@@ -1,12 +1,14 @@
 @extends('layouts.auth')
 
-@section('title', 'Log out of Basecamp')
+@section('title', 'Log out of Ajath')
 
 @section('content')
 <div class="w-full">
     <div class="w-full bg-white rounded-[12px] border border-[#e5e2dc] shadow-[0_2px_12px_rgba(0,0,0,0.06)] px-7 pt-6 pb-7 text-center">
-        <h1 class="text-[17px] font-extrabold text-[#1d1c1b] mb-2">
-            Log out of Basecamp?
+        <h1 class="text-[17px] font-extrabold text-[#1d1c1b] mb-2 inline-flex w-full items-center justify-center gap-1.5">
+            <span>Log out of</span>
+            <img src="{{ asset('images/ajath-logo.png') }}?v=20261230" alt="Ajath" class="h-[22px] w-auto object-contain inline-block">
+            <span>?</span>
         </h1>
         <p class="text-[13px] text-[#5c5955] mb-5">
             You are currently signed in as <span class="font-semibold text-[#1d1c1b]">{{ $user->name }}</span> ({{ $user->email }}).
