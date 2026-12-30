@@ -212,6 +212,15 @@
                     </div>
                 </a>
 
+                <!-- 1b. CRM Activity & Billing Approvals (Admin Only) -->
+                <a href="{{ route('crm.activity') }}" class="flex items-start gap-3 group hover:text-[#1b6ac9] transition-colors py-0.5">
+                    <span class="w-[28px] h-[28px] rounded-full bg-[#ede9fe] text-[#7c3aed] flex items-center justify-center flex-shrink-0 mt-0.5 font-extrabold text-[12px]">CRM</span>
+                    <div>
+                        <div class="group-hover:underline leading-snug">CRM Activity &amp; Billing Approvals</div>
+                        <div class="text-[12.5px] text-[#6d6a65]">Admin only &middot; Track who approved invoices/quotes, audit logs &amp; synced leads.</div>
+                    </div>
+                </a>
+
                 <!-- 2. Manage storage -->
                 <a href="{{ route('adminland.storage') }}" class="flex items-center gap-3 group hover:text-[#1b6ac9] transition-colors">
                     <span class="w-[28px] h-[28px] rounded-full bg-[#fef3c7] text-[#d97706] flex items-center justify-center flex-shrink-0">

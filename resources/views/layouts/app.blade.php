@@ -2365,6 +2365,11 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                 <a href="{{ request()->routeIs('invoices.*') || request()->routeIs('projects.invoices') ? route('home') : route('invoices.index') }}" class="transition-colors whitespace-nowrap inline-flex items-center gap-1 {{ request()->routeIs('invoices.*') || request()->routeIs('projects.invoices') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline text-[#1b6ac9] font-medium' }}">
                     <span>Invoices &amp; Billing</span>
                 </a>
+                @if(isset($navUserRole) && in_array(strtoupper((string) $navUserRole), ['OWNER', 'ADMIN'], true))
+                    <a href="{{ request()->routeIs('crm.activity') ? route('home') : route('crm.activity') }}" class="transition-colors whitespace-nowrap inline-flex items-center gap-1 {{ request()->routeIs('crm.activity') ? 'bg-[#1d2d35] text-white font-semibold px-3 py-1 rounded-[6px]' : 'px-1.5 py-1 hover:underline text-[#7c3aed] font-semibold' }}">
+                        <span>CRM Activity</span>
+                    </a>
+                @endif
                 @php
                     $dockOpenTickets = 0;
                     try {

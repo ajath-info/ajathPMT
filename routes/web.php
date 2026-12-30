@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\ProjectController;
 use App\Http\Controllers\Web\PeopleController;
 use App\Http\Controllers\Web\AdminlandController;
+use App\Http\Controllers\Web\CrmActivityController;
 use App\Http\Controllers\Web\MyStuffController;
 use App\Http\Controllers\Web\TicketController;
 use App\Http\Controllers\Web\ReportsController;
@@ -300,6 +301,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/search', [EverythingController::class, 'search'])->name('search.index');
 
     // Adminland & Basecamp Import/Export (Clean hyphenated canonical routes + legacy underscore redirects)
+    Route::get('/crm-activity', [CrmActivityController::class, 'index'])->name('crm.activity');
     Route::get('/adminland', [AdminlandController::class, 'index'])->name('adminland.index');
     Route::get('/account', [AdminlandController::class, 'index']);
     Route::get('/account/administrators', [AdminlandController::class, 'administrators'])->name('adminland.administrators');

@@ -15,6 +15,14 @@ class CrmIntegrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        if (empty(config('app.key'))) {
+            config()->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
+        }
+    }
+
     private function sign(string $body, string $timestamp, string $secret): string
     {
         return hash_hmac('sha256', $timestamp.'.'.$body, $secret);
@@ -86,5 +94,43 @@ class CrmIntegrationTest extends TestCase
         $retryRes = $this->call('POST', '/api/integrations/crm/leads/project', [], [], [], $headers, $payload);
         $retryRes->assertOk()->assertJson(['ok' => true, 'created' => false, 'project_id' => (string) $projectId]);
         $this->assertSame(1, Project::query()->where('crm_lead_uuid', $leadUuid)->count());
+    }
+
+    public function test_crm_activity_page_is_admin_only(): void
+    {
+        $secret = Str::random(48);
+        config()->set('services.crm.sync_secret', $secret);
+        config()->set('services.crm.portal_url', 'https://crm.ajath.com');
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://crm.ajath.com/api/integrations/workspace/activity' => \Illuminate\Support\Facades\Http::response([
+                'ok' => true,
+                'summary' => ['synced_leads_count' => 1, 'pending_approvals_count' => 1, 'approved_approvals_count' => 1, 'total_approved_billing' => 50000, 'total_paid_revenue' => 25000, 'total_outstanding' => 25000],
+                'approvals' => [['module' => 'invoice', 'title' => 'Invoice Approval: INV-2026-0001', 'amount' => 50000, 'status' => 'approved', 'requested_by' => 'Ananya', 'approved_by' => 'Shachish Sneh', 'approved_by_email' => 'admin@crm.ajath.com', 'decided_at' => now()->toIso8601String(), 'crm_url' => 'https://crm.ajath.com/approvals']],
+                'invoices' => [],
+                'quotes' => [],
+                'synced_leads' => [],
+                'audit_logs' => [],
+            ], 200),
+        ]);
+
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $client = User::factory()->create();
+        $org = Organization::query()->create(['name' => 'Ajath Infotech', 'slug' => 'ajath-infotech', 'owner_id' => $owner->id]);
+        \App\Models\OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $owner->id, 'role' => 'OWNER']);
+        \App\Models\OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $member->id, 'role' => 'MEMBER']);
+        \App\Models\OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $client->id, 'role' => 'CLIENT']);
+
+        // Members & clients MUST receive 403
+        $this->actingAs($member)->withSession(['active_org_id' => $org->id])->get('/crm-activity')->assertStatus(403);
+        $this->actingAs($client)->withSession(['active_org_id' => $org->id])->get('/crm-activity')->assertStatus(403);
+
+        // Owner/Admin sees approvals and who approved them
+        $this->actingAs($owner)->withSession(['active_org_id' => $org->id])->get('/crm-activity')
+            ->assertOk()
+            ->assertSee('CRM Activity & Billing Approvals')
+            ->assertSee('Shachish Sneh')
+            ->assertSee('Invoice Approval: INV-2026-0001');
     }
 }
