@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Invitation sent to ' . $invitedName . ' - Basecamp')
+@section('title', 'Invitation sent to ' . $invitedName . ' - Ajath Workspace')
 
 @section('content')
 <div class="max-w-[590px] mx-auto px-4 sm:px-0 pt-2 pb-20 font-sans text-[#1d2d35]">

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Manage groups - Basecamp')
+@section('title', 'Manage groups - Ajath Workspace')
 
 @section('content')
 @php

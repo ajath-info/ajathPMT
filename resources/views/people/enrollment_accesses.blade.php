@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Decide what ' . $invitedName . ' can access - Basecamp')
+@section('title', 'Decide what ' . $invitedName . ' can access - Ajath Workspace')
 
 @section('content')
 <div x-data="{
@@ -117,7 +117,7 @@
                 <div class="text-[13.5px] text-[#1d2d35] leading-relaxed">
                     <div class="font-bold text-[14.5px] mb-0.5">What happens next?</div>
                     <p>
-                        We&rsquo;ll send {{ $firstName }} a single email listing all the projects you&rsquo;ve added them to. They will then be able to see everything in those projects, start posting, and interact with the rest of the team. If they haven&rsquo;t signed into Basecamp before, they&rsquo;ll get instructions on how to join.
+                        We&rsquo;ll send {{ $firstName }} a single email listing all the projects you&rsquo;ve added them to. They will then be able to see everything in those projects, start posting, and interact with the rest of the team. If they haven&rsquo;t signed into Ajath Workspace before, they&rsquo;ll get instructions on how to join.
                     </p>
                 </div>
 

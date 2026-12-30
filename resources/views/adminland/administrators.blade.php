@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Add/Remove Administrators - Basecamp')
+@section('title', 'Add/Remove Administrators - Ajath Workspace')
 
 @section('content')
 @php
@@ -177,7 +177,7 @@
                 Add/Remove Administrators
             </h1>
             <p class="mt-1 text-[15.5px] text-[#1d2d35]">
-                Add trusted people to help with administrative tasks on your Basecamp account.
+                Add trusted people to help with administrative tasks on your Ajath Workspace account.
             </p>
 
             <!-- Administrators can... Bulleted List -->

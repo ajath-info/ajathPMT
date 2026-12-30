@@ -131,15 +131,15 @@
             <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-2 text-xs font-semibold text-slate-700">
                 <p>📧 Email: <a href="mailto:support@ajath.com" class="text-blue-600 hover:underline">support@ajath.com</a></p>
                 <p>🌐 Website: <a href="https://ajath.com" target="_blank" class="text-blue-600 hover:underline">ajath.com</a></p>
-                <p>⚡ Platform: <span class="text-slate-500 font-normal">Ajath Workspace v2.0 (Basecamp Edition)</span></p>
+                <p>⚡ Platform: <span class="text-slate-500 font-normal">Ajath Workspace v2.0</span></p>
             </div>
         </div>
 
-        <!-- Basecamp Guide & Architecture -->
+        <!-- Ajath Workspace Guide & Architecture -->
         <div class="md:col-span-2 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-2xs space-y-4">
             <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
                 <i data-lucide="book-open" class="w-4 h-4 text-amber-500"></i>
-                <span>Basecamp Toolset Reference</span>
+                <span>Ajath Workspace Toolset Reference</span>
             </h2>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                 <div class="p-4 rounded-2xl bg-amber-50/50 border border-amber-100 space-y-1">

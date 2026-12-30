@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Everything - Basecamp')
+@section('title', 'Everything - Ajath Workspace')
 
 @section('content')
 <div class="max-w-[920px] mx-auto pb-20 font-sans text-[#1d2d35]">

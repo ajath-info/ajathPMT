@@ -9,7 +9,7 @@
     $namedProjId = $latestNamedProj ? $latestNamedProj->id : 213;
 @endphp
 
-@section('title', ($isUserActivity ? $targetUser->name . "’s activity" : ($isGlobalScope ? 'Latest Activity' : 'My Activity')) . ' - Basecamp')
+@section('title', ($isUserActivity ? $targetUser->name . "’s activity" : ($isGlobalScope ? 'Latest Activity' : 'My Activity')) . ' - Ajath Workspace')
 
 @section('content')
 <div x-data="{

@@ -197,7 +197,7 @@
 
                 @if($isNikhilRemoved)
                     <div class="pt-3 pb-1 text-[14.5px] leading-[1.4] text-[#1d2d35]">
-                        <div class="font-bold">{{ $targetUser->name }} has been removed from Basecamp.</div>
+                        <div class="font-bold">{{ $targetUser->name }} has been removed from Ajath Workspace.</div>
                         <div class="mt-0.5 font-normal">You can see your past conversations, but you can’t send new pings.</div>
                     </div>
                 @endif

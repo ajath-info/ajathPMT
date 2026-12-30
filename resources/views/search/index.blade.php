@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', ($q ? "Search: {$q} - " : 'Search - ') . 'Basecamp')
+@section('title', ($q ? "Search: {$q} - " : 'Search - ') . 'Ajath Workspace')
 
 @section('content')
 @php

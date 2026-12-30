@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Sign up for Ajath')
+@section('title', 'Sign up for Ajath Workspace')
 
 @section('content')
 <div class="w-full">

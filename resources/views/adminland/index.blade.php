@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Adminland - Basecamp')
+@section('title', 'Adminland - Ajath Workspace')
 
 @section('content')
 <div class="max-w-[780px] mx-auto pb-20 font-sans text-[#1d2d35]"
@@ -142,7 +142,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
                         </svg>
                     </span>
-                    <span class="group-hover:underline">Move projects from Basecamp 2 to Basecamp 5</span>
+                    <span class="group-hover:underline">Move projects from Basecamp 2 to Ajath Workspace</span>
                 </a>
 
                 <!-- 9. Merge people -->

@@ -117,7 +117,7 @@
                     <div>
                         <div class="text-[14.5px] font-medium text-[#1d1c1b]">Only notify me when someone sends me a Ping or @mentions me</div>
                         <p class="text-[12.5px] text-[#5c5955] leading-relaxed">
-                            Basecamp will only send you a notification when someone sends you a Ping or @mentions you. You can check the sidebar anytime to see what else is new for you.
+                            Ajath Workspace will only send you a notification when someone sends you a Ping or @mentions you. You can check the sidebar anytime to see what else is new for you.
                         </p>
                     </div>
                 </label>
@@ -170,17 +170,17 @@
                     <div>
                         <div class="text-[14.5px] font-medium text-[#1d1c1b]">Send me email notifications</div>
                         <p class="text-[12.5px] text-[#5c5955] leading-relaxed">
-                            Note: To prevent your inbox from overflowing, Basecamp will bundle Pings together if they happen within a few minutes of each other. You won&rsquo;t be emailed if you are actively participating in a Ping or Chat in the Basecamp app or on your computer.
+                            Note: To prevent your inbox from overflowing, Ajath Workspace will bundle Pings together if they happen within a few minutes of each other. You won&rsquo;t be emailed if you are actively participating in a Ping or Chat in the Ajath Workspace app or on your computer.
                         </p>
                     </div>
                 </label>
 
-                {{-- Checkbox 2: Pop up notifications on my computer when Basecamp is open --}}
+                {{-- Checkbox 2: Pop up notifications on my computer when Ajath Workspace is open --}}
                 <div>
                     <label class="flex items-start gap-2.5 cursor-pointer mb-3">
                         <input type="checkbox" x-model="popupComputer"
                                class="mt-1 w-4 h-4 rounded-[3px] accent-[#22c55e] cursor-pointer">
-                        <span class="text-[14.5px] font-medium text-[#1d1c1b]">Pop up notifications on my computer when Basecamp is open</span>
+                        <span class="text-[14.5px] font-medium text-[#1d1c1b]">Pop up notifications on my computer when Ajath Workspace is open</span>
                     </label>
 
                     {{-- Indented Sub-checkbox with "1 New for you" (On) vs "• New for you" (Off) preview pills --}}
@@ -191,7 +191,7 @@
                             <div>
                                 <div class="text-[14px] font-medium text-[#1d1c1b]">Show the number of unread items</div>
                                 <p class="text-[12.5px] text-[#5c5955] leading-relaxed">
-                                    You&rsquo;ll see the unread count for both Pings and notifications when Basecamp is open in your browser.
+                                    You&rsquo;ll see the unread count for both Pings and notifications when Ajath Workspace is open in your browser.
                                 </p>
                             </div>
                         </label>
@@ -226,7 +226,7 @@
                             My devices: iPad Pro (12.9-inch), RMX1921, iPhone X, iPhone, iPhone, iPad
                         </div>
                         <p class="text-[12.5px] text-[#5c5955] leading-relaxed">
-                            Use the settings on your device to turn notifications on or off. You won&rsquo;t get notifications on your phone or tablet while Basecamp is open on your computer in the frontmost window. You&rsquo;ll get notifications again on your device when you switch away to a different tab or window, close Basecamp or your computer goes to sleep. See
+                            Use the settings on your device to turn notifications on or off. You won&rsquo;t get notifications on your phone or tablet while Ajath Workspace is open on your computer in the frontmost window. You&rsquo;ll get notifications again on your device when you switch away to a different tab or window, close Ajath Workspace or your computer goes to sleep. See
                             <a href="{{ route('my.settings', ['devices' => 1]) }}" class="underline text-[#2563eb] hover:opacity-80">My Devices</a> for details.
                         </p>
                     </div>

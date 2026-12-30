@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Change how you log in - Basecamp</title>
+    <title>Change how you log in - Ajath Workspace</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/logo.png') }}?v=20261230">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=20261230">
     <script type="module" src="/js/firebase-init.js?v=20261124_1"></script>
     <script>
         (function () {
@@ -78,12 +80,12 @@
           twoFactorCode: ''
       }">
 
-    <!-- Top Centered "← Back to Basecamp" Link -->
+    <!-- Top Centered "← Back to Ajath Workspace" Link -->
     <div class="pt-6 pb-4 text-center">
         <a href="{{ route('my.profile', ['edit' => 1]) }}"
            class="inline-flex items-center gap-1.5 text-[14.5px] font-normal text-[#1d2d35] hover:opacity-80">
             <span class="text-[15px] leading-none">&larr;</span>
-            <span class="text-[#1d6ce0] underline">Back to Basecamp</span>
+            <span class="text-[#1d6ce0] underline">Back to Ajath Workspace</span>
         </a>
     </div>
 

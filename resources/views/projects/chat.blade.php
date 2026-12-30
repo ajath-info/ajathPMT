@@ -407,7 +407,7 @@
 
                                 <div class="text-[13.5px] leading-[1.45] text-[#6d6a65]">
                                     <p>
-                                        <strong class="font-bold text-[#6d6a65]">Chat casually</strong> in Basecamp. Ask questions, connect with your team, and share news without ceremony.
+                                        <strong class="font-bold text-[#6d6a65]">Chat casually</strong> in Ajath Workspace. Ask questions, connect with your team, and share news without ceremony.
                                     </p>
                                     <p class="mt-3.5 font-bold text-[#6d6a65]">
                                         Start by saying “Hi!” to your team.

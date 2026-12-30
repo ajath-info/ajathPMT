@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', "Who's on " . $project->name . ' - Basecamp')
+@section('title', "Who's on " . $project->name . ' - Ajath Workspace')
 
 @section('content')
 <style>
@@ -50,7 +50,7 @@ html.bc-theme-dark .bc-client-switch-on {
         editingEmailValue: '',
         editingCompanyValue: 'Ajath Infotech Pvt Ltd',
         pendingInvites: [],
-        welcomeMessage: 'Hi there. We\'ll be using Basecamp to share ideas, gather feedback, and track progress during this project.',
+        welcomeMessage: 'Hi there. We\'ll be using Ajath Workspace to share ideas, gather feedback, and track progress during this project.',
         sendingInvites: false,
         oooActive: localStorage.getItem('bc_ooo_active') === '1',
         platformUsers: {{ Js::from($platformUsers) }},
@@ -596,7 +596,7 @@ html.bc-theme-dark .bc-client-switch-on {
                     <template x-if="accessMode === 'invite_only'">
                         <div>
                             <strong class="font-bold">This project is Invite-only.</strong>
-                            Only the people listed below have access. If you&rsquo;d like everyone in your Basecamp account to be able to access the project,
+                            Only the people listed below have access. If you&rsquo;d like everyone in your Ajath Workspace account to be able to access the project,
                             <button type="button" @click="accessMode = 'all_access'; syncBackend('settings', 0, false)" class="text-[#1b6ac9] underline hover:opacity-80 cursor-pointer">switch to All-access</button>
                             instead.
                         </div>
@@ -604,7 +604,7 @@ html.bc-theme-dark .bc-client-switch-on {
                     <template x-if="accessMode === 'all_access'">
                         <div>
                             <strong class="font-bold">This project is All-access.</strong>
-                            Everyone in your Basecamp account can access this project. If you&rsquo;d like only the people listed below to have access,
+                            Everyone in your Ajath Workspace account can access this project. If you&rsquo;d like only the people listed below to have access,
                             <button type="button" @click="accessMode = 'invite_only'; syncBackend('settings', 0, false)" class="text-[#1b6ac9] underline hover:opacity-80 cursor-pointer">switch to Invite-only</button>
                             instead.
                         </div>
@@ -1039,7 +1039,7 @@ html.bc-theme-dark .bc-client-switch-on {
                     </span>
                     <span>
                         <a href="{{ route('enrollments.clients.create') }}" class="underline hover:text-[#1d2d35]">Invite new clients</a>
-                        to your Basecamp account before adding them to the project.
+                        to your Ajath Workspace account before adding them to the project.
                     </span>
                 </div>
             </div>

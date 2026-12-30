@@ -209,7 +209,7 @@
             <div class="px-8 sm:px-12 pt-7 pb-16">
                 <div class="rounded-[10px] bg-[#fbf7f0] px-6 py-5 text-center mb-8">
                     <p class="text-[14.5px] text-[#1d2d35] leading-relaxed">
-                        <strong class="font-bold">Tip:</strong> Edit this template like any other Basecamp project. When anyone creates a new project using this template, we&rsquo;ll copy everything over.
+                        <strong class="font-bold">Tip:</strong> Edit this template like any other Ajath Workspace project. When anyone creates a new project using this template, we&rsquo;ll copy everything over.
                     </p>
                     <div class="mt-3.5">
                         <a href="{{ route('projects.create', ['template' => 'development']) }}"

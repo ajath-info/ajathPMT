@@ -20,13 +20,13 @@
         <div class="px-8 sm:px-14 pt-8 pb-16">
             <h1 class="text-[28px] sm:text-[32px] font-black text-[#1d2d35] tracking-tight leading-tight mb-2">Change Pings &amp; Chat History Settings</h1>
             <p class="text-[15px] text-[#1d2d35] leading-relaxed mb-8">
-                By default, Basecamp keeps browseable, searchable transcripts of all Pings and Chats for as long as you keep the account. Here you can change that setting so that Basecamp automatically and permanently deletes chats (including any attachments) after a certain amount of time.
+                By default, Ajath Workspace keeps browseable, searchable transcripts of all Pings and Chats for as long as you keep the account. Here you can change that setting so that Ajath Workspace automatically and permanently deletes chats (including any attachments) after a certain amount of time.
             </p>
 
             {{-- Centered Section Divider Heading --}}
             <div class="flex items-center gap-4 mb-6">
                 <div class="h-px bg-[#e5e2dc] flex-1"></div>
-                <h2 class="text-[15px] font-bold text-[#1d2d35] shrink-0">How long should Basecamp keep chat history?</h2>
+                <h2 class="text-[15px] font-bold text-[#1d2d35] shrink-0">How long should Ajath Workspace keep chat history?</h2>
                 <div class="h-px bg-[#e5e2dc] flex-1"></div>
             </div>
 

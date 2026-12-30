@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Reports - Basecamp')
+@section('title', 'Reports - Ajath Workspace')
 
 @section('content')
 <div class="max-w-[920px] mx-auto pb-20 font-sans text-[#1d2d35]">
@@ -8,7 +8,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#ece9e2]">
             <div>
                 <h1 class="text-[28px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em]">Reports</h1>
-                <p class="text-[14.5px] text-[#6d6a65] mt-0.5">All 10 Basecamp 5 reports across <strong>{{ $org->name ?? 'your workspace' }}</strong>.</p>
+                <p class="text-[14.5px] text-[#6d6a65] mt-0.5">All 10 Ajath Workspace reports across <strong>{{ $org->name ?? 'your workspace' }}</strong>.</p>
             </div>
             <div class="flex items-center gap-2 text-[12.5px]">
                 <span class="px-2.5 py-1 rounded-full bg-[#f6f4f0] border border-[#e5e2dc] font-semibold">{{ $stats['active_projects'] }} active projects</span>

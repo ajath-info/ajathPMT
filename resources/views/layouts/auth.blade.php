@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Log in to Ajath')</title>
+    <title>@yield('title', 'Log in to Ajath Workspace')</title>
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/logo.png') }}?v=20261230">
     <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=20261230">
     <script src="https://cdn.tailwindcss.com"></script>

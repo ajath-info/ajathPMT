@@ -43,7 +43,7 @@
                 Trying is believing. Sign up free, today.
             </h1>
             <p class="mt-3 text-[17px] sm:text-[19.5px] text-[#cfd8dc]">
-                <strong class="font-bold text-white">175,832 people are working in Basecamp right now.</strong> You&rsquo;re in good company.
+                <strong class="font-bold text-white">175,832 people are working in Ajath Workspace right now.</strong> You&rsquo;re in good company.
             </p>
         </div>
 
@@ -174,7 +174,7 @@
             </div>
 
             <p class="mt-6 text-center text-[14.5px] text-[#cfd8dc]">
-                Want a live walkthrough? <a href="{{ route('register') }}" class="text-[#5c9ce6] hover:text-[#7bb2f0] underline font-bold">Book a personal demo</a> with our team. Pre-sales question? <a href="mailto:support@basecamp.com" class="text-[#5c9ce6] hover:text-[#7bb2f0] underline font-bold">Email us</a>.
+                Want a live walkthrough? <a href="{{ route('register') }}" class="text-[#5c9ce6] hover:text-[#7bb2f0] underline font-bold">Book a personal demo</a> with our team. Pre-sales question? <a href="mailto:support@ajath.com" class="text-[#5c9ce6] hover:text-[#7bb2f0] underline font-bold">Email us</a>.
             </p>
         </div>
 
@@ -183,7 +183,7 @@
             {{-- Tobi Lutke Quote --}}
             <div class="border border-[#2b3842] bg-[#161f26] rounded-[4px] p-7 flex flex-col justify-between">
                 <p class="text-[15.5px] italic text-[#e2e8f0] leading-relaxed">
-                    &ldquo;Basecamp is beautiful software that has resisted every wrong trend and stayed true to the things that mattered most. Highly recommended.&rdquo;
+                    &ldquo;Ajath Workspace is beautiful software that has resisted every wrong trend and stayed true to the things that mattered most. Highly recommended.&rdquo;
                 </p>
                 <div class="mt-5 flex items-center gap-3">
                     <div class="w-10 h-10 rounded-full bg-[#263238] border border-[#37474f] overflow-hidden flex items-center justify-center text-xs font-bold text-white shrink-0">
@@ -269,10 +269,7 @@
             <svg class="w-32 h-3" viewBox="0 0 120 10" fill="none">
                 <path d="M0 5 Q 5 0, 10 5 T 20 5 T 30 5 T 40 5 T 50 5 T 60 5 T 70 5 T 80 5 T 90 5 T 100 5 T 110 5 T 120 5" stroke="currentColor" stroke-width="1.5" fill="none"/>
             </svg>
-            <svg class="w-5 h-4 text-[#4b5e69]" viewBox="0 0 64 54" fill="none">
-                <path d="M32 5C17 5 6 18 6 33C6 43 15 48 32 48C49 48 58 43 58 33C58 18 47 5 32 5Z" stroke="currentColor" stroke-width="4"/>
-                <path d="M9 35C13 28 18 22 23 22C27 22 29 27 31 27C34 27 38 18 43 18C48 18 53 28 56 35" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
-            </svg>
+            <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath Workspace" class="w-6 h-6 object-contain opacity-85">
             <svg class="w-32 h-3" viewBox="0 0 120 10" fill="none">
                 <path d="M0 5 Q 5 0, 10 5 T 20 5 T 30 5 T 40 5 T 50 5 T 60 5 T 70 5 T 80 5 T 90 5 T 100 5 T 110 5 T 120 5" stroke="currentColor" stroke-width="1.5" fill="none"/>
             </svg>
@@ -318,21 +315,21 @@
                 <div>
                     <h3 class="text-[19px] font-extrabold text-white tracking-tight">Risk-free, cancel anytime, no long-term lock-in</h3>
                     <p class="mt-1.5 text-[15px] text-[#cfd8dc] leading-relaxed">
-                        With Basecamp, cancellation is entirely self-serve, no questions asked, no retention specialists trying to talk you out of it. Cancel any time, no long-term contracts to lock you in. Simple, straightforward, and fair, just as it should be.
+                        With Ajath Workspace, cancellation is entirely self-serve, no questions asked, no retention specialists trying to talk you out of it. Cancel any time, no long-term contracts to lock you in. Simple, straightforward, and fair, just as it should be.
                     </p>
                 </div>
 
                 <div>
                     <h3 class="text-[19px] font-extrabold text-white tracking-tight">A big boost for bootstrappers &amp; small businesses</h3>
                     <p class="mt-1.5 text-[15px] text-[#cfd8dc] leading-relaxed">
-                        We started our business without outside funding, and you probably did too. We know your money&rsquo;s precious, and we want to help. That&rsquo;s why Basecamp is intentionally affordable for start-ups, freelancers, and small businesses just getting started.
+                        We started our business without outside funding, and you probably did too. We know your money&rsquo;s precious, and we want to help. That&rsquo;s why Ajath Workspace is intentionally affordable for start-ups, freelancers, and small businesses just getting started.
                     </p>
                 </div>
 
                 <div>
-                    <h3 class="text-[19px] font-extrabold text-white tracking-tight">Basecamp eliminates the Hassle Tax</h3>
+                    <h3 class="text-[19px] font-extrabold text-white tracking-tight">Ajath Workspace eliminates the Hassle Tax</h3>
                     <p class="mt-1.5 text-[15px] text-[#cfd8dc] leading-relaxed">
-                        There&rsquo;s no more paying separate bills, onboarding people in multiple places, training people how to use different tools, managing expenses across vendors, etc... the benefits of Basecamp go beyond price.
+                        There&rsquo;s no more paying separate bills, onboarding people in multiple places, training people how to use different tools, managing expenses across vendors, etc... the benefits of Ajath Workspace go beyond price.
                     </p>
                 </div>
             </div>
@@ -343,10 +340,7 @@
             <svg class="w-32 h-3" viewBox="0 0 120 10" fill="none">
                 <path d="M0 5 Q 5 0, 10 5 T 20 5 T 30 5 T 40 5 T 50 5 T 60 5 T 70 5 T 80 5 T 90 5 T 100 5 T 110 5 T 120 5" stroke="currentColor" stroke-width="1.5" fill="none"/>
             </svg>
-            <svg class="w-5 h-4 text-[#4b5e69]" viewBox="0 0 64 54" fill="none">
-                <path d="M32 5C17 5 6 18 6 33C6 43 15 48 32 48C49 48 58 43 58 33C58 18 47 5 32 5Z" stroke="currentColor" stroke-width="4"/>
-                <path d="M9 35C13 28 18 22 23 22C27 22 29 27 31 27C34 27 38 18 43 18C48 18 53 28 56 35" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
-            </svg>
+            <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath Workspace" class="w-6 h-6 object-contain opacity-85">
             <svg class="w-32 h-3" viewBox="0 0 120 10" fill="none">
                 <path d="M0 5 Q 5 0, 10 5 T 20 5 T 30 5 T 40 5 T 50 5 T 60 5 T 70 5 T 80 5 T 90 5 T 100 5 T 110 5 T 120 5" stroke="currentColor" stroke-width="1.5" fill="none"/>
             </svg>
@@ -362,11 +356,11 @@
                 $faqs = [
                     [
                         'q' => 'Can we upgrade, downgrade, switch packages, or cancel whenever we want?',
-                        'a' => 'Yes! You can upgrade, downgrade, or cancel your Basecamp account at any time right from Adminland with a couple of clicks — no phone calls or retention hurdles required.',
+                        'a' => 'Yes! You can upgrade, downgrade, or cancel your Ajath Workspace account at any time right from Adminland with a couple of clicks — no phone calls or retention hurdles required.',
                     ],
                     [
                         'q' => 'Do you offer non-profit or educational discounts?',
-                        'a' => 'Yes! Verified non-profits receive a 10% discount, and teachers and students using Basecamp for classroom work can apply for a free educational account.',
+                        'a' => 'Yes! Verified non-profits receive a 10% discount, and teachers and students using Ajath Workspace for classroom work can apply for a free educational account.',
                     ],
                     [
                         'q' => 'Could we really add 500 users and run unlimited projects and still just pay $329/month total on Pro Unlimited?',
@@ -378,8 +372,8 @@
                         'highlight' => true,
                     ],
                     [
-                        'q' => 'Do I need a credit card to try Basecamp?',
-                        'a' => 'No credit card is required to sign up for Basecamp Personal or to start your 30-day free trial of Basecamp Business.',
+                        'q' => 'Do I need a credit card to try Ajath Workspace?',
+                        'a' => 'No credit card is required to sign up for Ajath Personal or to start your 30-day free trial of Ajath Business.',
                     ],
                     [
                         'q' => 'Will I automatically be charged when my free trial is up?',
@@ -391,7 +385,7 @@
                     ],
                     [
                         'q' => 'On the free one project package, can I delete the project and start another one?',
-                        'a' => 'Yes! Basecamp Personal lets you have one active project at a time. If you finish or delete that project, you can create another one for free.',
+                        'a' => 'Yes! Ajath Personal lets you have one active project at a time. If you finish or delete that project, you can create another one for free.',
                     ],
                 ];
             @endphp
@@ -427,7 +421,7 @@
 
             {{-- Newsletter Input + Subscribe --}}
             <form @submit.prevent="if(newsletterEmail.trim()) newsletterSubscribed = true" class="mt-6 max-w-[440px] mx-auto flex items-center">
-                <input type="email" x-model="newsletterEmail" placeholder="julie.young@hey.com" required
+                <input type="email" x-model="newsletterEmail" placeholder="you@ajath.com" required
                        class="flex-1 h-[42px] px-3.5 bg-[#1b252c] border border-[#2b3842] rounded-l-[4px] text-[14px] text-white placeholder-[#607d8b] focus:outline-none focus:border-[#1967d2]">
                 <button type="submit"
                         class="h-[42px] px-5 bg-[#1967d2] hover:bg-[#1558b8] text-white font-bold text-[14px] rounded-r-[4px] transition-colors cursor-pointer">
@@ -442,20 +436,20 @@
             @php
                 $pillRows = [
                     [
-                        ['label' => 'Basecamp 5 is here', 'new' => true],
-                        ['label' => 'Bring your AI agents to Basecamp', 'new' => true],
+                        ['label' => 'Ajath Workspace is here', 'new' => true],
+                        ['label' => 'Bring your AI agents to Ajath Workspace', 'new' => true],
                         ['label' => 'Where we came from'],
                         ['label' => 'Features and benefits'],
                         ['label' => 'Reliable to the core'],
                         ['label' => 'Friendly folks, standing by'],
                     ],
                     [
-                        ['label' => "The people's path to Basecamp"],
+                        ['label' => "The people's path to Ajath Workspace"],
                         ['label' => 'Apps for every platform'],
                         ['label' => 'Integrations'],
                         ['label' => 'What changed for the better?'],
-                        ['label' => 'Learn Basecamp'],
-                        ['label' => "With Basecamp, it's a Yes!"],
+                        ['label' => 'Learn Ajath Workspace'],
+                        ['label' => "With Ajath Workspace, it's a Yes!"],
                     ],
                     [
                         ['label' => 'Come small, come all'],
@@ -470,16 +464,16 @@
                         ['label' => 'How we communicate'],
                         ['label' => 'Night & day'],
                         ['label' => 'Bootstrapped, profitable, & proud'],
-                        ['label' => 'Basecamp community'],
+                        ['label' => 'Ajath Workspace community'],
                         ['label' => 'Free live classes'],
                     ],
                     [
                         ['label' => "Books we've written"],
                         ['label' => 'Kill overkill'],
-                        ['label' => 'Breakfast with Basecamp'],
-                        ['label' => 'Basecamp help'],
+                        ['label' => 'Breakfast with Ajath Workspace'],
+                        ['label' => 'Ajath Workspace help'],
                         ['label' => 'Discounts'],
-                        ['label' => 'Basecamp accessibility'],
+                        ['label' => 'Ajath Workspace accessibility'],
                         ['label' => 'Keyboard shortcuts'],
                     ],
                     [
@@ -507,34 +501,21 @@
                 @endforeach
             </div>
 
-            {{-- Bottom 37signals Attribution & Links --}}
+            {{-- Bottom Ajath Attribution & Links --}}
             <div class="mt-10 space-y-3 text-[13px] text-[#cfd8dc]">
                 <p class="flex flex-wrap items-center justify-center gap-1.5">
                     <span class="inline-flex items-center gap-1.5 font-bold text-white">
-                        <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath" class="w-4 h-4 object-contain">
-                        Ajath&trade;
+                        <img src="{{ asset('images/logo.png') }}?v=20261230" alt="Ajath Workspace" class="w-4 h-4 object-contain">
+                        Ajath Workspace
                     </span>
                     <span>is designed, built, and backed by</span>
                     <span class="inline-flex items-center gap-1 font-bold text-white">
-                        <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
-                            <circle cx="4" cy="4" r="2.2"/><circle cx="11.5" cy="5.5" r="1.8"/><circle cx="5.5" cy="11.5" r="2.5"/><circle cx="11.5" cy="11.5" r="1.4"/>
-                        </svg>
-                        37signals&trade;,
+                        Ajath Infotech Pvt Ltd,
                     </span>
-                    <span>the people behind</span>
-                    <span class="inline-flex items-center gap-1 font-bold text-white">
-                        <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 3v7m3-6v6m-6-5v5m9-2v4a6 6 0 01-12 0V9"/>
-                        </svg>
-                        HEY&trade;
-                    </span>
-                    <span>and</span>
-                    <span class="inline-flex items-center gap-1 font-bold text-white">
-                        <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
-                            <rect x="1" y="2" width="2" height="12" rx="1"/><rect x="5" y="4" width="2" height="10" rx="1"/><rect x="9" y="1" width="2" height="13" rx="1"/><rect x="13" y="3" width="2" height="11" rx="1"/>
-                        </svg>
-                        Fizzy&trade;
-                    </span>
+                    <span>the team behind</span>
+                    <a href="https://crm.ajath.com" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-bold text-white hover:underline">
+                        Ajath CRM
+                    </a>
                 </p>
 
                 <div class="flex flex-wrap items-center justify-center gap-3 text-[12px] text-[#90a4ae]">
@@ -548,7 +529,7 @@
                     <a href="{{ route('login') }}" class="hover:text-white">Security</a>
                     <a href="{{ route('login') }}" class="hover:text-white">Reliability</a>
                     <a href="{{ route('login') }}" class="hover:text-white">Sign in</a>
-                    <span>&copy; 37signals LLC. All rights reserved.</span>
+                    <span>&copy; {{ date('Y') }} Ajath Infotech Pvt Ltd. All rights reserved.</span>
                 </div>
             </div>
         </footer>
@@ -564,7 +545,7 @@
             </div>
             <div class="aspect-video bg-[#0e151a] rounded-[4px] flex flex-col items-center justify-center p-6 border border-[#2b3842]">
                 <p class="text-[15px] text-[#cfd8dc] max-w-md leading-relaxed">
-                    &ldquo;Basecamp keeps all of our projects, clients, and internal communications in one calm, organized place.&rdquo;
+                    &ldquo;Ajath Workspace keeps all of our projects, clients, and internal communications in one calm, organized place.&rdquo;
                 </p>
                 <a href="{{ route('register') }}" class="mt-5 px-5 py-2.5 bg-[#1967d2] hover:bg-[#1558b8] text-white font-bold text-[13.5px] rounded-[4px]">
                     Start your free trial today

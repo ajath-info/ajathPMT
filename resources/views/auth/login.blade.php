@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Log in to Ajath')
+@section('title', 'Log in to Ajath Workspace')
 
 @section('content')
 <div class="w-full" x-data="{
@@ -111,7 +111,7 @@
         </form>
     </div>
 
-    {{-- Bottom Links: Forgot your password? & New to Ajath? Sign up for free --}}
+    {{-- Bottom Links: Forgot your password? & New to Ajath Workspace? Sign up for free --}}
     <div class="mt-5 text-center space-y-2.5 text-[12px]">
         <div>
             <a href="{{ route('password.request') }}" class="underline text-[#1d64c8] hover:opacity-80 cursor-pointer">
@@ -119,7 +119,7 @@
             </a>
         </div>
         <div class="text-[#1d1c1b]">
-            New to Ajath?
+            New to Ajath Workspace?
             <a href="{{ route('pricing') }}" class="underline text-[#1d64c8] hover:opacity-80">Sign up for free</a>
         </div>
     </div>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Account & Settings - Basecamp')
+@section('title', 'Account & Settings - Ajath Workspace')
 
 @section('content')
     <div class="w-full px-4 pt-6 pb-20 font-sans text-[#1d2d35]"
@@ -309,7 +309,7 @@
                         <div>
                             <label class="block text-[13.5px] font-bold text-[#1d2d35]">Time zone</label>
                             <p class="text-[11.5px] text-[#5c5955] leading-snug mb-1.5">
-                                Basecamp uses your time zone setting for email notifications, event reminders,
+                                Ajath Workspace uses your time zone setting for email notifications, event reminders,
                                 <a href="{{ route('my.profile') }}" class="underline text-[#2563eb]">your profile</a>, and
                                 your
                                 <a href="{{ route('my.notifications.settings') }}"
@@ -356,7 +356,7 @@
                         <div>
                             <label class="block text-[13.5px] font-bold text-[#1d2d35]">First day of the week</label>
                             <p class="text-[11.5px] text-[#5c5955] leading-snug mb-1.5">
-                                Basecamp uses this when presenting calendars.
+                                Ajath Workspace uses this when presenting calendars.
                             </p>
                             <select x-model="firstDay"
                                 class="w-full h-[38px] px-3 rounded-[6px] border border-[#d6d2c9] bg-white text-[13.5px] text-[#1d2d35] focus:outline-none focus:border-[#1b6ac9]">
@@ -374,7 +374,7 @@
                         <div>
                             <label class="block text-[13.5px] font-bold text-[#1d2d35]">Time format</label>
                             <p class="text-[11.5px] text-[#5c5955] leading-snug mb-1.5">
-                                Basecamp uses this format when displaying the time.
+                                Ajath Workspace uses this format when displaying the time.
                             </p>
                             <select x-model="timeFormat"
                                 class="w-full h-[38px] px-3 rounded-[6px] border border-[#d6d2c9] bg-white text-[13.5px] text-[#1d2d35] focus:outline-none focus:border-[#1b6ac9]">
@@ -601,7 +601,7 @@
                             <ul class="list-disc pl-5 mt-2 space-y-2 text-[#5c5955]">
                                 <li>
                                     <strong class="text-[#1d2d35]">Person Card + Avatar:</strong> We place an
-                                    &ldquo;OUT&rdquo; yellow overlay on your avatar across the entire Basecamp. Check it out
+                                    &ldquo;OUT&rdquo; yellow overlay on your avatar across the entire Ajath Workspace. Check it out
                                     by switching &ldquo;I&rsquo;m out&rdquo; using the toggle above.
                                 </li>
                                 <li>
@@ -638,18 +638,18 @@
                         troubleOpen: false,
                         testedId: null,
                         devices: [
-                            { id: '1586460', name: 'iPad Pro (12.9-inch)', type: 'ios', registered: 'November 29, 2018 2:08pm', app: 'Official Basecamp app for iOS' },
-                            { id: '2233764', name: 'RMX1921', type: 'android', registered: 'October 21, 2019 6:36pm', app: 'Official Basecamp app for Android' },
-                            { id: '2815603', name: 'iPhone X', type: 'ios', registered: 'July 27, 2020 8:03pm', app: 'Official Basecamp app for iOS' },
-                            { id: '3006294', name: 'iPhone', type: 'ios', registered: 'November 3, 2020 11:14am', app: 'Official Basecamp app for iOS' },
-                            { id: '3754639', name: 'iPhone', type: 'ios', registered: 'December 13, 2021 5:06pm', app: 'Official Basecamp app for iOS' },
-                            { id: '4153934', name: 'iPad', type: 'ios', registered: 'July 20, 2022 10:57am', app: 'Official Basecamp app for iOS' }
+                            { id: '1586460', name: 'iPad Pro (12.9-inch)', type: 'ios', registered: 'November 29, 2018 2:08pm', app: 'Official Ajath Workspace app for iOS' },
+                            { id: '2233764', name: 'RMX1921', type: 'android', registered: 'October 21, 2019 6:36pm', app: 'Official Ajath Workspace app for Android' },
+                            { id: '2815603', name: 'iPhone X', type: 'ios', registered: 'July 27, 2020 8:03pm', app: 'Official Ajath Workspace app for iOS' },
+                            { id: '3006294', name: 'iPhone', type: 'ios', registered: 'November 3, 2020 11:14am', app: 'Official Ajath Workspace app for iOS' },
+                            { id: '3754639', name: 'iPhone', type: 'ios', registered: 'December 13, 2021 5:06pm', app: 'Official Ajath Workspace app for iOS' },
+                            { id: '4153934', name: 'iPad', type: 'ios', registered: 'July 20, 2022 10:57am', app: 'Official Ajath Workspace app for iOS' }
                         ]
                     }" class="max-h-[78vh] overflow-y-auto px-1 py-1 text-left">
                     <h3 class="text-[26px] font-black text-[#1d2d35] tracking-tight leading-tight mb-2">My Devices</h3>
                     <p class="text-[13.5px] text-[#5c5955] leading-relaxed mb-4">
-                        Notifications were enabled on these devices when you installed the Basecamp app. If you&rsquo;re no
-                        longer using Basecamp on a device, you can remove them.
+                        Notifications were enabled on these devices when you installed the Ajath Workspace app. If you&rsquo;re no
+                        longer using Ajath Workspace on a device, you can remove them.
                     </p>
 
                     {{-- Devices List --}}
@@ -677,7 +677,7 @@
                                     <div class="text-[16px] font-bold text-[#1d2d35] leading-snug" x-text="dev.name"></div>
                                     <div class="text-[11.5px] text-[#5c5955] leading-snug mt-0.5">
                                         Registered <span x-text="dev.registered"></span> via
-                                        <a href="https://basecamp.com/mobile" target="_blank" rel="noopener"
+                                        <a href="https://workspace.ajath.com/my/apps" target="_blank" rel="noopener"
                                             class="underline text-[#1d2d35] hover:text-[#1b6ac9]" x-text="dev.app"></a>
                                     </div>
                                     <div class="text-[11.5px] text-[#5c5955] leading-snug">
@@ -721,17 +721,17 @@
                                     notification...</div>
                                 <ul class="list-disc pl-5 space-y-1.5">
                                     <li>
-                                        Verify that you&rsquo;ve enabled notifications for Basecamp (here are instructions
+                                        Verify that you&rsquo;ve enabled notifications for Ajath Workspace (here are instructions
                                         for
-                                        <a href="https://basecamp.com/help" target="_blank" rel="noopener"
+                                        <a href="https://workspace.ajath.com/support" target="_blank" rel="noopener"
                                             class="underline text-[#1d2d35]">iOS</a> and
-                                        <a href="https://basecamp.com/help" target="_blank" rel="noopener"
+                                        <a href="https://workspace.ajath.com/support" target="_blank" rel="noopener"
                                             class="underline text-[#1d2d35]">Android</a>).
                                     </li>
-                                    <li>Already enabled notifications? Try disabling then re-enabling them in the Basecamp
+                                    <li>Already enabled notifications? Try disabling then re-enabling them in the Ajath Workspace
                                         app, then sending another test.</li>
                                     <li>Still not receiving test notifications? Remove the device from this screen, then
-                                        re-enable notifications in the Basecamp app and try again.</li>
+                                        re-enable notifications in the Ajath Workspace app and try again.</li>
                                     <li>
                                         If all else fails, <a href="{{ route('my.support') }}"
                                             class="underline text-[#1d2d35]">contact our support team</a> and we&rsquo;ll
@@ -743,9 +743,9 @@
                             <div>
                                 <div class="font-bold text-[#1d2d35]">Device not listed here?</div>
                                 <p>
-                                    First install the <a href="https://basecamp.com/mobile" target="_blank" rel="noopener"
+                                    First install the <a href="https://workspace.ajath.com/my/apps" target="_blank" rel="noopener"
                                         class="underline text-[#1d2d35]">Android</a> or
-                                    <a href="https://basecamp.com/mobile" target="_blank" rel="noopener"
+                                    <a href="https://workspace.ajath.com/my/apps" target="_blank" rel="noopener"
                                         class="underline text-[#1d2d35]">iOS</a> app, then
                                     <a href="{{ route('my.notifications.settings') }}"
                                         class="underline text-[#1d2d35]">enable notifications</a>.
@@ -759,7 +759,7 @@
                 <div x-show="activeSubModal === 'apps'">
                     <h3 class="text-[20px] font-extrabold text-[#1d2d35] mb-2">Connected apps</h3>
                     <p class="text-[14px] text-[#6d6a65] leading-relaxed">
-                        Manage third-party integrations and OAuth applications connected to your Basecamp account.
+                        Manage third-party integrations and OAuth applications connected to your Ajath Workspace account.
                     </p>
                     <div class="mt-4">
                         <button type="button" @click="activeSubModal = null"

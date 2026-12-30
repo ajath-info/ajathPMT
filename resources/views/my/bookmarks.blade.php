@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'My Bookmarks - Basecamp')
+@section('title', 'My Bookmarks - Ajath Workspace')
 
 @section('content')
 <script>

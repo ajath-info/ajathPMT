@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'My Boosts - Basecamp')
+@section('title', 'My Boosts - Ajath Workspace')
 
 @section('content')
 @php

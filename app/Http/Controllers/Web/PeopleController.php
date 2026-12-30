@@ -480,7 +480,7 @@ HTML;
 
         Auth::login($user, true);
 
-        return redirect()->route('home')->with('success', "Welcome to " . ($org->name ?? 'Basecamp') . ", {$user->name}!");
+        return redirect()->route('home')->with('success', "Welcome to " . ($org->name ?? 'Ajath Workspace') . ", {$user->name}!");
     }
 
     public function store(Request $request)

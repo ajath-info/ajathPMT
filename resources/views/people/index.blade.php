@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Everyone on the account - Basecamp')
+@section('title', 'Everyone on the account - Ajath Workspace')
 
 @section('content')
 @php
