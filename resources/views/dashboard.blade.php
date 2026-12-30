@@ -309,6 +309,11 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                             <i data-lucide="receipt" class="w-4 h-4 text-[#4f46e5] stroke-[2]"></i>
                             <span>Invoices &amp; Billing</span>
                         </a>
+
+                        <a href="{{ route('crm.activity') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
+                            <i data-lucide="activity" class="w-4 h-4 text-[#7c3aed] stroke-[2]"></i>
+                            <span>CRM Activity</span>
+                        </a>
                         @endif
 
                         <a href="{{ route('tickets.index') }}" class="inline-flex items-center gap-2 py-1.5 px-3 bg-white hover:bg-slate-50 text-[#1d2d35] font-bold text-[12.5px] rounded-[8px] border border-[#e8e5df] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all whitespace-nowrap">
