@@ -5,9 +5,11 @@
 @section('content')
 @php
     $isFirstRun = request()->boolean('first_run') || ($project->id >= 213 && $project->status !== 'ARCHIVED' && $discussions->isEmpty() && $tasks->isEmpty());
+    $canViewBilling = in_array(strtoupper((string) ($userRole ?? '')), ['OWNER', 'ADMIN'], true);
 @endphp
 <script>
 window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
+    const canViewBilling = {{ $canViewBilling ? 'true' : 'false' }};
     const defaultNewProjectTools = [
         { id: 1, key: 'message_board', name: 'Message Board', url: '{{ route('projects.discussions', $project->id) }}' },
         { id: 2, key: 'todos', name: 'To-dos', url: '{{ route('projects.tasks', $project->id) }}' }
@@ -18,7 +20,10 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
         if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
-                savedTools = parsed;
+                const visible = canViewBilling ? parsed : parsed.filter(t => t && t.key !== 'invoices');
+                if (visible.length > 0) {
+                    savedTools = visible;
+                }
             }
         }
     } catch (e) {}
@@ -66,7 +71,9 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             { key: 'chat', name: 'Chat', desc: 'Add a chat room to the project', url: '{{ route('projects.chat', $project->id) }}' },
             { key: 'card_table', name: 'Card Table', desc: 'Track work with cards and columns', url: '{{ route('projects.kanban', $project->id) }}', hasBadge: true },
             { key: 'checkins', name: 'Automatic Check-ins', desc: 'Automatically ask recurring questions', url: '{{ route('projects.checkins', $project->id) }}' },
+            @if($canViewBilling)
             { key: 'invoices', name: 'Invoices & Billing', desc: 'Create GST invoices & bill project milestones', url: '{{ route('projects.invoices', $project->id) }}' },
+            @endif
             { key: 'email_forwards', name: 'Email Forwards', desc: 'Forward emails in from outside', url: '{{ route('projects.discussions', $project->id) }}' },
             { key: 'external_link', name: 'External link', desc: 'Link directly to other products', url: '{{ route('projects.docs', $project->id) }}' }
         ],
@@ -352,6 +359,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
 
                 <!-- Right: Notifications on Popover & ••• Menu -->
             <div class="flex items-center gap-1.5 sm:gap-2 text-[#1d2d35] relative shrink-0 ml-auto" @click.outside="projectMenuOpen = false; notifyMenuOpen = false">
+                @if($canViewBilling)
                 <!-- Quick Project Invoices & Billing Button -->
                 <a href="{{ route('projects.invoices', $project->id) }}"
                    class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[12px] sm:text-[12.5px] font-semibold text-[#1b6ac9] bg-[#eef5fc] hover:bg-[#dcebfa] border border-[#c5ddf8] transition-colors whitespace-nowrap"
@@ -359,6 +367,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                     <span>🧾</span>
                     <span>Invoices</span>
                 </a>
+                @endif
                 <!-- Notifications on / off Toggle Button -->
                 <div class="relative">
                     <button type="button"

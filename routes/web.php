@@ -358,13 +358,28 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/adminland/smtp-test', [AdminlandController::class, 'sendSmtpTest'])->name('adminland.smtp.test');
     Route::post('/adminland/export', [AdminlandController::class, 'export'])->name('adminland.export');
 
-    // Ajath BillBook Invoicing & GST Billing Integration (https://invoice.ajath.com)
+    // Ajath BillBook Invoicing & GST Billing Integration (https://invoice.ajath.com) — Owner & Admin only
     Route::get('/invoices', function () {
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $role = strtoupper((string) \App\Models\OrganizationMember::where('organization_id', $orgId)
+            ->where('user_id', $user->id)
+            ->value('role'));
+        if (!in_array($role, ['OWNER', 'ADMIN'], true)) {
+            abort(403, 'Invoices & Billing are restricted to Workspace Owners and Administrators.');
+        }
         return view('invoices.index');
     })->name('invoices.index');
 
     Route::get('/projects/{id}/invoices', function ($id) {
         $project = \App\Models\Project::findOrFail($id);
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $role = strtoupper((string) \App\Models\OrganizationMember::where('organization_id', $project->organization_id)
+            ->where('user_id', $user->id)
+            ->value('role'));
+        if (!in_array($role, ['OWNER', 'ADMIN'], true)) {
+            abort(403, 'Invoices & Billing are restricted to Workspace Owners and Administrators.');
+        }
         return view('invoices.index', compact('project'));
     })->name('projects.invoices');
 });

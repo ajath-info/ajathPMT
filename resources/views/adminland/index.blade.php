@@ -203,6 +203,7 @@
             </h3>
 
             <div class="space-y-3 text-[15.5px] text-[#1d2d35]">
+                @if(in_array(strtoupper((string) ($userRole ?? '')), ['OWNER', 'ADMIN'], true))
                 <!-- 1. Billing & Invoices -->
                 <a href="{{ route('invoices.index') }}" class="flex items-start gap-3 group hover:text-[#1b6ac9] transition-colors py-0.5">
                     <span class="w-[28px] h-[28px] rounded-full bg-[#fef3c7] text-[#d97706] flex items-center justify-center flex-shrink-0 mt-0.5 font-extrabold text-[13px]">$</span>
@@ -211,6 +212,7 @@
                         <div class="text-[12.5px] text-[#6d6a65]">Self-hosted workspace &middot; Open Ajath BillBook invoicing.</div>
                     </div>
                 </a>
+                @endif
 
                 <!-- 1b. CRM Activity & Billing Approvals (Admin Only) -->
                 <a href="{{ route('crm.activity') }}" class="flex items-start gap-3 group hover:text-[#1b6ac9] transition-colors py-0.5">

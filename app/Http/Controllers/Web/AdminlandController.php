@@ -46,7 +46,7 @@ class AdminlandController extends Controller
             ->where('user_id', $user->id)
             ->first();
 
-        $userRole = $currentMembership->role ?? 'ADMIN';
+        $userRole = $currentMembership->role ?? 'MEMBER';
         $totalProjects = Project::where('organization_id', $org->id)->count();
         $activeProjects = Project::where('organization_id', $org->id)->where('status', 'ACTIVE')->count();
         $archivedProjects = Project::where('organization_id', $org->id)->where('status', 'ARCHIVED')->count();
