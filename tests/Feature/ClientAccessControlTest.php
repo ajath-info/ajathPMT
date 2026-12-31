@@ -210,6 +210,10 @@ class ClientAccessControlTest extends TestCase
             ->assertOk()->assertSee('Client Deliverable Item')->assertDontSee('Internal Code Review');
         $this->actingAs($f['client'])->withSession($session)->get('/projects/'.$f['sharedProj']->slug.'/docs')
             ->assertOk()->assertSee('Shared Proposal.pdf')->assertDontSee('Internal CM Folder');
+        $this->actingAs($f['client'])->withSession($session)->followingRedirects()
+            ->get('/projects/'.$f['sharedProj']->slug.'/docs?folder='.urlencode('Project Planning (PP)'))->assertStatus(403);
+        $this->actingAs($f['client'])->withSession($session)->followingRedirects()
+            ->get('/projects/'.$f['sharedProj']->slug.'/docs?folder='.urlencode('Configuration Management (CM)'))->assertStatus(403);
         $this->actingAs($f['client'])->withSession($session)->get('/projects/'.$f['sharedProj']->slug.'/schedule')
             ->assertOk()->assertSee('Client Demo Call')->assertDontSee('Internal Sync Meeting');
 

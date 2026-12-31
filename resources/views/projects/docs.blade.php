@@ -295,6 +295,8 @@
                     'is_landscape' => false,
                 ];
             }
+        } elseif (!empty($isClient) && in_array($folderParam, ['Configuration Management (CM)', 'Project Planning (PP)', 'Project Monitoring and Control (PMC)'], true)) {
+            $vaultFiles = [];
         } elseif ($folderParam === 'Configuration Management (CM)') {
             $vaultFiles = [];
         } elseif ($folderParam === 'Project Planning (PP)') {

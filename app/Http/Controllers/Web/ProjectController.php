@@ -369,6 +369,7 @@ class ProjectController extends Controller
                     'project_id' => $project->id,
                     'title' => $docItem['title'],
                     'content' => $docItem['content'],
+                    'is_client_visible' => false,
                     'author_id' => $authorId,
                 ]);
             }
@@ -381,6 +382,7 @@ class ProjectController extends Controller
                 'title' => 'Welcome to ' . $project->name,
                 'category' => 'Announcement',
                 'content' => "Hi All,\nWelcome to the {$project->name} workspace! We've initialized this project from our template with the Dependency Checklist, Project Planning docs, and Card Table.\n\n• Review the Dependency Checklist in To-dos\n• Upload specifications and credentials in Docs & Files\n• Post weekly updates and questions here on the Message Board",
+                'is_client_visible' => false,
                 'author_id' => $authorId,
             ]);
         }
@@ -2008,6 +2010,22 @@ class ProjectController extends Controller
             ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->orderBy('id', 'asc')
             ->get();
+
+        if ($isClient) {
+            $requestedFolder = trim((string) (request()->query('folder') ?? request()->route('folderSlug') ?? ''));
+            $internalTemplateFolders = ['Configuration Management (CM)', 'Project Planning (PP)', 'Project Monitoring and Control (PMC)'];
+            $internalSlugs = array_map(fn($n) => \App\Support\Slugger::clean($n, 'folder'), $internalTemplateFolders);
+            $isInternalReq = $requestedFolder !== '' && (
+                in_array($requestedFolder, $internalTemplateFolders, true)
+                || in_array(strtolower($requestedFolder), $internalSlugs, true)
+            );
+            if ($isInternalReq) {
+                $visibleMatch = $docs->contains(fn($d) => strcasecmp((string) $d->title, $requestedFolder) === 0 || \App\Support\Slugger::clean((string) $d->title, 'folder') === strtolower($requestedFolder));
+                if (!$visibleMatch) {
+                    abort(403, 'This folder is private to the internal team.');
+                }
+            }
+        }
 
         return view('projects.docs', compact('project', 'user', 'userRole', 'docs', 'isClient'));
     }
