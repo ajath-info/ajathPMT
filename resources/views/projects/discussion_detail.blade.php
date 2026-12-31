@@ -378,12 +378,16 @@ window.__bcDiscSubscribers = {!! json_encode($realSubscribers, JSON_UNESCAPED_UN
                         {{ $discussion->title }}
                     </div>
                     <div class="mt-1 text-[10px] text-[#1d2d35] leading-snug flex flex-wrap items-center gap-x-1 gap-y-0.5">
-                        <span class="relative inline-flex w-[14px] h-[14px] rounded-full overflow-hidden flex-shrink-0">
-                            <img src="{{ $currentUserAvatar }}" alt="{{ $parsedAuthorName }}" class="w-full h-full object-cover">
-                            <span class="absolute bottom-0 inset-x-0 h-[38%] bg-[#facc15] flex items-center justify-center">
-                                <span class="text-[3.5px] font-black text-[#1d1c1b] leading-none">OUT</span>
+                        @if($authorAvatarUrl)
+                            <span class="relative inline-flex w-[14px] h-[14px] rounded-full overflow-hidden flex-shrink-0">
+                                <img src="{{ $authorAvatarUrl }}" alt="{{ $parsedAuthorName }}" class="w-full h-full object-cover">
                             </span>
-                        </span>
+                        @else
+                            <span class="inline-flex items-center justify-center w-[14px] h-[14px] rounded-full text-white font-bold text-[6.5px] leading-none flex-shrink-0 select-none"
+                                  style="background-color: {{ $authorBadgeBg }}">
+                                {{ $authorInitials }}
+                            </span>
+                        @endif
                         <span>{{ $parsedAuthorName }}</span>
                         <span>•</span>
                         <span>📢 {{ $discussion->category ?: 'Announcement' }}</span>
