@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Organization;
-use App\Models\OrganizationMember;
 use App\Models\Project;
 use App\Models\Discussion;
 use App\Models\DiscussionComment;
@@ -17,20 +16,20 @@ use App\Models\Checkin;
 use App\Models\EmailForward;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Support\WorkspaceAccess;
 
 class EverythingController extends Controller
 {
     private function context(): array
     {
         $user = Auth::user();
-        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $orgId = WorkspaceAccess::activeOrgId($user);
         $org = Organization::find($orgId) ?? Organization::first();
-        $membership = OrganizationMember::where('organization_id', $org?->id)
-            ->where('user_id', $user->id)
-            ->first();
-        $isFullAccess = $membership && in_array($membership->role, ['OWNER', 'ADMIN'], true);
+        $role = WorkspaceAccess::orgRole($user, $org?->id);
+        $isFullAccess = WorkspaceAccess::isFullAccessRole($role);
+        $isClient = WorkspaceAccess::isClientRole($role);
 
-        return [$user, $org, $isFullAccess];
+        return [$user, $org, $isFullAccess, $isClient, $role];
     }
 
     private function accessibleProjectIds($org, $user, bool $isFullAccess, bool $includeArchived = false)
@@ -45,33 +44,59 @@ class EverythingController extends Controller
         return $q->pluck('id');
     }
 
+    private function toolProjectIds($ids, string $toolKey, string $role)
+    {
+        if (!WorkspaceAccess::isClientRole($role)) {
+            return $ids;
+        }
+        return Project::whereIn('id', $ids)
+            ->get()
+            ->filter(fn($p) => WorkspaceAccess::canSeeTool($p, $toolKey, $role))
+            ->pluck('id');
+    }
+
     public function index()
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient, $role] = $this->context();
         $allIds = $this->accessibleProjectIds($org, $user, $isFullAccess, true);
+        $checkinIds = $this->toolProjectIds($allIds, 'checkins', $role);
+        $forwardIds = $this->toolProjectIds($allIds, 'email_forwards', $role);
+        $cardIds = $this->toolProjectIds($allIds, 'card_table', $role);
 
         $counts = [
-            'messages' => Discussion::whereIn('project_id', $allIds)->count(),
-            'files' => Document::whereIn('project_id', $allIds)->count(),
-            'tasks' => Task::whereIn('project_id', $allIds)->count(),
-            'comments' => DiscussionComment::whereHas('discussion', fn($q) => $q->whereIn('project_id', $allIds))->count()
-                + TaskComment::whereHas('task', fn($q) => $q->whereIn('project_id', $allIds))->count(),
-            'checkins' => Checkin::whereIn('project_id', $allIds)->count(),
-            'forwards' => EmailForward::whereIn('project_id', $allIds)->count(),
+            'messages' => Discussion::whereIn('project_id', $allIds)
+                ->when($isClient, fn($q) => $q->where('is_client_visible', true))->count(),
+            'files' => Document::whereIn('project_id', $allIds)
+                ->when($isClient, fn($q) => $q->where('is_client_visible', true))->count(),
+            'tasks' => Task::whereIn('project_id', $allIds)
+                ->when($isClient, function ($q) use ($cardIds) {
+                    $q->where('is_client_visible', true)->where(function ($sub) use ($cardIds) {
+                        $sub->whereNull('list_name')
+                            ->orWhere('list_name', 'not like', 'Card Table:%');
+                        if ($cardIds->isNotEmpty()) {
+                            $sub->orWhereIn('project_id', $cardIds);
+                        }
+                    });
+                })->count(),
+            'comments' => DiscussionComment::whereHas('discussion', fn($q) => $q->whereIn('project_id', $allIds)->when($isClient, fn($sq) => $sq->where('is_client_visible', true)))->count()
+                + TaskComment::whereHas('task', fn($q) => $q->whereIn('project_id', $allIds)->when($isClient, fn($sq) => $sq->where('is_client_visible', true)))->count(),
+            'checkins' => $checkinIds->isEmpty() ? 0 : Checkin::whereIn('project_id', $checkinIds)->count(),
+            'forwards' => $forwardIds->isEmpty() ? 0 : EmailForward::whereIn('project_id', $forwardIds)->count(),
         ];
 
-        return view('everything.index', compact('user', 'org', 'counts'));
+        return view('everything.index', compact('user', 'org', 'counts', 'isClient'));
     }
 
     public function messages(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $includeArchived = $request->boolean('archived');
         $ids = $this->accessibleProjectIds($org, $user, $isFullAccess, $includeArchived);
 
         $messages = Discussion::with(['project', 'author'])
             ->withCount('comments')
             ->whereIn('project_id', $ids)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->when($request->filled('project_id'), fn($q) => $q->where('project_id', (int) $request->project_id))
             ->when($request->filled('category'), fn($q) => $q->where('category', $request->category))
             ->when($request->filled('q'), function ($q) use ($request) {
@@ -84,18 +109,19 @@ class EverythingController extends Controller
 
         $projects = Project::whereIn('id', $ids)->orderBy('name')->get(['id', 'name']);
 
-        return view('everything.messages', compact('user', 'org', 'messages', 'projects', 'includeArchived'));
+        return view('everything.messages', compact('user', 'org', 'messages', 'projects', 'includeArchived', 'isClient'));
     }
 
     public function files(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $includeArchived = $request->boolean('archived');
         $ids = $this->accessibleProjectIds($org, $user, $isFullAccess, $includeArchived);
         $typeFilter = strtolower((string) $request->query('type', 'all'));
 
         $query = Document::with(['project', 'author'])
             ->whereIn('project_id', $ids)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->when($request->filled('project_id'), fn($q) => $q->where('project_id', (int) $request->project_id))
             ->when($request->filled('q'), fn($q) => $q->where('title', 'like', '%' . trim((string) $request->q) . '%'));
 
@@ -114,19 +140,29 @@ class EverythingController extends Controller
         $files = $query->latest('created_at')->paginate(36)->withQueryString();
         $projects = Project::whereIn('id', $ids)->orderBy('name')->get(['id', 'name']);
 
-        return view('everything.files', compact('user', 'org', 'files', 'projects', 'typeFilter', 'includeArchived'));
+        return view('everything.files', compact('user', 'org', 'files', 'projects', 'typeFilter', 'includeArchived', 'isClient'));
     }
 
     public function tasks(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient, $role] = $this->context();
         $includeArchived = $request->boolean('archived');
         $ids = $this->accessibleProjectIds($org, $user, $isFullAccess, $includeArchived);
+        $cardIds = $this->toolProjectIds($ids, 'card_table', $role);
         $kind = (string) $request->query('kind', 'all');
         $status = (string) $request->query('status', 'open');
 
         $tasks = Task::with(['project', 'assignee'])
             ->whereIn('project_id', $ids)
+            ->when($isClient, function ($q) use ($cardIds) {
+                $q->where('is_client_visible', true)->where(function ($sub) use ($cardIds) {
+                    $sub->whereNull('list_name')
+                        ->orWhere('list_name', 'not like', 'Card Table:%');
+                    if ($cardIds->isNotEmpty()) {
+                        $sub->orWhereIn('project_id', $cardIds);
+                    }
+                });
+            })
             ->when($request->filled('project_id'), fn($q) => $q->where('project_id', (int) $request->project_id))
             ->when($status === 'open', fn($q) => $q->where('status', '!=', 'DONE'))
             ->when($status === 'done', fn($q) => $q->where('status', 'DONE'))
@@ -139,17 +175,17 @@ class EverythingController extends Controller
 
         $projects = Project::whereIn('id', $ids)->orderBy('name')->get(['id', 'name']);
 
-        return view('everything.tasks', compact('user', 'org', 'tasks', 'projects', 'kind', 'status', 'includeArchived'));
+        return view('everything.tasks', compact('user', 'org', 'tasks', 'projects', 'kind', 'status', 'includeArchived', 'isClient'));
     }
 
     public function comments(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $ids = $this->accessibleProjectIds($org, $user, $isFullAccess, true);
         $qTerm = trim((string) $request->query('q', ''));
 
         $discComments = DiscussionComment::with(['author', 'discussion.project'])
-            ->whereHas('discussion', fn($q) => $q->whereIn('project_id', $ids))
+            ->whereHas('discussion', fn($q) => $q->whereIn('project_id', $ids)->when($isClient, fn($sq) => $sq->where('is_client_visible', true)))
             ->when($qTerm !== '', fn($q) => $q->where('content', 'like', "%{$qTerm}%"))
             ->latest('created_at')
             ->limit(60)
@@ -165,7 +201,7 @@ class EverythingController extends Controller
             ]);
 
         $taskComments = TaskComment::with(['author', 'task.project'])
-            ->whereHas('task', fn($q) => $q->whereIn('project_id', $ids))
+            ->whereHas('task', fn($q) => $q->whereIn('project_id', $ids)->when($isClient, fn($sq) => $sq->where('is_client_visible', true)))
             ->when($qTerm !== '', fn($q) => $q->where('content', 'like', "%{$qTerm}%"))
             ->latest('created_at')
             ->limit(60)
@@ -182,13 +218,16 @@ class EverythingController extends Controller
 
         $comments = $discComments->concat($taskComments)->sortByDesc('created_at')->values();
 
-        return view('everything.comments', compact('user', 'org', 'comments', 'qTerm'));
+        return view('everything.comments', compact('user', 'org', 'comments', 'qTerm', 'isClient'));
     }
 
     public function checkins(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
-        $ids = $this->accessibleProjectIds($org, $user, $isFullAccess, true);
+        [$user, $org, $isFullAccess, $isClient, $role] = $this->context();
+        $ids = $this->toolProjectIds($this->accessibleProjectIds($org, $user, $isFullAccess, true), 'checkins', $role);
+        if ($isClient && $ids->isEmpty()) {
+            abort(403, 'Automatic Check-ins are not shared with clients.');
+        }
 
         $checkins = Checkin::with(['project', 'answers.user'])
             ->whereIn('project_id', $ids)
@@ -196,13 +235,16 @@ class EverythingController extends Controller
             ->paginate(40)
             ->withQueryString();
 
-        return view('everything.checkins', compact('user', 'org', 'checkins'));
+        return view('everything.checkins', compact('user', 'org', 'checkins', 'isClient'));
     }
 
     public function forwards(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
-        $ids = $this->accessibleProjectIds($org, $user, $isFullAccess, true);
+        [$user, $org, $isFullAccess, $isClient, $role] = $this->context();
+        if ($isClient) {
+            abort(403, 'Email Forwards are internal to the team.');
+        }
+        $ids = $this->toolProjectIds($this->accessibleProjectIds($org, $user, $isFullAccess, true), 'email_forwards', $role);
 
         $forwards = EmailForward::with(['project', 'forwarder'])
             ->whereIn('project_id', $ids)
@@ -210,15 +252,16 @@ class EverythingController extends Controller
             ->paginate(30)
             ->withQueryString();
 
-        return view('everything.forwards', compact('user', 'org', 'forwards'));
+        return view('everything.forwards', compact('user', 'org', 'forwards', 'isClient'));
     }
 
     public function search(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient, $role] = $this->context();
         $q = trim((string) $request->query('q', ''));
         $includeArchived = $request->boolean('archived', true);
         $ids = $this->accessibleProjectIds($org, $user, $isFullAccess, $includeArchived);
+        $campfireIds = $this->toolProjectIds($ids, 'campfire', $role);
 
         $results = [
             'projects' => collect(),
@@ -236,33 +279,45 @@ class EverythingController extends Controller
                 ->where(fn($s) => $s->where('name', 'like', $like)->orWhere('description', 'like', $like)->orWhere('client_subtitle', 'like', $like))
                 ->orderBy('name')->limit(15)->get();
 
-            $results['people'] = User::whereHas('organizationMembers', fn($m) => $m->where('organization_id', $org->id))
-                ->where(fn($s) => $s->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('job_title', 'like', $like))
-                ->orderBy('name')->limit(15)->get();
+            $visiblePeopleIds = WorkspaceAccess::visibleUserIds($org->id, $user, true);
+            $results['people'] = User::whereIn('id', $visiblePeopleIds ?: [0])
+                ->where(function ($s) use ($like, $isClient) {
+                    $s->where('name', 'like', $like)->orWhere('job_title', 'like', $like);
+                    if (!$isClient) {
+                        $s->orWhere('email', 'like', $like);
+                    }
+                })
+                ->orderBy('name')->limit(15)
+                ->get($isClient ? ['id', 'name', 'slug', 'avatar_url', 'job_title'] : ['*']);
 
             $results['messages'] = Discussion::with(['project', 'author'])
                 ->whereIn('project_id', $ids)
+                ->when($isClient, fn($s) => $s->where('is_client_visible', true))
                 ->where(fn($s) => $s->where('title', 'like', $like)->orWhere('content', 'like', $like))
                 ->latest('created_at')->limit(20)->get();
 
             $results['tasks'] = Task::with(['project', 'assignee'])
                 ->whereIn('project_id', $ids)
+                ->when($isClient, fn($s) => $s->where('is_client_visible', true))
                 ->where(fn($s) => $s->where('title', 'like', $like)->orWhere('description', 'like', $like)->orWhere('list_name', 'like', $like))
                 ->latest('updated_at')->limit(20)->get();
 
             $results['files'] = Document::with(['project', 'author'])
                 ->whereIn('project_id', $ids)
+                ->when($isClient, fn($s) => $s->where('is_client_visible', true))
                 ->where(fn($s) => $s->where('title', 'like', $like)->orWhere('content', 'like', $like)->orWhere('folder_name', 'like', $like))
                 ->latest('created_at')->limit(20)->get();
 
-            $results['chats'] = ChatMessage::with(['project', 'sender'])
-                ->where('type', 'project')
-                ->whereIn('project_id', $ids)
-                ->where('content', 'like', $like)
-                ->latest('created_at')->limit(15)->get();
+            $results['chats'] = $campfireIds->isEmpty()
+                ? collect()
+                : ChatMessage::with(['project', 'sender'])
+                    ->where('type', 'project')
+                    ->whereIn('project_id', $campfireIds)
+                    ->where('content', 'like', $like)
+                    ->latest('created_at')->limit(15)->get();
 
             $results['comments'] = DiscussionComment::with(['author', 'discussion.project'])
-                ->whereHas('discussion', fn($d) => $d->whereIn('project_id', $ids))
+                ->whereHas('discussion', fn($d) => $d->whereIn('project_id', $ids)->when($isClient, fn($s) => $s->where('is_client_visible', true)))
                 ->where('content', 'like', $like)
                 ->latest('created_at')->limit(15)->get();
         }
@@ -271,6 +326,6 @@ class EverythingController extends Controller
             return response()->json(['query' => $q, 'results' => $results]);
         }
 
-        return view('search.index', compact('user', 'org', 'q', 'includeArchived', 'results'));
+        return view('search.index', compact('user', 'org', 'q', 'includeArchived', 'results', 'isClient'));
     }
 }

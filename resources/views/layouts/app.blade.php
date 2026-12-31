@@ -1273,6 +1273,7 @@
                             $q->whereIn('id', $navAccessibleProjectIds ?: [0]);
                         }
                     })
+                    ->when($navUserRole === 'CLIENT', fn($q) => $q->where('is_client_visible', true))
                     ->orderByDesc('created_at')
                     ->limit(20)
                     ->get();
@@ -1302,25 +1303,31 @@
                 }
             }
 
-            // 3. Full active people directory for + Ping autocomplete (active org members + active project members + recent authors like Gaurav Khulbey)
+            // 3. People directory for + Ping autocomplete (strictly shared-project members with no emails for CLIENT; active org members otherwise)
             if ($navUserId) {
+                $navIsClient = $navUserRole === 'CLIENT';
                 $activeOrgMembers = \App\Models\OrganizationMember::with('user')
                     ->where('organization_id', $navOrgId)
                     ->where('user_id', '!=', $navUserId)
                     ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
                     ->get();
 
-                $activeUserIds = $activeOrgMembers->pluck('user_id')->map(fn($v) => (int) $v)->all();
+                if ($navIsClient) {
+                    $allSearchableIds = \App\Support\WorkspaceAccess::visibleUserIds($navOrgId, $navUser, false);
+                } else {
+                    $activeUserIds = $activeOrgMembers->pluck('user_id')->map(fn($v) => (int) $v)->all();
 
-                $activeProjUserIds = \App\Models\ProjectMember::whereHas('project', function ($q) use ($navOrgId) {
-                    $q->where('organization_id', $navOrgId)->where('status', 'ACTIVE');
-                })->where('user_id', '!=', $navUserId)->distinct()->pluck('user_id')->map(fn($v) => (int) $v)->all();
+                    $activeProjUserIds = \App\Models\ProjectMember::whereHas('project', function ($q) use ($navOrgId) {
+                        $q->where('organization_id', $navOrgId)->where('status', 'ACTIVE');
+                    })->where('user_id', '!=', $navUserId)->distinct()->pluck('user_id')->map(fn($v) => (int) $v)->all();
 
-                $recentDiscAuthorIds = \App\Models\Discussion::where('created_at', '>=', now()->subDays(120))
-                    ->where('author_id', '!=', $navUserId)
-                    ->distinct()->pluck('author_id')->filter()->map(fn($v) => (int) $v)->all();
+                    $recentDiscAuthorIds = \App\Models\Discussion::where('created_at', '>=', now()->subDays(120))
+                        ->where('author_id', '!=', $navUserId)
+                        ->whereHas('project', fn($q) => $q->where('organization_id', $navOrgId))
+                        ->distinct()->pluck('author_id')->filter()->map(fn($v) => (int) $v)->all();
 
-                $allSearchableIds = array_values(array_unique(array_merge($activeUserIds, $activeProjUserIds, $recentDiscAuthorIds)));
+                    $allSearchableIds = array_values(array_unique(array_merge($activeUserIds, $activeProjUserIds, $recentDiscAuthorIds)));
+                }
                 $roleByUserId = $activeOrgMembers->mapWithKeys(fn($m) => [(int) $m->user_id => (string) ($m->role ?: 'Team Member')])->all();
 
                 $searchableUsers = \App\Models\User::whereIn('id', $allSearchableIds ?: [0])
@@ -1336,7 +1343,7 @@
                         'id' => $uid,
                         'slug' => \App\Support\Slugger::userSlug($u),
                         'name' => (string) $u->name,
-                        'email' => (string) ($u->email ?? ''),
+                        'email' => $navIsClient ? '' : (string) ($u->email ?? ''),
                         'role' => (string) ($u->job_title ?: ($roleByUserId[$uid] ?? 'Team Member')),
                         'initials' => $navInitialsOf($u->name),
                         'bg' => $navPalette[$uid % count($navPalette)],
@@ -2634,21 +2641,24 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
                                 summary: 'Switch between HR Support, Client Support, Project Manager, UI/UX Designer, iOS, Android, Backend, QA, and DevOps — or create custom agents.',
                                 body: 'Click the Agents button in Maya’s header to pick any built-in specialist or create your own custom agent. Visit /support to browse the full Maya Agent Roster.'
                             },
+                            @if(empty($navIsClient))
                             {
                                 title: 'HR: Leave & Out of Office',
                                 summary: 'Set your Out of Office dates in Account & Settings, notify HR (hr@ajath.com), and coordinate task handoffs before taking time off.',
                                 body: 'Open Account & Settings → Out of Office (/my/settings?ooo=1), toggle "I’m out", pick your dates, and save so teammates see your OUT badge. Notify hr@ajath.com and Ping your lead (/pings) with your handoff plan.'
                             },
+                            @endif
                             {
-                                title: 'Client Support: Invoices & Deliverables',
-                                summary: 'Track shared project milestones, review Docs & Files, and view GST invoices directly from Ajath Workspace & BillBook.',
-                                body: 'Open /projects to review shared Message Boards, To-dos, Schedule, and Docs & Files. Visit /invoices (powered by Ajath BillBook at https://invoice.ajath.com) for billing and GST invoices, or email support@ajath.com.'
-                            },
+                                title: 'Client Support: Deliverables & Questions',
+                                summary: 'Track shared project milestones, review Docs & Files, and reach Ajath Client Support directly from Workspace.',
+                                body: 'Open /projects to review shared Message Boards, To-dos, Schedule, and Docs & Files. For billing or support questions, email support@ajath.com.'
+                            }@if($navIsFullAccess),
                             {
                                 title: 'Inviting coworkers and clients',
                                 summary: 'Use Invite people from the home screen or Adminland → Manage people to send email invitations to employees, contractors, or clients.',
                                 body: 'Go to /account/enrollments/new or Adminland → Manage people (/people) and click + Add people. Choose whether they work at Ajath Infotech Pvt Ltd, a client company, or as a contractor, then send the invitation.'
                             }
+                            @endif
                         ],
                         sendAiMessage(customPrompt = null) {
                             const q = (customPrompt || this.aiInput || '').trim();
@@ -4011,7 +4021,22 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             $slug = \App\Support\Slugger::userSlug($uid);
             return \App\Support\Slugger::isValidSlug($slug) ? $slug : \App\Support\Slugger::clean($fallbackName, 'member');
         };
-        $bcUsersMap = [
+        $bcUsersMap = ($navUserRole === 'CLIENT')
+            ? collect($navPingDirectory)->mapWithKeys(fn ($p) => [
+                $p['initials'] => [
+                    'id' => $p['id'],
+                    'slug' => $p['slug'],
+                    'firstName' => explode(' ', trim($p['name']))[0] ?? $p['name'],
+                    'initials' => $p['initials'],
+                    'bg' => $p['bg'],
+                    'name' => $p['name'],
+                    'roleBadge' => '',
+                    'jobTitle' => $p['role'] ?? '',
+                    'avatar' => $p['avatar'],
+                    'docsUrl' => !empty($navAccessibleProjectIds) ? $bcCleanDocs((int) $navAccessibleProjectIds[0]) : '#',
+                ],
+            ])->all()
+            : [
             'E' => ['id' => 26, 'slug' => $bcCleanUser(26, 'Edward'), 'firstName' => 'Edward', 'initials' => 'E', 'bg' => 'bg-[#e0522b]', 'name' => 'Edward', 'roleBadge' => 'Client', 'jobTitle' => 'Project Owner at NDC Homes', 'avatar' => null, 'docsUrl' => $bcCleanDocs(26)],
             'RO' => ['id' => 53, 'slug' => $bcCleanUser(53, 'Rishabh Ojha'), 'firstName' => 'Rishabh', 'initials' => 'RO', 'bg' => 'bg-[#00796b]', 'name' => 'Rishabh Ojha', 'roleBadge' => '', 'jobTitle' => 'Web Developer at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(26)],
             'RC' => ['id' => 53, 'slug' => $bcCleanUser(53, 'Rishabh Ojha'), 'firstName' => 'Rishabh', 'initials' => 'RO', 'bg' => 'bg-[#00796b]', 'name' => 'Rishabh Ojha', 'roleBadge' => '', 'jobTitle' => 'Web Developer at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $bcCleanDocs(26)],
@@ -4320,20 +4345,33 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
         // Universal Basecamp @Mention Autocomplete Engine (Matches media_1793346439836_4b9bbafa.jpg 1:1)
         // =========================================================================
         (function () {
-            const MENTION_PEOPLE = [
-                { id: 'group_dm', name: 'Delivery Managers (1)', insertName: 'Delivery Managers', isGroup: true, initials: 'DM', bg: '#1d2d35', avatar: null, ooo: null },
-                { id: 4, name: 'Gaurav Khulbey', insertName: 'Gaurav Khulbey', initials: 'GK', bg: '#e879f9', avatar: null, ooo: null },
-                { id: 1, name: 'Manjot Singh', insertName: 'Manjot Singh', initials: 'MS', bg: '#1d4ed8', avatar: '/uploads/avatars/22369668.png', ooo: 'OUT (back on Nov 6)' },
-                { id: 2, name: 'Pawandeep Kaur', insertName: 'Pawandeep Kaur', initials: 'PK', bg: '#00897b', avatar: null, ooo: null },
-                { id: 3, name: 'Prashant', insertName: 'Prashant', initials: 'P', bg: '#0284c7', avatar: '/uploads/avatars/22369670.png', ooo: null },
-                { id: 5, name: 'Rajesh Kumar', insertName: 'Rajesh Kumar', initials: 'RK', bg: '#e879f9', avatar: null, ooo: null },
-                { id: 6, name: 'Rishabh Ojha', insertName: 'Rishabh Ojha', initials: 'RO', bg: '#00897b', avatar: null, ooo: null },
-                { id: 60, name: 'Shachish Sneh', insertName: 'Shachish Sneh', initials: 'SS', bg: '#00a884', avatar: '/uploads/avatars/25036340.png', ooo: null },
-                { id: 62, name: 'Shiv Narayan', insertName: 'Shiv Narayan', initials: 'SN', bg: '#9333ea', avatar: null, ooo: null },
-                { id: 47, name: 'Harshvardhan Singh', insertName: 'Harshvardhan Singh', initials: 'HS', bg: '#c026d3', avatar: '/uploads/avatars/47630095.png', ooo: null },
-                { id: 148, name: 'Nirdesh Verma', insertName: 'Nirdesh Verma', initials: 'NV', bg: '#0d9488', avatar: '/uploads/avatars/48060513.png', ooo: null },
-                { id: 147, name: 'Nikhil Aneja', insertName: 'Nikhil Aneja', initials: 'NA', bg: '#0284c7', avatar: '/uploads/avatars/48443395.png', ooo: null }
-            ];
+            @php
+                $navMentionPeople = ($navUserRole === 'CLIENT')
+                    ? array_map(fn ($p) => [
+                        'id' => $p['id'],
+                        'name' => $p['name'],
+                        'insertName' => $p['name'],
+                        'initials' => $p['initials'],
+                        'bg' => $p['bg'],
+                        'avatar' => $p['avatar'],
+                        'ooo' => null,
+                    ], $navPingDirectory)
+                    : [
+                        ['id' => 'group_dm', 'name' => 'Delivery Managers (1)', 'insertName' => 'Delivery Managers', 'isGroup' => true, 'initials' => 'DM', 'bg' => '#1d2d35', 'avatar' => null, 'ooo' => null],
+                        ['id' => 4, 'name' => 'Gaurav Khulbey', 'insertName' => 'Gaurav Khulbey', 'initials' => 'GK', 'bg' => '#e879f9', 'avatar' => null, 'ooo' => null],
+                        ['id' => 1, 'name' => 'Manjot Singh', 'insertName' => 'Manjot Singh', 'initials' => 'MS', 'bg' => '#1d4ed8', 'avatar' => '/uploads/avatars/22369668.png', 'ooo' => 'OUT (back on Nov 6)'],
+                        ['id' => 2, 'name' => 'Pawandeep Kaur', 'insertName' => 'Pawandeep Kaur', 'initials' => 'PK', 'bg' => '#00897b', 'avatar' => null, 'ooo' => null],
+                        ['id' => 3, 'name' => 'Prashant', 'insertName' => 'Prashant', 'initials' => 'P', 'bg' => '#0284c7', 'avatar' => '/uploads/avatars/22369670.png', 'ooo' => null],
+                        ['id' => 5, 'name' => 'Rajesh Kumar', 'insertName' => 'Rajesh Kumar', 'initials' => 'RK', 'bg' => '#e879f9', 'avatar' => null, 'ooo' => null],
+                        ['id' => 6, 'name' => 'Rishabh Ojha', 'insertName' => 'Rishabh Ojha', 'initials' => 'RO', 'bg' => '#00897b', 'avatar' => null, 'ooo' => null],
+                        ['id' => 60, 'name' => 'Shachish Sneh', 'insertName' => 'Shachish Sneh', 'initials' => 'SS', 'bg' => '#00a884', 'avatar' => '/uploads/avatars/25036340.png', 'ooo' => null],
+                        ['id' => 62, 'name' => 'Shiv Narayan', 'insertName' => 'Shiv Narayan', 'initials' => 'SN', 'bg' => '#9333ea', 'avatar' => null, 'ooo' => null],
+                        ['id' => 47, 'name' => 'Harshvardhan Singh', 'insertName' => 'Harshvardhan Singh', 'initials' => 'HS', 'bg' => '#c026d3', 'avatar' => '/uploads/avatars/47630095.png', 'ooo' => null],
+                        ['id' => 148, 'name' => 'Nirdesh Verma', 'insertName' => 'Nirdesh Verma', 'initials' => 'NV', 'bg' => '#0d9488', 'avatar' => '/uploads/avatars/48060513.png', 'ooo' => null],
+                        ['id' => 147, 'name' => 'Nikhil Aneja', 'insertName' => 'Nikhil Aneja', 'initials' => 'NA', 'bg' => '#0284c7', 'avatar' => '/uploads/avatars/48443395.png', 'ooo' => null],
+                    ];
+            @endphp
+            const MENTION_PEOPLE = {!! json_encode($navMentionPeople, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};
 
             let menuEl = null;
             let activeField = null;

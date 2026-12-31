@@ -253,11 +253,13 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                 <div class="flex flex-col items-center justify-center pt-1 pb-2.5">
                     <div class="relative group inline-flex items-center justify-center">
                         <img data-flip-logo
-                             src="{{ asset('images/logo.png') }}" 
-                             alt="{{ $currentOrg->name }}" 
-                             class="bc-home-logo object-contain select-none cursor-pointer group-hover:scale-105 transition-transform"
+                             src="{{ asset('images/logo.png') }}"
+                             alt="{{ $currentOrg->name }}"
+                             class="bc-home-logo object-contain select-none {{ in_array(strtoupper((string) $userRole), ['OWNER', 'ADMIN'], true) ? 'cursor-pointer group-hover:scale-105 transition-transform' : '' }}"
+                             @if(in_array(strtoupper((string) $userRole), ['OWNER', 'ADMIN'], true))
                              @click="editingLogo = true"
-                             title="Click to customize workspace logo">
+                             title="Click to customize workspace logo"
+                             @endif>
                     </div>
 
                     <!-- Search / Jump prompt (keyboard hint on desktop, tappable search trigger on mobile) -->
@@ -432,7 +434,8 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                             @endif
                         </div>
 
-                        <!-- Bottom: Member Avatars Stack or All-access Badge + Optional Progress Gauge -->
+                        <!-- Bottom: Member Avatars Stack (hidden for clients to match Basecamp) -->
+                        @if(strtoupper((string) $userRole) !== 'CLIENT')
                         <div class="flex items-center justify-between mt-3 pt-0.5">
                             <div class="flex items-center -space-x-1">
                                 @if($proj->name === 'HARSAC Website Development')
@@ -489,6 +492,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                             </span>
                             @endif
                         </div>
+                        @endif
                     </div>
                     @empty
                     <div class="col-span-2 text-center py-10 text-slate-400 text-xs">

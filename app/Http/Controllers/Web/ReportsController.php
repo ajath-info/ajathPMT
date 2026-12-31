@@ -11,8 +11,7 @@ use App\Models\OrganizationMember;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
-use App\Models\Discussion;
-use App\Models\DiscussionComment;
+use App\Support\WorkspaceAccess;
 use Carbon\Carbon;
 
 class ReportsController extends Controller
@@ -20,14 +19,13 @@ class ReportsController extends Controller
     private function context(): array
     {
         $user = Auth::user();
-        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $orgId = WorkspaceAccess::activeOrgId($user);
         $org = Organization::find($orgId) ?? Organization::first();
-        $membership = OrganizationMember::where('organization_id', $org?->id)
-            ->where('user_id', $user->id)
-            ->first();
-        $isFullAccess = $membership && in_array($membership->role, ['OWNER', 'ADMIN'], true);
+        $role = WorkspaceAccess::orgRole($user, $org?->id);
+        $isFullAccess = WorkspaceAccess::isFullAccessRole($role);
+        $isClient = WorkspaceAccess::isClientRole($role);
 
-        return [$user, $org, $isFullAccess];
+        return [$user, $org, $isFullAccess, $isClient, $role];
     }
 
     private function accessibleProjectsQuery($org, $user, bool $isFullAccess, bool $activeOnly = true)
@@ -42,41 +40,46 @@ class ReportsController extends Controller
         return $q;
     }
 
-    private function activeOrgPeople($org)
+    private function activeOrgPeople($org, $user, bool $isClient)
     {
-        return User::whereHas('organizationMembers', function ($q) use ($org) {
-                $q->where('organization_id', $org->id)
-                  ->where(fn($s) => $s->whereNull('is_active')->orWhere('is_active', true));
-            })
+        $ids = WorkspaceAccess::visibleUserIds($org->id, $user, true);
+        $columns = $isClient ? ['id', 'name', 'avatar_url', 'job_title', 'timezone'] : ['*'];
+
+        return User::whereIn('id', $ids ?: [0])
             ->orderBy('name')
-            ->get();
+            ->get($columns);
     }
 
     public function index()
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
         $today = Carbon::today('Asia/Kolkata')->toDateString();
 
+        $taskScope = fn($q) => $q->whereIn('project_id', $projectIds)->when($isClient, fn($sq) => $sq->where('is_client_visible', true));
+
         $stats = [
             'active_projects' => $projectIds->count(),
-            'overdue' => Task::whereIn('project_id', $projectIds)->where('status', '!=', 'DONE')->whereNotNull('due_date')->whereDate('due_date', '<', $today)->count(),
-            'upcoming' => Task::whereIn('project_id', $projectIds)->where('status', '!=', 'DONE')->whereNotNull('due_date')->whereDate('due_date', '>=', $today)->count(),
-            'unassigned' => Task::whereIn('project_id', $projectIds)->where('status', '!=', 'DONE')->whereNull('assigned_to')->count(),
-            'completed_30d' => Task::whereIn('project_id', $projectIds)->where('status', 'DONE')->where('updated_at', '>=', now()->subDays(30))->count(),
-            'hill_lists' => Task::whereIn('project_id', $projectIds)->whereNotNull('hill_position')->distinct('list_name')->count('list_name'),
+            'overdue' => $taskScope(Task::query())->where('status', '!=', 'DONE')->whereNotNull('due_date')->whereDate('due_date', '<', $today)->count(),
+            'upcoming' => $taskScope(Task::query())->where('status', '!=', 'DONE')->whereNotNull('due_date')->whereDate('due_date', '>=', $today)->count(),
+            'unassigned' => $taskScope(Task::query())->where('status', '!=', 'DONE')->whereNull('assigned_to')->count(),
+            'completed_30d' => $taskScope(Task::query())->where('status', 'DONE')->where('updated_at', '>=', now()->subDays(30))->count(),
+            'hill_lists' => $isClient ? 0 : $taskScope(Task::query())->whereNotNull('hill_position')->distinct('list_name')->count('list_name'),
         ];
 
-        $people = $this->activeOrgPeople($org);
+        $people = $this->activeOrgPeople($org, $user, $isClient);
 
-        return view('reports.index', compact('user', 'org', 'stats', 'people'));
+        return view('reports.index', compact('user', 'org', 'stats', 'people', 'isClient'));
     }
 
     public function lineup()
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $projects = $this->accessibleProjectsQuery($org, $user, $isFullAccess)
-            ->withCount(['tasks', 'tasks as completed_tasks_count' => fn($q) => $q->where('status', 'DONE')])
+            ->withCount([
+                'tasks' => fn($q) => $q->when($isClient, fn($sq) => $sq->where('is_client_visible', true)),
+                'tasks as completed_tasks_count' => fn($q) => $q->where('status', 'DONE')->when($isClient, fn($sq) => $sq->where('is_client_visible', true)),
+            ])
             ->orderByRaw('CASE WHEN start_date IS NULL THEN 1 ELSE 0 END, start_date ASC, name ASC')
             ->get();
 
@@ -85,12 +88,15 @@ class ReportsController extends Controller
         $totalDays = max(1, $windowStart->diffInDays($windowEnd));
         $todayPercent = round(($windowStart->diffInDays(Carbon::today('Asia/Kolkata')) / $totalDays) * 100, 2);
 
-        return view('reports.lineup', compact('user', 'org', 'projects', 'windowStart', 'windowEnd', 'totalDays', 'todayPercent'));
+        return view('reports.lineup', compact('user', 'org', 'projects', 'windowStart', 'windowEnd', 'totalDays', 'todayPercent', 'isClient'));
     }
 
     public function updateLineupDates(Request $request, $projectId)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
+        if ($isClient) {
+            abort(403, 'Clients cannot edit project Lineup dates.');
+        }
         $project = $this->accessibleProjectsQuery($org, $user, $isFullAccess, false)->findOrFail($projectId);
 
         $validated = $request->validate([
@@ -107,7 +113,10 @@ class ReportsController extends Controller
 
     public function gauges()
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
+        if ($isClient) {
+            abort(403, 'Project gauges are private to the internal team.');
+        }
         $projects = $this->accessibleProjectsQuery($org, $user, $isFullAccess)
             ->withCount([
                 'tasks',
@@ -132,7 +141,10 @@ class ReportsController extends Controller
 
     public function hillChart()
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
+        if ($isClient) {
+            abort(403, 'Hill Charts are private to the internal team.');
+        }
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
 
         $hillTasks = Task::with('project')
@@ -161,17 +173,24 @@ class ReportsController extends Controller
 
     public function upcoming(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
+        $allowedPeopleIds = WorkspaceAccess::visibleUserIds($org->id, $user, true);
         $today = Carbon::today('Asia/Kolkata');
+
+        $personFilter = $request->filled('person_id') ? (int) $request->person_id : null;
+        if ($personFilter && $isClient && !in_array($personFilter, $allowedPeopleIds, true)) {
+            $personFilter = -1;
+        }
 
         $tasks = Task::with(['project', 'assignee'])
             ->whereIn('project_id', $projectIds)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('status', '!=', 'DONE')
             ->whereNotNull('due_date')
             ->whereDate('due_date', '>=', $today->toDateString())
             ->when($request->filled('project_id'), fn($q) => $q->where('project_id', (int) $request->project_id))
-            ->when($request->filled('person_id'), fn($q) => $q->where('assigned_to', (int) $request->person_id))
+            ->when($personFilter !== null, fn($q) => $q->where('assigned_to', $personFilter))
             ->orderBy('due_date')
             ->limit(250)
             ->get();
@@ -203,41 +222,49 @@ class ReportsController extends Controller
         }
 
         $projects = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->orderBy('name')->get(['id', 'name']);
-        $people = $this->activeOrgPeople($org);
+        $people = $this->activeOrgPeople($org, $user, $isClient);
 
-        return view('reports.upcoming', compact('user', 'org', 'buckets', 'projects', 'people'));
+        return view('reports.upcoming', compact('user', 'org', 'buckets', 'projects', 'people', 'isClient'));
     }
 
     public function overdue(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
+        $allowedPeopleIds = WorkspaceAccess::visibleUserIds($org->id, $user, true);
         $today = Carbon::today('Asia/Kolkata')->toDateString();
+
+        $personFilter = $request->filled('person_id') ? (int) $request->person_id : null;
+        if ($personFilter && $isClient && !in_array($personFilter, $allowedPeopleIds, true)) {
+            $personFilter = -1;
+        }
 
         $tasks = Task::with(['project', 'assignee'])
             ->whereIn('project_id', $projectIds)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('status', '!=', 'DONE')
             ->whereNotNull('due_date')
             ->whereDate('due_date', '<', $today)
             ->when($request->filled('project_id'), fn($q) => $q->where('project_id', (int) $request->project_id))
-            ->when($request->filled('person_id'), fn($q) => $q->where('assigned_to', (int) $request->person_id))
+            ->when($personFilter !== null, fn($q) => $q->where('assigned_to', $personFilter))
             ->orderBy('due_date')
             ->limit(250)
             ->get();
 
         $projects = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->orderBy('name')->get(['id', 'name']);
-        $people = $this->activeOrgPeople($org);
+        $people = $this->activeOrgPeople($org, $user, $isClient);
 
-        return view('reports.overdue', compact('user', 'org', 'tasks', 'projects', 'people'));
+        return view('reports.overdue', compact('user', 'org', 'tasks', 'projects', 'people', 'isClient'));
     }
 
     public function unassigned(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
 
         $tasks = Task::with('project')
             ->whereIn('project_id', $projectIds)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('status', '!=', 'DONE')
             ->whereNull('assigned_to')
             ->when($request->filled('project_id'), fn($q) => $q->where('project_id', (int) $request->project_id))
@@ -246,14 +273,17 @@ class ReportsController extends Controller
             ->get();
 
         $projects = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->orderBy('name')->get(['id', 'name']);
-        $people = $this->activeOrgPeople($org);
+        $people = $this->activeOrgPeople($org, $user, $isClient);
 
-        return view('reports.unassigned', compact('user', 'org', 'tasks', 'projects', 'people'));
+        return view('reports.unassigned', compact('user', 'org', 'tasks', 'projects', 'people', 'isClient'));
     }
 
     public function assignUnassigned(Request $request, $taskId)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
+        if ($isClient) {
+            abort(403, 'Clients cannot reassign tasks.');
+        }
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
         $task = Task::whereIn('project_id', $projectIds)->findOrFail($taskId);
 
@@ -265,13 +295,14 @@ class ReportsController extends Controller
 
     public function todosProgress(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
         $days = in_array((int) $request->query('days', 30), [7, 30, 90, 365], true) ? (int) $request->query('days', 30) : 30;
         $since = now()->subDays($days);
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
 
         $addedTasks = Task::with(['project', 'creator'])
             ->whereIn('project_id', $projectIds)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('created_at', '>=', $since)
             ->latest('created_at')
             ->limit(150)
@@ -279,52 +310,71 @@ class ReportsController extends Controller
 
         $completedTasks = Task::with(['project', 'completer', 'assignee'])
             ->whereIn('project_id', $projectIds)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('status', 'DONE')
             ->where('updated_at', '>=', $since)
             ->latest('updated_at')
             ->limit(150)
             ->get();
 
-        $addedCount = Task::whereIn('project_id', $projectIds)->where('created_at', '>=', $since)->count();
-        $completedCount = Task::whereIn('project_id', $projectIds)->where('status', 'DONE')->where('updated_at', '>=', $since)->count();
+        $addedCount = Task::whereIn('project_id', $projectIds)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
+            ->where('created_at', '>=', $since)->count();
+        $completedCount = Task::whereIn('project_id', $projectIds)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
+            ->where('status', 'DONE')->where('updated_at', '>=', $since)->count();
 
-        return view('reports.todos_progress', compact('user', 'org', 'days', 'addedTasks', 'completedTasks', 'addedCount', 'completedCount'));
+        return view('reports.todos_progress', compact('user', 'org', 'days', 'addedTasks', 'completedTasks', 'addedCount', 'completedCount', 'isClient'));
     }
 
     public function assignments(Request $request)
     {
-        [$user, $org, $isFullAccess] = $this->context();
-        $people = $this->activeOrgPeople($org);
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
+        $people = $this->activeOrgPeople($org, $user, $isClient);
+        $allowedIds = $people->pluck('id')->map(fn($v) => (int) $v)->all();
+
         $selectedPersonId = $request->query('person_id') ? (int) $request->query('person_id') : null;
-        $selectedPerson = $selectedPersonId ? User::find($selectedPersonId) : null;
+        if ($selectedPersonId && $isClient && !in_array($selectedPersonId, $allowedIds, true)) {
+            abort(403, 'You can only view assignments for people on your shared projects.');
+        }
+
+        $selectedPerson = $selectedPersonId ? User::find($selectedPersonId, $isClient ? ['id', 'name', 'avatar_url', 'job_title'] : ['*']) : null;
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
 
         $tasks = collect();
         if ($selectedPerson) {
             $tasks = Task::with('project')
                 ->whereIn('project_id', $projectIds)
+                ->when($isClient, fn($q) => $q->where('is_client_visible', true))
                 ->where('assigned_to', $selectedPerson->id)
                 ->where('status', '!=', 'DONE')
                 ->orderBy('due_date')
                 ->get();
         }
 
-        return view('reports.assignments', compact('user', 'org', 'people', 'selectedPerson', 'tasks'));
+        return view('reports.assignments', compact('user', 'org', 'people', 'selectedPerson', 'tasks', 'isClient'));
     }
 
     public function activity(Request $request)
     {
-        [$user, $org] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
+        $people = $this->activeOrgPeople($org, $user, $isClient);
         if ($request->filled('person_id')) {
-            return redirect()->route('my.activity', ['user_id' => (int) $request->query('person_id')]);
+            $pid = (int) $request->query('person_id');
+            if ($isClient && !in_array($pid, $people->pluck('id')->map(fn($v) => (int) $v)->all(), true)) {
+                abort(403, 'You can only view activity for people on your shared projects.');
+            }
+            return redirect()->route('my.activity', ['user_id' => $pid]);
         }
-        $people = $this->activeOrgPeople($org);
-        return view('reports.activity', compact('user', 'org', 'people'));
+        return view('reports.activity', compact('user', 'org', 'people', 'isClient'));
     }
 
     public function daylight()
     {
-        [$user, $org] = $this->context();
+        [$user, $org, $isFullAccess, $isClient] = $this->context();
+        if ($isClient) {
+            abort(403, 'Team timezone directory is restricted to internal team members.');
+        }
         $members = OrganizationMember::with('user')
             ->where('organization_id', $org->id)
             ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))

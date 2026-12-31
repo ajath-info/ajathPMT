@@ -8,7 +8,13 @@
         <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#ece9e2]">
             <div>
                 <h1 class="text-[28px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em]">Reports</h1>
-                <p class="text-[14.5px] text-[#6d6a65] mt-0.5">All 10 Ajath Workspace reports across <strong>{{ $org->name ?? 'your workspace' }}</strong>.</p>
+                <p class="text-[14.5px] text-[#6d6a65] mt-0.5">
+                    @if(!empty($isClient))
+                        Reports across your shared projects in <strong>{{ $org->name ?? 'your workspace' }}</strong>.
+                    @else
+                        All 10 Ajath Workspace reports across <strong>{{ $org->name ?? 'your workspace' }}</strong>.
+                    @endif
+                </p>
             </div>
             <div class="flex items-center gap-2 text-[12.5px]">
                 <span class="px-2.5 py-1 rounded-full bg-[#f6f4f0] border border-[#e5e2dc] font-semibold">{{ $stats['active_projects'] }} active projects</span>
@@ -19,6 +25,7 @@
         </div>
 
         <div class="mt-7 grid grid-cols-1 md:grid-cols-2 gap-4">
+            @if(empty($isClient))
             <a href="{{ route('reports.lineup') }}" class="p-5 rounded-[10px] border border-[#e5e2dc] hover:border-[#1b6ac9] bg-[#fdfcfa] hover:bg-white transition-all group">
                 <div class="flex items-center justify-between">
                     <span class="text-[17px] font-extrabold text-[#1d2d35] group-hover:text-[#1b6ac9]">📅 The Lineup</span>
@@ -42,6 +49,7 @@
                 </div>
                 <p class="text-[13.5px] text-[#6d6a65] mt-1">All Hill-Chart-tracked to-do lists across your active projects in one view.</p>
             </a>
+            @endif
 
             <a href="{{ route('reports.upcoming') }}" class="p-5 rounded-[10px] border border-[#e5e2dc] hover:border-[#1b6ac9] bg-[#fdfcfa] hover:bg-white transition-all group">
                 <div class="flex items-center justify-between">
@@ -91,6 +99,7 @@
                 <p class="text-[13.5px] text-[#6d6a65] mt-1">Inspect a specific person&rsquo;s recent messages, comments, files, and completions.</p>
             </a>
 
+            @if(empty($isClient))
             <a href="{{ route('reports.daylight') }}" class="p-5 rounded-[10px] border border-[#e5e2dc] hover:border-[#1b6ac9] bg-[#fdfcfa] hover:bg-white transition-all group">
                 <div class="flex items-center justify-between">
                     <span class="text-[17px] font-extrabold text-[#1d2d35] group-hover:text-[#1b6ac9]">☀️ Daylight (Team Timezones)</span>
@@ -98,6 +107,7 @@
                 </div>
                 <p class="text-[13.5px] text-[#6d6a65] mt-1">See who is currently in working hours and each teammate&rsquo;s local timezone.</p>
             </a>
+            @endif
         </div>
     </div>
 </div>

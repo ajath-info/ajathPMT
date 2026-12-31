@@ -227,7 +227,7 @@
 
     <!-- Basecamp White Paper Sheet (Exact Match to media_1793268370293_23fa70f0.jpg) -->
     <div class="bg-white rounded-t-[10px] border border-[#e5e2dc] shadow-[0_1px_4px_rgba(0,0,0,0.04)] min-h-[calc(100vh-84px)] overflow-visible relative">
-        @if(!empty($discussion->is_client_visible))
+        @if(!empty($discussion->is_client_visible) && empty($isClient))
             <div class="hidden sm:flex items-center justify-center absolute top-3 -right-[25px] z-20 px-1 py-2.5 rounded-r-[6px] bg-[#f7d460] text-[#1d2d35] text-[11px] font-semibold tracking-tight shadow-xs select-none"
                  style="writing-mode: vertical-rl;">
                 <span>The client can see this.&nbsp;</span><button type="button" @click="editingMessage = true" class="underline font-bold cursor-pointer">Change</button>
@@ -264,9 +264,11 @@
                     </svg>
                     <span data-bookmark-label>Bookmark</span>
                 </button>
+                @if(empty($isClient) || (int) $discussion->author_id === (int) Auth::id())
                 <button type="button" @click="editingMessage = !editingMessage" class="text-[#1d2d35] hover:underline cursor-pointer" x-text="editingMessage ? 'Cancel edit' : 'Edit'">
                     Edit
                 </button>
+                @endif
                 <div class="relative inline-block">
                     <button type="button"
                             @click="moreMenuOpen = !moreMenuOpen"
@@ -282,10 +284,12 @@
                          x-cloak
                          @click.outside="moreMenuOpen = false"
                          class="absolute right-0 mt-1.5 w-[224px] bg-white rounded-[10px] border border-[#e5e2dc] shadow-[0_8px_28px_rgba(0,0,0,0.12)] py-2 z-50 text-[13.5px] text-[#1d2d35]">
+                        @if(empty($isClient))
                         <button type="button" @click="moreMenuOpen = false; showMsgToast('Spotlighted on project page')" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f6f4f0] flex items-center gap-2.5 cursor-pointer">
                             <span class="w-4 shrink-0"></span>
                             <span>Spotlight on project page</span>
                         </button>
+                        @endif
                         <button type="button" @click="moreMenuOpen = false; showMsgToast('Bubbled up to the top')" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f6f4f0] flex items-center gap-2.5 cursor-pointer">
                             <svg class="w-4 h-4 text-[#6d6a65] shrink-0 fill-current" viewBox="0 0 24 24">
                                 <circle cx="9" cy="14" r="4"/>
@@ -314,6 +318,7 @@
 
                         <div class="my-1.5 border-t border-[#ece9e2]"></div>
 
+                        @if(empty($isClient))
                         <button type="button" @click="moreMenuOpen = false; showMsgToast('Copied to clipboard')" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f6f4f0] flex items-center gap-2.5 cursor-pointer">
                             <span class="w-4 shrink-0"></span>
                             <span>Copy...</span>
@@ -322,6 +327,8 @@
                             <span class="w-4 shrink-0"></span>
                             <span>Move...</span>
                         </button>
+                        @endif
+                        @if(empty($isClient) || (int) $discussion->author_id === (int) Auth::id())
                         <button type="button" @click="moreMenuOpen = false; showMsgToast('Comments closed')" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f6f4f0] flex items-center gap-2.5 cursor-pointer">
                             <span class="w-4 shrink-0"></span>
                             <span>Close comments</span>
@@ -336,6 +343,7 @@
                             </svg>
                             <span>Put in the trash</span>
                         </button>
+                        @endif
                     </div>
                 </div>
             </div>

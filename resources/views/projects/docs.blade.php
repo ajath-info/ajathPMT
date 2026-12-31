@@ -1773,8 +1773,16 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                                             <rect x="9" y="43" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
                                             <rect x="9" y="52" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
                                         </svg>
-                                    @else
+                                    @elseif(stripos($doc->title, 'gem') !== false || stripos($doc->title, 'bid') !== false)
                                         <img src="/uploads/docs/thumb_gem_bidding.png" alt="{{ $doc->title }}" class="w-14 h-18 object-contain bg-white border border-[#ece9e2] shadow-2xs">
+                                    @else
+                                        <svg class="w-[46px] h-[58px]" viewBox="0 0 54 68" fill="none">
+                                            <path d="M0 4C0 1.79086 1.79086 0 4 0H38L54 16V64C54 66.2091 52.2091 68 50 68H4C1.79086 68 0 66.2091 0 64V4Z" fill="#dedbd6"/>
+                                            <path d="M38 0L54 16H42C39.7909 16 38 14.2091 38 12V0Z" fill="#c7c3bc"/>
+                                            <rect x="9" y="25" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
+                                            <rect x="9" y="34" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
+                                            <rect x="9" y="43" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
+                                        </svg>
                                     @endif
                                 </div>
                                 <h3 class="text-[14px] font-bold text-[#1d2d35] group-hover:text-[#1b6ac9] leading-snug line-clamp-2">{{ $doc->title }}</h3>
@@ -1889,8 +1897,16 @@ class="max-w-[920px] mx-auto pb-20 bc-docs-wrapper">
                                             <rect x="9" y="43" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
                                             <rect x="9" y="52" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
                                         </svg>
-                                    @else
+                                    @elseif(stripos($doc->title, 'gem') !== false || stripos($doc->title, 'bid') !== false)
                                         <img src="/uploads/docs/thumb_gem_bidding.png" alt="{{ $doc->title }}" class="w-[48px] h-[62px] object-contain bg-white border border-[#ece9e2] shadow-2xs">
+                                    @else
+                                        <svg class="w-[46px] h-[58px]" viewBox="0 0 54 68" fill="none">
+                                            <path d="M0 4C0 1.79086 1.79086 0 4 0H38L54 16V64C54 66.2091 52.2091 68 50 68H4C1.79086 68 0 66.2091 0 64V4Z" fill="#dedbd6"/>
+                                            <path d="M38 0L54 16H42C39.7909 16 38 14.2091 38 12V0Z" fill="#c7c3bc"/>
+                                            <rect x="9" y="25" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
+                                            <rect x="9" y="34" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
+                                            <rect x="9" y="43" width="36" height="2.6" rx="1.3" fill="#9a968e"/>
+                                        </svg>
                                     @endif
                                 </div>
                                 <div class="min-w-0 flex-1">

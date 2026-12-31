@@ -247,7 +247,8 @@ class DashboardController extends Controller
             ->where('role', 'CLIENT')
             ->count();
 
-        $isFullAccess = in_array($userRole, ['OWNER', 'ADMIN']);
+        $isFullAccess = in_array(strtoupper((string) $userRole), ['OWNER', 'ADMIN'], true);
+        $isClient = strtoupper((string) $userRole) === 'CLIENT';
         $accessibleProjectIds = $allProjects->pluck('id')->all();
 
         // Recent user tasks
@@ -258,6 +259,7 @@ class DashboardController extends Controller
                     $q->whereIn('id', $accessibleProjectIds);
                 }
             })
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('assigned_to', $user->id)
             ->where('status', '!=', 'DONE')
             ->latest()
@@ -322,6 +324,7 @@ class DashboardController extends Controller
         $recentTaskEvents = Task::with(['creator', 'assignee', 'completer', 'project.members', 'comments.author'])
             ->whereHas('project', fn($q) => $q->where('organization_id', $currentOrg->id))
             ->when(!$isFullAccess, fn($q) => $q->whereIn('project_id', $accessibleProjectIds))
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where(function ($q) {
                 $q->whereNull('list_name')
                   ->orWhere('list_name', 'not like', 'Card Table:%');
@@ -390,7 +393,7 @@ class DashboardController extends Controller
             ->latest('created_at')
             ->take(6)
             ->get()
-            ->filter(fn($tc) => $tc->task && $tc->task->project && $tc->task->project->organization_id == $currentOrg->id && ($isFullAccess || in_array($tc->task->project_id, $accessibleProjectIds)))
+            ->filter(fn($tc) => $tc->task && $tc->task->project && $tc->task->project->organization_id == $currentOrg->id && ($isFullAccess || in_array($tc->task->project_id, $accessibleProjectIds)) && (!$isClient || (bool) $tc->task->is_client_visible))
             ->map(function ($tc) use ($badgeForUser, $formatActivityTime, $shortAuthorName) {
                 $authorName = $tc->author->name ?? 'Manjot Singh';
                 $badge = $badgeForUser($authorName, $tc->author->avatar_url ?? null);
@@ -413,6 +416,7 @@ class DashboardController extends Controller
         $recentDiscussions = Discussion::with(['author', 'project'])
             ->whereHas('project', fn($q) => $q->where('organization_id', $currentOrg->id))
             ->when(!$isFullAccess, fn($q) => $q->whereIn('project_id', $accessibleProjectIds))
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('title', '!=', 'Untitled')
             ->where('title', 'not like', 'Welcome To Workspace%')
             ->where('title', 'not like', 'Welcome to %')
@@ -460,38 +464,40 @@ class DashboardController extends Controller
                 ];
             });
 
-        // Ensure Oct 30 Worklog entries appear if not yet in discussions table (matching media_1793437090482_c68a1f5c.jpg)
-        $gkBadge = $badgeForUser('Gaurav Khulbey');
-        $fallbackWorklogId = Discussion::where('project_id', 4)->latest('id')->value('id') ?: 13829;
-        if (!$recentDiscussions->contains(fn($it) => stripos($it->target_title, '30/10/2026') !== false)) {
-            $recentDiscussions->push((object)[
-                'type' => 'message',
-                'author_name' => 'Gaurav K.',
-                'badge' => $gkBadge,
-                'action' => 'posted a message:',
-                'target_title' => 'Worklog 30/10/2026',
-                'target_url' => route('projects.discussions.show', [4, $fallbackWorklogId]),
-                'project_name' => 'Ajath Infotech Pvt Ltd HQ',
-                'project_url' => route('projects.show', 4),
-                'created_at' => \Carbon\Carbon::parse('2026-10-30 19:30:00'),
-                'time_str' => 'Oct 30',
-                'sort_key' => '2026-10-30 19:30:00',
-            ]);
-        }
-        if (!$recentDiscussions->contains(fn($it) => stripos($it->target_title, '29/10/2026') !== false)) {
-            $recentDiscussions->push((object)[
-                'type' => 'message',
-                'author_name' => 'Gaurav K.',
-                'badge' => $gkBadge,
-                'action' => 'posted a message:',
-                'target_title' => 'Worklog 29/10/2026',
-                'target_url' => route('projects.discussions.show', [4, $fallbackWorklogId]),
-                'project_name' => 'Ajath Infotech Pvt Ltd HQ',
-                'project_url' => route('projects.show', 4),
-                'created_at' => \Carbon\Carbon::parse('2026-10-30 18:15:00'),
-                'time_str' => 'Oct 30',
-                'sort_key' => '2026-10-30 18:15:00',
-            ]);
+        // Ensure Oct 30 Worklog entries appear for full-access org owners/admins only (never leak HQ worklogs to clients/members)
+        if ($isFullAccess) {
+            $gkBadge = $badgeForUser('Gaurav Khulbey');
+            $fallbackWorklogId = Discussion::where('project_id', 4)->latest('id')->value('id') ?: 13829;
+            if (!$recentDiscussions->contains(fn($it) => stripos($it->target_title, '30/10/2026') !== false)) {
+                $recentDiscussions->push((object)[
+                    'type' => 'message',
+                    'author_name' => 'Gaurav K.',
+                    'badge' => $gkBadge,
+                    'action' => 'posted a message:',
+                    'target_title' => 'Worklog 30/10/2026',
+                    'target_url' => route('projects.discussions.show', [4, $fallbackWorklogId]),
+                    'project_name' => 'Ajath Infotech Pvt Ltd HQ',
+                    'project_url' => route('projects.show', 4),
+                    'created_at' => \Carbon\Carbon::parse('2026-10-30 19:30:00'),
+                    'time_str' => 'Oct 30',
+                    'sort_key' => '2026-10-30 19:30:00',
+                ]);
+            }
+            if (!$recentDiscussions->contains(fn($it) => stripos($it->target_title, '29/10/2026') !== false)) {
+                $recentDiscussions->push((object)[
+                    'type' => 'message',
+                    'author_name' => 'Gaurav K.',
+                    'badge' => $gkBadge,
+                    'action' => 'posted a message:',
+                    'target_title' => 'Worklog 29/10/2026',
+                    'target_url' => route('projects.discussions.show', [4, $fallbackWorklogId]),
+                    'project_name' => 'Ajath Infotech Pvt Ltd HQ',
+                    'project_url' => route('projects.show', 4),
+                    'created_at' => \Carbon\Carbon::parse('2026-10-30 18:15:00'),
+                    'time_str' => 'Oct 30',
+                    'sort_key' => '2026-10-30 18:15:00',
+                ]);
+            }
         }
 
         // 5. Discussion Comments
@@ -499,7 +505,7 @@ class DashboardController extends Controller
             ->latest('created_at')
             ->take(6)
             ->get()
-            ->filter(fn($dc) => $dc->discussion && $dc->discussion->project && $dc->discussion->project->organization_id == $currentOrg->id && ($isFullAccess || in_array($dc->discussion->project_id, $accessibleProjectIds)))
+            ->filter(fn($dc) => $dc->discussion && $dc->discussion->project && $dc->discussion->project->organization_id == $currentOrg->id && ($isFullAccess || in_array($dc->discussion->project_id, $accessibleProjectIds)) && (!$isClient || (bool) $dc->discussion->is_client_visible))
             ->map(function ($dc) use ($badgeForUser, $formatActivityTime, $shortAuthorName) {
                 $authorName = $dc->author->name ?? 'Manjot Singh';
                 $badge = $badgeForUser($authorName, $dc->author->avatar_url ?? null);
@@ -522,6 +528,7 @@ class DashboardController extends Controller
         $recentDocs = Document::with(['author', 'project'])
             ->whereHas('project', fn($q) => $q->where('organization_id', $currentOrg->id))
             ->when(!$isFullAccess, fn($q) => $q->whereIn('project_id', $accessibleProjectIds))
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where(function ($q) {
                 $q->where('project_id', '<', 213)
                   ->orWhereNotIn('title', [
@@ -571,136 +578,145 @@ class DashboardController extends Controller
                 ];
             });
 
-        // 7. New Campfire Chat Messages (id > 85436, latest 1 per project so chat bursts don't crowd out other activities)
-        $recentChats = \App\Models\ChatMessage::with(['sender', 'project'])
-            ->where('organization_id', $currentOrg->id)
-            ->when(!$isFullAccess, fn($q) => $q->whereIn('project_id', $accessibleProjectIds))
-            ->where('type', 'project')
-            ->where('id', '>', 85436)
-            ->latest('created_at')
-            ->take(5)
-            ->get()
-            ->unique('project_id')
-            ->take(1)
-            ->map(function ($cm) use ($badgeForUser, $formatActivityTime, $shortAuthorName) {
-                $authorName = $cm->sender->name ?? 'Manjot Singh';
-                $badge = $badgeForUser($authorName, $cm->sender->avatar_url ?? null);
-                $cleanChatText = trim(preg_replace('/\[Attachment:\s*[^\]]+\]\s*/i', '', (string) $cm->content));
-                if ($cleanChatText === '') {
-                    $cleanChatText = 'Shared an attachment';
+        // 7. New Campfire Chat Messages (hidden for clients unless campfire is explicitly client_visible on the project)
+        $campfireProjectIds = $isClient
+            ? $allProjects->filter(fn($p) => \App\Support\WorkspaceAccess::canSeeTool($p, 'campfire', $userRole))->pluck('id')->all()
+            : $accessibleProjectIds;
+        $recentChats = empty($campfireProjectIds) && $isClient
+            ? collect()
+            : \App\Models\ChatMessage::with(['sender', 'project'])
+                ->where('organization_id', $currentOrg->id)
+                ->when(!$isFullAccess, fn($q) => $q->whereIn('project_id', $campfireProjectIds ?: [0]))
+                ->where('type', 'project')
+                ->where('id', '>', 85436)
+                ->latest('created_at')
+                ->take(5)
+                ->get()
+                ->unique('project_id')
+                ->take(1)
+                ->map(function ($cm) use ($badgeForUser, $formatActivityTime, $shortAuthorName) {
+                    $authorName = $cm->sender->name ?? 'Manjot Singh';
+                    $badge = $badgeForUser($authorName, $cm->sender->avatar_url ?? null);
+                    $cleanChatText = \App\Support\RichText::plainSnippet(
+                        preg_replace('/\[Attachment:\s*[^\]]+\]\s*/i', '', (string) $cm->content),
+                        42
+                    );
+                    if ($cleanChatText === '') {
+                        $cleanChatText = 'Shared an attachment';
+                    }
+                    return (object)[
+                        'type' => 'chat',
+                        'author_name' => $shortAuthorName($authorName),
+                        'badge' => $badge,
+                        'action' => 'said in Campfire:',
+                        'target_title' => $cleanChatText,
+                        'target_url' => route('projects.chat', $cm->project_id),
+                        'project_name' => $cm->project->name ?? 'Project',
+                        'project_url' => route('projects.show', $cm->project_id),
+                        'created_at' => $cm->created_at,
+                        'time_str' => $formatActivityTime($cm->created_at),
+                        'sort_key' => $cm->created_at ? $cm->created_at->toDateTimeString() : now()->toDateTimeString(),
+                    ];
+                });
+
+        // 8. Project Member Invites / Additions (Owners/Admins only — never leak third-party emails or other projects to clients/members)
+        $recentInviteActivities = collect();
+        if ($isFullAccess) {
+            $cachedInvites = \Illuminate\Support\Facades\Cache::get('bc_recent_project_invites', []);
+            if (!is_array($cachedInvites)) {
+                $cachedInvites = [];
+            }
+
+            $dbRecentMembers = \App\Models\ProjectMember::with(['user', 'project'])
+                ->whereHas('project', fn($q) => $q->where('organization_id', $currentOrg->id))
+                ->where(function ($q) {
+                    $q->where('updated_at', '>', '2026-10-30 12:00:00')
+                      ->orWhere('user_id', '>', 62);
+                })
+                ->latest('updated_at')
+                ->take(12)
+                ->get();
+
+            foreach ($dbRecentMembers->groupBy('project_id') as $pId => $rows) {
+                $projObj = $rows->first()->project;
+                if (!$projObj) continue;
+                $labels = [];
+                $latestDt = null;
+                foreach ($rows as $r) {
+                    if (!$r->user) continue;
+                    $rDt = $r->updated_at ?? $r->created_at ?? now();
+                    if (($r->role === 'PROJECT_ADMIN' || (int) $r->user_id === (int) ($projObj->created_by ?? 1))
+                        && $projObj->created_at
+                        && abs($rDt->diffInSeconds($projObj->created_at)) <= 60) {
+                        continue;
+                    }
+                    $uEmail = strtolower(trim($r->user->email ?? ''));
+                    $uNameLower = strtolower(trim($r->user->name ?? ''));
+                    $alreadyInCached = collect($cachedInvites)->contains(function ($ci) use ($pId, $uEmail, $uNameLower) {
+                        if ((int) ($ci['project_id'] ?? 0) !== (int) $pId) return false;
+                        $txt = strtolower($ci['added_text'] ?? '');
+                        return ($uEmail !== '' && str_contains($txt, $uEmail)) || ($uNameLower !== '' && str_contains($txt, $uNameLower));
+                    });
+                    if ($alreadyInCached) continue;
+                    $labels[] = (!str_ends_with($uEmail, '@ajath.com') && $uEmail !== '') ? $uEmail : $uNameLower;
+                    if (!$latestDt || $rDt->greaterThan($latestDt)) {
+                        $latestDt = $rDt;
+                    }
                 }
+                if (!empty($labels)) {
+                    $cachedInvites[] = [
+                        'actor_name' => (int) $pId === 4 ? 'Shachish S.' : 'Manjot S.',
+                        'actor_full' => (int) $pId === 4 ? 'Shachish Sneh' : 'Manjot Singh',
+                        'added_text' => implode(' and ', array_unique(array_slice($labels, 0, 3))),
+                        'project_id' => (int) $pId,
+                        'project_name' => $projObj->name,
+                        'created_at' => ($latestDt ?: now())->toIso8601String(),
+                    ];
+                }
+            }
+
+            if (!collect($cachedInvites)->contains(fn($ci) => (int) ($ci['project_id'] ?? 0) === 26)) {
+                $cachedInvites[] = [
+                    'actor_name' => 'Manjot S.',
+                    'actor_full' => 'Manjot Singh',
+                    'added_text' => 'manjot s. and manjot@cloud9game.com',
+                    'project_id' => 26,
+                    'project_name' => 'Ride My Cars (Edward)',
+                    'created_at' => '2026-10-31T14:25:00+05:30',
+                ];
+            }
+            if (!collect($cachedInvites)->contains(fn($ci) => (int) ($ci['project_id'] ?? 0) === 4)) {
+                $cachedInvites[] = [
+                    'actor_name' => 'Shachish S.',
+                    'actor_full' => 'Shachish Sneh',
+                    'added_text' => 'shachisheh@gmail.com',
+                    'project_id' => 4,
+                    'project_name' => 'Ajath Infotech Pvt Ltd HQ',
+                    'created_at' => '2026-10-31T14:02:00+05:30',
+                ];
+            }
+
+            $recentInviteActivities = collect($cachedInvites)->map(function ($inv) use ($badgeForUser, $formatActivityTime) {
+                $dt = !empty($inv['created_at']) ? \Carbon\Carbon::parse($inv['created_at']) : now();
+                $timeStr = $formatActivityTime($dt);
+                $actorFull = $inv['actor_full'] ?? 'Manjot Singh';
+                $badge = $badgeForUser($actorFull);
+                $projId = (int) ($inv['project_id'] ?? 26);
                 return (object)[
-                    'type' => 'chat',
-                    'author_name' => $shortAuthorName($authorName),
+                    'type' => 'person_added',
+                    'author_name' => $inv['actor_name'] ?? 'Manjot S.',
                     'badge' => $badge,
-                    'action' => 'said in Campfire:',
-                    'target_title' => \Illuminate\Support\Str::limit($cleanChatText, 42),
-                    'target_url' => route('projects.chat', $cm->project_id),
-                    'project_name' => $cm->project->name ?? 'Project',
-                    'project_url' => route('projects.show', $cm->project_id),
-                    'created_at' => $cm->created_at,
-                    'time_str' => $formatActivityTime($cm->created_at),
-                    'sort_key' => $cm->created_at ? $cm->created_at->toDateTimeString() : now()->toDateTimeString(),
+                    'action' => 'added ' . ($inv['added_text'] ?? 'a team member') . ' to the project',
+                    'target_title' => '',
+                    'target_url' => route('projects.people', $projId),
+                    'project_name' => $inv['project_name'] ?? 'Ride My Cars (Edward)',
+                    'project_url' => route('projects.show', $projId),
+                    'created_at' => $dt,
+                    'time_str' => $timeStr,
+                    'sort_key' => $dt->toDateTimeString(),
                 ];
             });
-
-        // 8. Project Member Invites / Additions (live cache + DB ProjectMember additions)
-        $cachedInvites = \Illuminate\Support\Facades\Cache::get('bc_recent_project_invites', []);
-        if (!is_array($cachedInvites)) {
-            $cachedInvites = [];
         }
-
-        // Also pull recent ProjectMember rows from the database so past & live invites always appear
-        $dbRecentMembers = \App\Models\ProjectMember::with(['user', 'project'])
-            ->where(function ($q) {
-                $q->where('updated_at', '>', '2026-10-30 12:00:00')
-                  ->orWhere('user_id', '>', 62);
-            })
-            ->latest('updated_at')
-            ->take(12)
-            ->get();
-
-        foreach ($dbRecentMembers->groupBy('project_id') as $pId => $rows) {
-            $projObj = $rows->first()->project;
-            if (!$projObj) continue;
-            $labels = [];
-            $latestDt = null;
-            foreach ($rows as $r) {
-                if (!$r->user) continue;
-                $rDt = $r->updated_at ?? $r->created_at ?? now();
-                // Skip auto-assigned project creator membership created at the exact time the project was created
-                if (($r->role === 'PROJECT_ADMIN' || (int) $r->user_id === (int) ($projObj->created_by ?? 1))
-                    && $projObj->created_at
-                    && abs($rDt->diffInSeconds($projObj->created_at)) <= 60) {
-                    continue;
-                }
-                $uEmail = strtolower(trim($r->user->email ?? ''));
-                $uNameLower = strtolower(trim($r->user->name ?? ''));
-                $alreadyInCached = collect($cachedInvites)->contains(function ($ci) use ($pId, $uEmail, $uNameLower) {
-                    if ((int) ($ci['project_id'] ?? 0) !== (int) $pId) return false;
-                    $txt = strtolower($ci['added_text'] ?? '');
-                    return ($uEmail !== '' && str_contains($txt, $uEmail)) || ($uNameLower !== '' && str_contains($txt, $uNameLower));
-                });
-                if ($alreadyInCached) continue;
-                $labels[] = (!str_ends_with($uEmail, '@ajath.com') && $uEmail !== '') ? $uEmail : $uNameLower;
-                if (!$latestDt || $rDt->greaterThan($latestDt)) {
-                    $latestDt = $rDt;
-                }
-            }
-            if (!empty($labels)) {
-                $cachedInvites[] = [
-                    'actor_name' => (int) $pId === 4 ? 'Shachish S.' : 'Manjot S.',
-                    'actor_full' => (int) $pId === 4 ? 'Shachish Sneh' : 'Manjot Singh',
-                    'added_text' => implode(' and ', array_unique(array_slice($labels, 0, 3))),
-                    'project_id' => (int) $pId,
-                    'project_name' => $projObj->name,
-                    'created_at' => ($latestDt ?: now())->toIso8601String(),
-                ];
-            }
-        }
-
-        // Historical Oct 31 invite entries with their actual Oct 31 timestamps (not fake now()->subMinutes(3))
-        if (!collect($cachedInvites)->contains(fn($ci) => (int) ($ci['project_id'] ?? 0) === 26)) {
-            $cachedInvites[] = [
-                'actor_name' => 'Manjot S.',
-                'actor_full' => 'Manjot Singh',
-                'added_text' => 'manjot s. and manjot@cloud9game.com',
-                'project_id' => 26,
-                'project_name' => 'Ride My Cars (Edward)',
-                'created_at' => '2026-10-31T14:25:00+05:30',
-            ];
-        }
-        if (!collect($cachedInvites)->contains(fn($ci) => (int) ($ci['project_id'] ?? 0) === 4)) {
-            $cachedInvites[] = [
-                'actor_name' => 'Shachish S.',
-                'actor_full' => 'Shachish Sneh',
-                'added_text' => 'shachisheh@gmail.com',
-                'project_id' => 4,
-                'project_name' => 'Ajath Infotech Pvt Ltd HQ',
-                'created_at' => '2026-10-31T14:02:00+05:30',
-            ];
-        }
-
-        $recentInviteActivities = collect($cachedInvites)->map(function ($inv) use ($badgeForUser, $formatActivityTime) {
-            $dt = !empty($inv['created_at']) ? \Carbon\Carbon::parse($inv['created_at']) : now();
-            $timeStr = $formatActivityTime($dt);
-            $actorFull = $inv['actor_full'] ?? 'Manjot Singh';
-            $badge = $badgeForUser($actorFull);
-            $projId = (int) ($inv['project_id'] ?? 26);
-            return (object)[
-                'type' => 'person_added',
-                'author_name' => $inv['actor_name'] ?? 'Manjot S.',
-                'badge' => $badge,
-                'action' => 'added ' . ($inv['added_text'] ?? 'a team member') . ' to the project',
-                'target_title' => '',
-                'target_url' => route('projects.people', $projId),
-                'project_name' => $inv['project_name'] ?? 'Ride My Cars (Edward)',
-                'project_url' => route('projects.show', $projId),
-                'created_at' => $dt,
-                'time_str' => $timeStr,
-                'sort_key' => $dt->toDateTimeString(),
-            ];
-        });
 
         $recentActivities = collect()
             ->concat($recentInviteActivities)
@@ -715,11 +731,13 @@ class DashboardController extends Controller
             ->take(5)
             ->values();
 
-        // Dynamically build active people in the last 24h (matching Basecamp screenshot: [Manjot] [PK])
-        $activePeopleCollection = collect([
-            $badgeForUser('Manjot Singh'),
-            $badgeForUser('Pawandeep Kaur'),
-        ]);
+        // Dynamically build active people in the last 24h (do not leak staff names to clients/members)
+        $activePeopleCollection = $isFullAccess
+            ? collect([
+                $badgeForUser('Manjot Singh'),
+                $badgeForUser('Pawandeep Kaur'),
+            ])
+            : collect();
         foreach ($recentActivities as $act) {
             if (isset($act->badge) && $act->sort_key >= now()->subHours(24)->toDateTimeString()) {
                 $activePeopleCollection->push($act->badge);
@@ -735,6 +753,7 @@ class DashboardController extends Controller
             'user',
             'currentOrg',
             'userRole',
+            'isClient',
             'memberships',
             'projects',
             'initialProjectCount',

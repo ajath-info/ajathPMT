@@ -3,6 +3,21 @@
 @section('title', 'My Profile - ' . ($org->name ?? 'Ajath Infotech Pvt Ltd'))
 
 @section('content')
+@php
+    $profileRole = strtoupper((string) ($membership->role ?? ''));
+    $profileRoleBadge = match ($profileRole) {
+        'OWNER' => ['label' => 'Owner', 'bg' => 'bg-[#d870ad]'],
+        'ADMIN' => ['label' => 'Admin', 'bg' => 'bg-[#109888] text-white'],
+        'CLIENT' => ['label' => 'Client', 'bg' => 'bg-[#f9d976]'],
+        default => null,
+    };
+    $firstAccessibleProject = ($myProjects ?? collect())->first();
+    $profileAvatar = ($user->avatar_url && !str_contains($user->avatar_url, 'dicebear') && !str_contains($user->avatar_url, 'pravatar')) ? $user->avatar_url : null;
+    $pWords = preg_split('/\s+/', trim((string) $user->name));
+    $profileInitials = count($pWords) >= 2
+        ? strtoupper(substr($pWords[0], 0, 1) . substr(end($pWords), 0, 1))
+        : strtoupper(substr((string) ($user->name ?: 'U'), 0, 2));
+@endphp
 <div class="w-full px-4 pt-6 pb-20 font-sans text-[#1d2d35]"
      x-data="{
          editing: {{ request()->boolean('edit') ? 'true' : 'false' }},
@@ -14,23 +29,33 @@
     <!-- ========================================================================= -->
     <div x-show="!editing" class="flex justify-center pt-4">
         <div class="w-[306px] rounded-[10px] bg-[#c084fc] text-[#1d2d35] shadow-2xl px-5 pt-6 pb-5 text-center">
-            <!-- Avatar Circle + Owner Pill -->
+            <!-- Avatar Circle + Real Role Pill -->
             <div class="relative inline-flex flex-col items-center">
-                <img src="{{ ($user->avatar_url && !str_contains($user->avatar_url, 'dicebear')) ? $user->avatar_url : '/uploads/avatars/22369668.png' }}"
-                     alt="{{ $user->name }}"
-                     class="w-[104px] h-[104px] rounded-full object-cover shadow-md">
-                <span class="-mt-3 px-3 py-0.5 rounded-full text-[12px] font-bold leading-tight shadow-xs bg-[#d870ad] text-[#1d2d35]">
-                    Owner
-                </span>
+                @if($profileAvatar)
+                    <img src="{{ $profileAvatar }}"
+                         alt="{{ $user->name }}"
+                         class="w-[104px] h-[104px] rounded-full object-cover shadow-md">
+                @else
+                    <div class="w-[104px] h-[104px] rounded-full bg-[#1d4ed8] text-white flex items-center justify-center font-extrabold text-[34px] shadow-md select-none">
+                        {{ $profileInitials }}
+                    </div>
+                @endif
+                @if($profileRoleBadge)
+                    <span class="-mt-3 px-3 py-0.5 rounded-full text-[12px] font-bold leading-tight shadow-xs {{ $profileRoleBadge['bg'] }} {{ str_contains($profileRoleBadge['bg'], 'text-white') ? '' : 'text-[#1d2d35]' }}">
+                        {{ $profileRoleBadge['label'] }}
+                    </span>
+                @endif
             </div>
 
             <!-- Name, Job Title & Local Time -->
             <h3 class="text-[21px] font-bold tracking-[-0.02em] leading-tight mt-2.5 text-[#1d2d35]">
-                {{ $user->name ?? 'Manjot Singh' }}
+                {{ $user->name }}
             </h3>
-            <p class="text-[13.5px] font-bold leading-snug mt-0.5 text-[#1d2d35]">
-                {{ $user->job_title ?: 'Global VP & Partner at Ajath Infotech Pvt Ltd' }}
-            </p>
+            @if($user->job_title || ($membership && $membership->client_company))
+                <p class="text-[13.5px] font-bold leading-snug mt-0.5 text-[#1d2d35]">
+                    {{ $user->job_title ?: ($membership->client_company ?? '') }}
+                </p>
+            @endif
             <p class="text-[13px] font-normal mt-1 text-[#1d2d35]/85">
                 {{ now()->timezone('Asia/Kolkata')->format('g:i a') }} IST
             </p>
@@ -45,10 +70,12 @@
                    class="block w-full py-1.5 px-3 rounded-[6px] hover:bg-white/25 font-normal transition-colors">
                     My tasks
                 </a>
-                <a href="{{ route('projects.docs', 4) }}"
-                   class="block w-full py-1.5 px-3 rounded-[6px] hover:bg-white/25 font-normal transition-colors">
-                    My recently shared files
-                </a>
+                @if($firstAccessibleProject)
+                    <a href="{{ route('projects.docs', $firstAccessibleProject->id) }}"
+                       class="block w-full py-1.5 px-3 rounded-[6px] hover:bg-white/25 font-normal transition-colors">
+                        My recently shared files
+                    </a>
+                @endif
                 <div class="pt-2"></div>
                 <button type="button"
                         @click="editing = true"

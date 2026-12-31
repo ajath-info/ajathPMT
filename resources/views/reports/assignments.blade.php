@@ -20,7 +20,7 @@
                 <select name="person_id" onchange="this.form.submit()" class="px-3 py-2 rounded-[6px] border border-[#1b6ac9] bg-white text-[14px] min-w-[260px]">
                     <option value="">Choose a person...</option>
                     @foreach($people as $pp)
-                        <option value="{{ $pp->id }}" @selected($selectedPerson && $selectedPerson->id === $pp->id)>{{ $pp->name }} ({{ $pp->email }})</option>
+                        <option value="{{ $pp->id }}" @selected($selectedPerson && $selectedPerson->id === $pp->id)>{{ $pp->name }}{{ !empty($isClient) ? '' : ($pp->email ? ' (' . $pp->email . ')' : '') }}</option>
                     @endforeach
                 </select>
                 @if($selectedPerson)

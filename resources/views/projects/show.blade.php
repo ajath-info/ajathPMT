@@ -263,13 +263,13 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 @else
                     <a href="{{ route('projects.people', $project->id) }}"
                        class="inline-flex items-center rounded-full p-0.5 border-[1.5px] border-transparent hover:border-[#1b6ac9] transition-colors group"
-                       title="Set up who's on this project">
+                       title="{{ !empty($isClient) ? 'See who\'s on this project' : 'Set up who\'s on this project' }}">
                         <span class="w-[26px] h-[26px] rounded-full border border-[#d8d4cc] bg-white group-hover:bg-slate-50 flex items-center justify-center text-[#1d2d35] mr-1 transition-colors">
                             <i data-lucide="users" class="w-3.5 h-3.5 text-[#1d2d35] stroke-[2.2]"></i>
                         </span>
 
                         <span class="flex items-center -space-x-1">
-                            @if($project->id == 5)
+                            @if(empty($isClient) && $project->id == 5)
                                 <span class="relative w-[26px] h-[26px] rounded-full border border-white overflow-hidden inline-flex flex-shrink-0">
                                     <img src="/uploads/avatars/22369668.png" alt="Manjot Singh" class="w-full h-full object-cover">
                                     <span x-show="oooActive" class="absolute bottom-0 inset-x-0 h-[38%] bg-[#facc15] flex items-center justify-center">
@@ -277,7 +277,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                                     </span>
                                 </span>
                                 <img src="/uploads/avatars/25036340.png" alt="Shachish Sneh" class="w-[26px] h-[26px] rounded-full border border-white object-cover">
-                            @elseif($project->id == 4)
+                            @elseif(empty($isClient) && $project->id == 4)
                                 <span class="w-[26px] h-[26px] rounded-full bg-[#10b981] border border-white text-white font-bold text-[10px] flex items-center justify-center select-none">AI</span>
                                 <span class="w-[26px] h-[26px] rounded-full bg-[#d946ef] border border-white text-white font-bold text-[10px] flex items-center justify-center select-none">GK</span>
                                 <img src="/uploads/avatars/47630095.png" alt="Harshvardhan Singh" class="w-[26px] h-[26px] rounded-full border border-white object-cover">
@@ -291,7 +291,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                                     </span>
                                 </span>
                                 <span class="w-[26px] h-[26px] rounded-full bg-[#9333ea] border border-white text-white font-bold text-[10px] flex items-center justify-center select-none">SN</span>
-                            @elseif($project->id == 26)
+                            @elseif(empty($isClient) && $project->id == 26)
                                 <img src="/uploads/avatars/52829137.png" alt="Edward" class="w-[26px] h-[26px] rounded-full border border-white object-cover">
                                 <img src="/uploads/avatars/53122994.png" alt="Gaurav Khulbey" class="w-[26px] h-[26px] rounded-full border border-white object-cover">
                                 <span class="relative w-[26px] h-[26px] rounded-full border border-white overflow-hidden inline-flex flex-shrink-0">
@@ -334,6 +334,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                     </a>
                 @endif
 
+                @if(empty($isClient))
                 <!-- "Move the needle" Progress Gauge (Exact 1:1 Match to media_1793292992853_0dcf6574.jpg) -->
                 <a href="{{ route('projects.gauge', $project->id) }}"
                    x-show="indicateProgress"
@@ -355,9 +356,11 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                     </svg>
                     <span class="text-[10.5px] text-[#8c8881] group-hover:text-[#1d2d35] leading-none mt-0.5 whitespace-nowrap">Move the needle</span>
                 </a>
+                @endif
             </div>
 
-                <!-- Right: Notifications on Popover & ••• Menu -->
+                <!-- Right: Notifications on Popover & ••• Menu (hidden for clients to match Basecamp) -->
+            @if(empty($isClient))
             <div class="flex items-center gap-1.5 sm:gap-2 text-[#1d2d35] relative shrink-0 ml-auto" @click.outside="projectMenuOpen = false; notifyMenuOpen = false">
                 @if($canViewBilling)
                 <!-- Quick Project Invoices & Billing Button -->
@@ -486,6 +489,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                     </a>
                 </div>
             </div>
+            @endif
         </div>
 
         <!-- Inline Basecamp Project Details Editor (Toggled by clicking Project Title / Description / •••) -->
@@ -1033,7 +1037,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 {{ $project->client_subtitle ?: 'NDC Homes' }}
             </div>
             @endif
-            <h1 @click="openDetailsEditor()" class="text-[28px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em] leading-[1.15] flex items-center gap-2 cursor-pointer hover:underline">
+            <h1 @if(empty($isClient)) @click="openDetailsEditor()" @endif class="text-[28px] sm:text-[32px] font-extrabold text-[#1d2d35] tracking-[-0.025em] leading-[1.15] flex items-center gap-2 {{ empty($isClient) ? 'cursor-pointer hover:underline' : '' }}">
                 <span>{{ $project->name }}</span>
                 @if(($project->is_pinned || $project->id == 5) && $project->id != 26)
                 <span class="text-[#f5b642] fill-[#f5b642] flex-shrink-0" title="Pinned project">
@@ -1045,7 +1049,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             </h1>
 
             @if(($project->description || $project->client_subtitle || $project->id == 4) && $project->id != 5)
-            <p @click="openDetailsEditor()" class="text-[15.5px] font-normal text-[#1d2d35] mt-1 leading-snug cursor-pointer whitespace-pre-line">
+            <p @if(empty($isClient)) @click="openDetailsEditor()" @endif class="text-[15.5px] font-normal text-[#1d2d35] mt-1 leading-snug {{ empty($isClient) ? 'cursor-pointer' : '' }} whitespace-pre-line">
                 {{ $project->description ?: ($project->client_subtitle ?: 'Company-wide announcements and stuff everyone needs to know.') }}
             </p>
             @endif
@@ -1259,6 +1263,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             </div>
 
             <!-- 2. Automatic Check-ins -->
+            @if(empty($isClient) || !empty($toolsConfig['checkins']['enabled']))
             <div data-tool-id="checkins" class="bc-tool-card flex flex-col group cursor-grab active:cursor-grabbing select-none">
                 <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
                     <a href="{{ route('projects.checkins', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
@@ -1298,8 +1303,10 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                     </span>
                 </a>
             </div>
+            @endif
 
             <!-- 3. Campfire -->
+            @if(empty($isClient) || !empty($toolsConfig['campfire']['enabled']))
             <div data-tool-id="campfire" class="bc-tool-card flex flex-col group cursor-grab active:cursor-grabbing select-none">
                 <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
                     <a href="{{ route('projects.chat', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
@@ -1479,6 +1486,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                     </a>
                 @endif
             </div>
+            @endif
 
             <!-- 4. To-dos -->
             <div data-tool-id="todos" class="bc-tool-card flex flex-col group cursor-grab active:cursor-grabbing select-none">
@@ -1922,7 +1930,8 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 </a>
             </div>
 
-            <!-- Inline Dashed [ + ] / ADD A TOOL Card next to Card Table (Matches media_1793346464790_eb5055ca.jpg 1:1) -->
+            <!-- Inline Dashed [ + ] / ADD A TOOL Card next to Card Table (hidden for clients) -->
+            @if(empty($isClient))
             <div id="project-tools-add-slot" class="flex flex-col pt-[30px] relative" x-data="{ toolOpen: false }">
                 <button type="button"
                         x-show="!toolOpen"
@@ -2002,6 +2011,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                     </div>
                 </div>
             </div>
+            @endif
             @else
             @php
                 $cardTableEnabled = !empty($toolsConfig['card_table']['enabled']) || (($cardTableCounts['total'] ?? 0) > 0);
@@ -2062,8 +2072,8 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                 </a>
             </div>
 
-            <!-- Email Forwards Card (if enabled or has forwards) -->
-            @if(!empty($toolsConfig['email_forwards']['enabled']) || (isset($emailForwards) && $emailForwards->isNotEmpty()))
+            <!-- Email Forwards Card (if enabled or has forwards; never shown to clients) -->
+            @if(empty($isClient) && (!empty($toolsConfig['email_forwards']['enabled']) || (isset($emailForwards) && $emailForwards->isNotEmpty())))
             <div data-tool-id="email_forwards" class="bc-tool-card flex flex-col group select-none">
                 <div class="flex items-center justify-between mb-1.5 min-h-[24px]">
                     <a href="{{ route('projects.email-forwards', $project->id) }}" class="bc-tool-card-title text-[17px] font-bold text-[#a62c21] hover:underline tracking-[-0.015em]">
@@ -2114,7 +2124,8 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             </div>
             @endforeach
 
-            <!-- Inline Dashed [ + ] / ADD A TOOL Card (Persists to DB + Supports Email Forwards & External Links/Doors) -->
+            <!-- Inline Dashed [ + ] / ADD A TOOL Card (hidden for clients) -->
+            @if(empty($isClient))
             <div id="project-tools-add-slot" class="flex flex-col pt-[30px] relative" x-data="{
                 toolOpen: false,
                 doorModal: false,
@@ -2243,6 +2254,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
                     </div>
                 </div>
             </div>
+            @endif
             @endif
 
         </div>
@@ -2435,6 +2447,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
 
     </div>
 
+    @if(empty($isClient))
     <!-- Basecamp "Move the Needle — Progress & Status Gauge" Video & Explainer Modal -->
     <div x-show="gaugeHelpModal"
          x-cloak
@@ -2480,6 +2493,7 @@ window.bcProjectShowState = function (projectId, showUrl, activityFilter) {
             </div>
         </div>
     </div>
+    @endif
 
 </div>
 

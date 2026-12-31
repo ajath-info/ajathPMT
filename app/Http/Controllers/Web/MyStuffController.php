@@ -112,11 +112,14 @@ class MyStuffController extends Controller
     public function drafts(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id');
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $role = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($role);
+        $accessibleProjectIds = \App\Support\WorkspaceAccess::accessibleProjectIds($orgId, $user, true);
 
-        // Retrieve drafts from session or initialize with realistic sample drafts
+        // Retrieve drafts from session (do not inject internal HQ sample drafts for clients)
         $draftsKey = 'user_drafts_' . $user->id;
-        $drafts = session($draftsKey, [
+        $defaultDrafts = $isClient ? [] : [
             [
                 'id' => 1,
                 'title' => 'Q4 Mobile Architecture Roadmap & Sprint Planning',
@@ -144,9 +147,10 @@ class MyStuffController extends Controller
                 'content' => 'Key improvements include instant OTP verification and live GPS driver rerouting.',
                 'updated_at' => now()->subDays(2)->format('M d, Y h:i A'),
             ],
-        ]);
+        ];
+        $drafts = session($draftsKey, $defaultDrafts);
 
-        $projects = Project::where('organization_id', $orgId)->orderBy('name')->get();
+        $projects = Project::whereIn('id', $accessibleProjectIds ?: [0])->orderBy('name')->get();
 
         return view('my.drafts', compact('user', 'drafts', 'projects'));
     }
@@ -188,28 +192,41 @@ class MyStuffController extends Controller
     public function boosts(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id', 1);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $isClient = \App\Support\WorkspaceAccess::isClient($user, $orgId);
+        $accessibleProjectIds = \App\Support\WorkspaceAccess::accessibleProjectIds($orgId, $user, true);
 
         $dbBoosts = Boost::with('user')
+            ->where('organization_id', $orgId)
+            ->when($isClient, function ($q) use ($accessibleProjectIds, $user) {
+                $q->where(function ($sub) use ($accessibleProjectIds, $user) {
+                    $sub->where('user_id', $user->id)
+                        ->orWhereIn('project_id', $accessibleProjectIds ?: [0]);
+                });
+            })
             ->latest('created_at')
             ->take(40)
             ->get();
 
-        $dailyScrumDisc = Discussion::where('title', 'like', '%Daily Scrum%21/1/2026%')->first()
-            ?? Discussion::where('project_id', 5)->where('title', 'like', '%Daily Scrum%')->latest()->first();
-        $finalBuildDisc = Discussion::where('title', 'like', '%Final Build%')->first();
+        $dailyScrumUrl = '#';
+        $finalBuildUrl = '#';
+        if (!$isClient) {
+            $dailyScrumDisc = Discussion::where('title', 'like', '%Daily Scrum%21/1/2026%')->first()
+                ?? Discussion::where('project_id', 5)->where('title', 'like', '%Daily Scrum%')->latest()->first();
+            $finalBuildDisc = Discussion::where('title', 'like', '%Final Build%')->first();
 
-        $dailyScrumUrl = $dailyScrumDisc
-            ? route('projects.discussions.show', [$dailyScrumDisc->project_id, $dailyScrumDisc->id])
-            : route('projects.discussions', 5);
-        $finalBuildUrl = $finalBuildDisc
-            ? route('projects.discussions.show', [$finalBuildDisc->project_id, $finalBuildDisc->id])
-            : route('projects.discussions', 4);
+            $dailyScrumUrl = $dailyScrumDisc
+                ? route('projects.discussions.show', [$dailyScrumDisc->project_id, $dailyScrumDisc->id])
+                : route('projects.discussions', 5);
+            $finalBuildUrl = $finalBuildDisc
+                ? route('projects.discussions.show', [$finalBuildDisc->project_id, $finalBuildDisc->id])
+                : route('projects.discussions', 4);
+        }
 
-        $teamMembers = User::whereHas('organizationMembers', fn($q) => $q->where('organization_id', $orgId))
-            ->where('id', '!=', $user->id)
+        $visibleUserIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, false);
+        $teamMembers = User::whereIn('id', $visibleUserIds ?: [0])
             ->orderBy('name')
-            ->get();
+            ->get($isClient ? ['id', 'name', 'avatar_url', 'job_title'] : ['*']);
 
         return view('my.boosts', compact('user', 'dbBoosts', 'dailyScrumUrl', 'finalBuildUrl', 'teamMembers'));
     }
@@ -479,35 +496,47 @@ class MyStuffController extends Controller
     public function activity(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id', 1);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
 
         $activityFilter = $request->input('filter');
         $filterUserId = $request->query('user_id') ?: $request->query('person_id');
         $filterProjectId = $request->query('project_id');
         $viewStyle = $request->query('view', 'timeline') === 'wrapup' ? 'wrapup' : 'timeline';
-        $targetUser = $request->query('user_id') ? User::find($request->query('user_id')) : null;
         $dailySummaryEnabled = (bool) session('user_pref_daily_summary_' . $user->id, false);
 
-        $membership = OrganizationMember::where('organization_id', $orgId ?: 1)
-            ->where('user_id', $user->id)
-            ->first();
-        $isFullAccess = $membership && in_array($membership->role, ['OWNER', 'ADMIN']);
+        $orgRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        $isFullAccess = \App\Support\WorkspaceAccess::isFullAccessRole($orgRole);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($orgRole);
+        $accessibleProjectIds = \App\Support\WorkspaceAccess::accessibleProjectIds($orgId, $user, true);
+        $visibleUserIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, true);
+
+        if ($filterProjectId && !$isFullAccess && !in_array((int) $filterProjectId, $accessibleProjectIds, true)) {
+            abort(403, 'You do not have access to this project activity.');
+        }
+
+        if ($filterUserId && $isClient && !in_array((int) $filterUserId, $visibleUserIds, true)) {
+            $filterUserId = -1;
+            $targetUser = null;
+        } else {
+            $targetUser = $request->query('user_id') ? User::find($request->query('user_id')) : null;
+        }
 
         $activityQuery = Discussion::with(['project', 'author'])
-            ->whereHas('project', function ($q) use ($orgId, $isFullAccess, $user) {
+            ->whereHas('project', function ($q) use ($orgId, $isFullAccess, $accessibleProjectIds) {
                 $q->where('organization_id', $orgId);
                 if (!$isFullAccess) {
-                    $q->whereHas('members', fn($sq) => $sq->where('user_id', $user->id));
+                    $q->whereIn('id', $accessibleProjectIds ?: [0]);
                 }
             })
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('title', '!=', 'Untitled')
             ->where('title', 'not like', 'Welcome To Workspace%')
             ->where('title', 'not like', 'Welcome to %')
             ->whereNotNull('title')
             ->latest('created_at');
 
-        if ($filterUserId && Discussion::where('author_id', $filterUserId)->exists()) {
-            $activityQuery->where('author_id', $filterUserId);
+        if ($filterUserId !== null && $filterUserId !== '') {
+            $activityQuery->where('author_id', (int) $filterUserId);
         }
         if ($filterProjectId) {
             $activityQuery->where('project_id', (int) $filterProjectId);
@@ -528,8 +557,9 @@ class MyStuffController extends Controller
 
         $paginatedActivities = $activityQuery->paginate(12)->withQueryString();
 
-        $hqDocsUrl = route('projects.docs', 4);
-        $tenderDocsUrl = route('projects.docs', 29);
+        $fallbackDocsUrl = $isClient ? ($accessibleProjectIds ? route('projects.docs', $accessibleProjectIds[0]) : '#') : route('projects.docs', 4);
+        $hqDocsUrl = $fallbackDocsUrl;
+        $tenderDocsUrl = $isClient ? $fallbackDocsUrl : route('projects.docs', 29);
         $badgeForUser = function ($name) use ($hqDocsUrl, $tenderDocsUrl) {
             $name = trim($name);
             if (stripos($name, 'Gaurav') !== false) return (object)['id' => 28, 'slug' => \App\Support\Slugger::userSlug(28), 'firstName' => 'Gaurav', 'name' => 'Gaurav Khulbey', 'initials' => 'GK', 'bg' => 'bg-[#9333ea]', 'roleBadge' => '', 'jobTitle' => 'Cybersecurity Expert at Ajath Infotech Pvt Ltd', 'avatar' => null, 'docsUrl' => $hqDocsUrl];
@@ -578,7 +608,7 @@ class MyStuffController extends Controller
             ];
         });
 
-        if ($paginatedActivities->currentPage() == 1 && ($filterUserId == 60 || ($targetUser && stripos($targetUser->name, 'Shachish') !== false))) {
+        if ($isFullAccess && $paginatedActivities->currentPage() == 1 && ($filterUserId == 60 || ($targetUser && stripos($targetUser->name, 'Shachish') !== false))) {
             $shachishBadge = $badgeForUser('Shachish Sneh');
             $pgTaskId = Task::where('project_id', 26)->where('title', 'like', '%Payment Gateway%')->value('id') ?: 480;
             $smsTaskId = Task::where('project_id', 26)->where('title', 'like', '%SMS Gateway%')->value('id') ?: 483;
@@ -668,12 +698,13 @@ class MyStuffController extends Controller
                 });
 
             $newTaskItems = Task::with(['creator', 'assignee', 'completer', 'project.members', 'comments.author'])
-                ->whereHas('project', function ($q) use ($orgId, $isFullAccess, $user) {
+                ->whereHas('project', function ($q) use ($orgId, $isFullAccess, $accessibleProjectIds) {
                     $q->where('organization_id', $orgId);
                     if (!$isFullAccess) {
-                        $q->whereHas('members', fn($sq) => $sq->where('user_id', $user->id));
+                        $q->whereIn('id', $accessibleProjectIds ?: [0]);
                     }
                 })
+                ->when($isClient, fn($q) => $q->where('is_client_visible', true))
                 ->where(function ($q) {
                     $q->whereNull('list_name')
                       ->orWhere('list_name', 'not like', 'Card Table:%');
@@ -732,31 +763,34 @@ class MyStuffController extends Controller
                     ];
                 });
 
-            $cachedInvites = \Illuminate\Support\Facades\Cache::get('bc_recent_project_invites', []);
-            if (!is_array($cachedInvites)) {
-                $cachedInvites = [];
+            $newInviteItems = collect();
+            if ($isFullAccess) {
+                $cachedInvites = \Illuminate\Support\Facades\Cache::get('bc_recent_project_invites', []);
+                if (!is_array($cachedInvites)) {
+                    $cachedInvites = [];
+                }
+                $newInviteItems = collect($cachedInvites)->map(function ($inv, $idx) use ($badgeForUser) {
+                    $dt = !empty($inv['created_at']) ? \Carbon\Carbon::parse($inv['created_at']) : now();
+                    $pId = (int) ($inv['project_id'] ?? 26);
+                    return (object)[
+                        'id' => 'inv_' . $idx,
+                        'icon_type' => 'person_added',
+                        'author_name' => $inv['actor_name'] ?? 'Manjot S.',
+                        'badge' => $badgeForUser($inv['actor_full'] ?? 'Manjot Singh'),
+                        'action' => 'added ' . ($inv['added_text'] ?? 'a team member') . ' to the project',
+                        'title' => '',
+                        'project_id' => $pId,
+                        'project_name' => $inv['project_name'] ?? 'Ride My Cars (Edward)',
+                        'project_url' => route('projects.show', $pId),
+                        'url' => route('projects.people', $pId),
+                        'snippet' => '',
+                        'created_at' => $dt,
+                        'time_str' => strtolower($dt->format('g:ia')),
+                        'date_key' => $dt->format('Y-m-d'),
+                        'sort_key' => $dt->toDateTimeString(),
+                    ];
+                });
             }
-            $newInviteItems = collect($cachedInvites)->map(function ($inv, $idx) use ($badgeForUser) {
-                $dt = !empty($inv['created_at']) ? \Carbon\Carbon::parse($inv['created_at']) : now();
-                $pId = (int) ($inv['project_id'] ?? 26);
-                return (object)[
-                    'id' => 'inv_' . $idx,
-                    'icon_type' => 'person_added',
-                    'author_name' => $inv['actor_name'] ?? 'Manjot S.',
-                    'badge' => $badgeForUser($inv['actor_full'] ?? 'Manjot Singh'),
-                    'action' => 'added ' . ($inv['added_text'] ?? 'a team member') . ' to the project',
-                    'title' => '',
-                    'project_id' => $pId,
-                    'project_name' => $inv['project_name'] ?? 'Ride My Cars (Edward)',
-                    'project_url' => route('projects.show', $pId),
-                    'url' => route('projects.people', $pId),
-                    'snippet' => '',
-                    'created_at' => $dt,
-                    'time_str' => strtolower($dt->format('g:ia')),
-                    'date_key' => $dt->format('Y-m-d'),
-                    'sort_key' => $dt->toDateTimeString(),
-                ];
-            });
 
             $timelineItems = $newInviteItems
                 ->concat($newProjectItems)
@@ -811,16 +845,11 @@ class MyStuffController extends Controller
             }
         }
 
-        $allProjects = Project::where('organization_id', $orgId)
+        $allProjects = Project::whereIn('id', $accessibleProjectIds ?: [0])
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $allPeople = User::whereHas('organizationMembers', function ($q) use ($orgId) {
-                $q->where('organization_id', $orgId)
-                  ->where(function ($sub) {
-                      $sub->whereNull('is_active')->orWhere('is_active', true);
-                  });
-            })
+        $allPeople = User::whereIn('id', $visibleUserIds ?: [0])
             ->orderBy('name')
             ->get(['id', 'name']);
 
@@ -828,7 +857,8 @@ class MyStuffController extends Controller
         $myRawItems = collect();
         $myDiscussions = Discussion::with('project')
             ->where('author_id', $user->id)
-            ->whereHas('project', fn($q) => $q->where('organization_id', $orgId))
+            ->whereIn('project_id', $accessibleProjectIds ?: [0])
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->latest('created_at')
             ->take(20)
             ->get();
@@ -850,7 +880,7 @@ class MyStuffController extends Controller
 
         $myComments = DiscussionComment::with(['discussion.project'])
             ->where('author_id', $user->id)
-            ->whereHas('discussion.project', fn($q) => $q->where('organization_id', $orgId))
+            ->whereHas('discussion', fn($q) => $q->whereIn('project_id', $accessibleProjectIds ?: [0])->when($isClient, fn($sq) => $sq->where('is_client_visible', true)))
             ->latest('created_at')
             ->take(20)
             ->get();
@@ -893,7 +923,8 @@ class MyStuffController extends Controller
         }
 
         $myTasksTouched = Task::with('project')
-            ->whereHas('project', fn($q) => $q->where('organization_id', $orgId))
+            ->whereIn('project_id', $accessibleProjectIds ?: [0])
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where(fn($q) => $q->where('created_by', $user->id)->orWhere('completed_by', $user->id))
             ->latest('updated_at')
             ->take(15)
@@ -993,27 +1024,21 @@ class MyStuffController extends Controller
     public function pings(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id', 1);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $isClient = \App\Support\WorkspaceAccess::isClient($user, $orgId);
+        $visibleUserIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, false);
         $search = trim($request->query('q', ''));
 
-        $peopleQuery = User::where('id', '!=', $user->id)
-            ->whereHas('organizationMembers', function ($q) use ($orgId) {
-                $q->where('organization_id', $orgId)
-                  ->where(function ($sub) {
-                      $sub->whereNull('is_active')->orWhere('is_active', true);
-                  });
-            })
-            ->orderBy('name');
+        $peopleQuery = User::whereIn('id', $visibleUserIds ?: [0])->orderBy('name');
         if ($search !== '') {
-            $peopleQuery->where(function ($q) use ($search) {
-                $q->where('name', 'LIKE', '%' . $search . '%')
-                  ->orWhere('email', 'LIKE', '%' . $search . '%');
+            $peopleQuery->where(function ($q) use ($search, $isClient) {
+                $q->where('name', 'LIKE', '%' . $search . '%');
+                if (!$isClient) {
+                    $q->orWhere('email', 'LIKE', '%' . $search . '%');
+                }
             });
         }
-        $people = $peopleQuery->get();
-        if ($people->isEmpty() && $search === '') {
-            $people = User::where('id', '!=', $user->id)->orderBy('name')->get();
-        }
+        $people = $peopleQuery->get($isClient ? ['id', 'name', 'slug', 'avatar_url', 'job_title'] : ['*']);
 
         // Group direct ping messages into 1 conversation thread per partner ordered strictly by latest message created_at DESC
         $groupedThreads = [];
@@ -1116,10 +1141,18 @@ class MyStuffController extends Controller
     public function showPing(Request $request, $userId)
     {
         $user = Auth::user();
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $isClient = \App\Support\WorkspaceAccess::isClient($user, $orgId);
         $targetUser = User::findOrFail($userId);
+        if (!\App\Support\WorkspaceAccess::canInteractWithUser($orgId, $user, (int) $targetUser->id)) {
+            abort(403, 'You can only ping people on your shared projects.');
+        }
         $search = trim($request->query('q', ''));
 
-        $people = User::where('id', '!=', $user->id)->orderBy('name')->get();
+        $visibleUserIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, false);
+        $people = User::whereIn('id', $visibleUserIds ?: [0])
+            ->orderBy('name')
+            ->get($isClient ? ['id', 'name', 'slug', 'avatar_url', 'job_title'] : ['*']);
 
         $messages = ChatMessage::with(['sender', 'recipient'])
             ->where('type', 'direct')
@@ -1230,7 +1263,11 @@ class MyStuffController extends Controller
     public function pingThreadJson(Request $request, $userId)
     {
         $user = Auth::user();
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
         $targetUser = User::findOrFail($userId);
+        if (!\App\Support\WorkspaceAccess::canInteractWithUser($orgId, $user, (int) $targetUser->id)) {
+            abort(403, 'You can only ping people on your shared projects.');
+        }
 
         $messages = ChatMessage::with(['sender', 'recipient'])
             ->where('type', 'direct')
@@ -1315,7 +1352,11 @@ class MyStuffController extends Controller
     public function sendPing(Request $request, $userId)
     {
         $user = Auth::user();
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
         $targetUser = User::findOrFail($userId);
+        if (!\App\Support\WorkspaceAccess::canInteractWithUser($orgId, $user, (int) $targetUser->id)) {
+            abort(403, 'You can only ping people on your shared projects.');
+        }
 
         $validated = $request->validate([
             'content' => 'required|string|max:2000',

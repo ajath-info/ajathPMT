@@ -61,9 +61,13 @@
                                     <a href="{{ route('projects.show', $proj->id) }}" class="text-[14px] font-bold text-[#1d2d35] hover:text-[#1b6ac9] truncate block">{{ $proj->name }}</a>
                                     <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-[#6d6a65] mt-0.5">
                                         <span>{{ $proj->completed_tasks_count }}/{{ $proj->tasks_count }} tasks ({{ $pctDone }}%)</span>
+                                        @if(empty($isClient))
                                         <button type="button" @click="editing = !editing" class="text-[#1b6ac9] hover:underline cursor-pointer whitespace-nowrap">
                                             {{ $hasBar ? ($s->format('M j') . ' – ' . $e->format('M j')) : '+ Set dates' }}
                                         </button>
+                                        @elseif($hasBar)
+                                            <span>{{ $s->format('M j') }} – {{ $e->format('M j') }}</span>
+                                        @endif
                                     </div>
                                 </div>
                                 <div class="sm:col-span-8 relative h-8 bg-[#f7f5f0] rounded-[6px] overflow-hidden border border-[#ece9e2]">
@@ -79,6 +83,7 @@
                                     @endif
                                 </div>
                             </div>
+                            @if(empty($isClient))
                             <form x-show="editing" x-cloak action="{{ route('reports.lineup.update', $proj->id) }}" method="POST" class="mt-2.5 flex flex-wrap items-center gap-2 text-[12.5px] bg-[#fbfaf8] p-2.5 rounded border border-[#e5e2dc]">
                                 @csrf
                                 <label class="font-semibold">Start:</label>
@@ -88,6 +93,7 @@
                                 <button type="submit" class="px-3 py-1 rounded bg-[#199849] text-white font-semibold cursor-pointer">Save</button>
                                 <button type="button" @click="editing = false" class="px-2 py-1 text-[#6d6a65] cursor-pointer">Cancel</button>
                             </form>
+                            @endif
                         </div>
                     @empty
                         <p class="p-8 text-center text-[#6d6a65]">No active projects.</p>

@@ -49,7 +49,11 @@ class PeopleController extends Controller
             ->where('user_id', $user->id)
             ->firstOrFail();
 
-        $userRole = $currentMembership->role;
+        $userRole = \App\Support\WorkspaceAccess::requireNotClient(
+            $user,
+            $org->id,
+            'Clients cannot access the company people directory.'
+        );
 
         $allMembers = OrganizationMember::with(['user.projects' => function ($q) use ($org) {
             $q->where('organization_id', $org->id);
@@ -73,6 +77,7 @@ class PeopleController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        \App\Support\WorkspaceAccess::requireOrgAdmin($user, $org->id, 'Only Owners and Admins can enroll people.');
         $initialStep = 1;
         $initialInviteType = 'employee';
         return view('people.enroll', compact('org', 'user', 'initialStep', 'initialInviteType'));
@@ -83,6 +88,7 @@ class PeopleController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        \App\Support\WorkspaceAccess::requireOrgAdmin($user, $org->id, 'Only Owners and Admins can enroll people.');
         $initialStep = 2;
         $initialInviteType = 'employee';
         return view('people.enroll', compact('org', 'user', 'initialStep', 'initialInviteType'));
@@ -93,6 +99,7 @@ class PeopleController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        \App\Support\WorkspaceAccess::requireOrgAdmin($user, $org->id, 'Only Owners and Admins can enroll people.');
         $initialStep = 2;
         $initialInviteType = 'collaborator';
         return view('people.enroll', compact('org', 'user', 'initialStep', 'initialInviteType'));
@@ -103,6 +110,7 @@ class PeopleController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        \App\Support\WorkspaceAccess::requireOrgAdmin($user, $org->id, 'Only Owners and Admins can enroll people.');
         $initialStep = 2;
         $initialInviteType = 'client';
         return view('people.enroll', compact('org', 'user', 'initialStep', 'initialInviteType'));
@@ -113,6 +121,7 @@ class PeopleController extends Controller
         $currentUser = Auth::user();
         $orgId = session('active_org_id') ?: ($currentUser->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        \App\Support\WorkspaceAccess::requireOrgAdmin($currentUser, $org->id, 'Only Owners and Admins can enroll people.');
 
         $inviteType = $request->input('invite_type', 'employee');
         $role = $inviteType === 'client' ? 'CLIENT' : 'MEMBER';
@@ -175,6 +184,9 @@ class PeopleController extends Controller
 
     public function enrollmentCompleted(Request $request, $type = 'employees')
     {
+        $currentUser = Auth::user();
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($currentUser);
+        \App\Support\WorkspaceAccess::requireOrgAdmin($currentUser, $orgId, 'Only Owners and Admins can enroll people.');
         $userId = (int) ($request->query('user_id') ?: session('last_invited_user_id', 0));
         $invitedUser = $userId > 0 ? User::find($userId) : User::orderByDesc('id')->first();
         $invitedName = session('last_invited_name') ?: ($invitedUser?->name ?? 'manjot singh');
@@ -189,6 +201,7 @@ class PeopleController extends Controller
         $currentUser = Auth::user();
         $orgId = session('active_org_id') ?: ($currentUser->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        \App\Support\WorkspaceAccess::requireOrgAdmin($currentUser, $org->id, 'Only Owners and Admins can manage project access.');
 
         $userId = (int) ($request->query('user_id') ?: session('last_invited_user_id', 0));
         $invitedUser = $userId > 0 ? User::find($userId) : User::orderByDesc('id')->first();
@@ -286,6 +299,9 @@ class PeopleController extends Controller
 
     public function storeEnrollmentAccesses(Request $request)
     {
+        $currentUser = Auth::user();
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($currentUser);
+        \App\Support\WorkspaceAccess::requireOrgAdmin($currentUser, $orgId, 'Only Owners and Admins can manage project access.');
         $userId = (int) $request->input('user_id', 0);
         $projectIds = (array) $request->input('project_ids', []);
 

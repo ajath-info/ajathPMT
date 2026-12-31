@@ -27,13 +27,11 @@ class AdminlandController extends Controller
      */
     private function ensureOrgAdmin(Organization $org, $user): void
     {
-        $role = OrganizationMember::where('organization_id', $org->id)
-            ->where('user_id', $user->id)
-            ->value('role');
-
-        if (!in_array($role, ['OWNER', 'ADMIN'], true)) {
-            abort(403, 'Only Owners and Administrators can change administrators.');
-        }
+        \App\Support\WorkspaceAccess::requireOrgAdmin(
+            $user,
+            $org->id,
+            'Only Owners and Administrators can access Adminland.'
+        );
     }
 
     public function index()
@@ -41,6 +39,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::find($orgId) ?? Organization::first();
+        $this->ensureOrgAdmin($org, $user);
 
         $currentMembership = OrganizationMember::where('organization_id', $org->id)
             ->where('user_id', $user->id)
@@ -74,6 +73,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
 
         $members = OrganizationMember::with('user')
             ->where('organization_id', $org->id)
@@ -128,6 +128,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
         $initialView = 'list';
 
         return view('adminland.groups', compact('org', 'user', 'initialView'));
@@ -138,6 +139,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
         $initialView = 'new';
 
         return view('adminland.groups', compact('org', 'user', 'initialView'));
@@ -148,6 +150,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
 
         $members = OrganizationMember::with('user')
             ->where('organization_id', $org->id)
@@ -559,6 +562,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
 
         return view('adminland.tools', compact('org', 'user'));
     }
@@ -568,6 +572,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
 
         return view('adminland.categories', compact('org', 'user'));
     }
@@ -577,6 +582,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
 
         return view('adminland.voice_notes', compact('org', 'user'));
     }
@@ -586,7 +592,9 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
-        $people = User::orderBy('name')->get();
+        $this->ensureOrgAdmin($org, $user);
+        $people = User::whereHas('organizationMembers', fn($q) => $q->where('organization_id', $org->id))
+            ->orderBy('name')->get();
 
         return view('adminland.person_merges', compact('org', 'user', 'people'));
     }
@@ -596,6 +604,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
 
         return view('adminland.retention', compact('org', 'user'));
     }
@@ -605,6 +614,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
         $initialTab = $request->query('tab', 'project');
         $initialView = 'list';
         if ($request->is('template-library/todolists/new') || $request->is('template_library/todolists/new')) {
@@ -630,6 +640,7 @@ class AdminlandController extends Controller
         $user = Auth::user();
         $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
         $org = Organization::findOrFail($orgId);
+        $this->ensureOrgAdmin($org, $user);
         $initialTab = 'project';
         $initialView = 'detail';
 

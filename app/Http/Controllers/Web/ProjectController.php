@@ -205,8 +205,9 @@ class ProjectController extends Controller
     public function store(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
         $org = Organization::findOrFail($orgId);
+        \App\Support\WorkspaceAccess::requireNotClient($user, $org->id, 'Clients cannot create projects.');
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -403,7 +404,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $role = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($role)) {
+            abort(403, 'Clients cannot modify project settings.');
+        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -469,6 +473,9 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot change project status.');
+        }
 
         return view('projects.status', compact('project', 'user', 'userRole'));
     }
@@ -477,7 +484,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $role = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($role)) {
+            abort(403, 'Clients cannot archive projects.');
+        }
 
         $parts = explode(' ', trim($user->name ?? 'Admin'));
         $shortActor = $parts[0] . (isset($parts[1]) ? ' ' . strtoupper(substr($parts[1], 0, 1)) . '.' : '');
@@ -499,7 +509,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $role = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($role)) {
+            abort(403, 'Clients cannot restore projects.');
+        }
 
         $project->update([
             'status' => 'ACTIVE',
@@ -541,6 +554,13 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with(['members', 'creator'])->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        $canManageProject = !$isClient;
+        $toolsConfig = $project->resolvedToolsConfig();
+        $canSeeCampfire = \App\Support\WorkspaceAccess::canSeeTool($project, 'campfire', $userRole);
+        $canSeeCheckins = \App\Support\WorkspaceAccess::canSeeTool($project, 'checkins', $userRole);
+        $canSeeCardTable = \App\Support\WorkspaceAccess::canSeeTool($project, 'card_table', $userRole);
+        $canSeeEmailForwards = \App\Support\WorkspaceAccess::canSeeTool($project, 'email_forwards', $userRole);
 
         $this->ensureCardTableCards($project);
 
@@ -559,6 +579,7 @@ class ProjectController extends Controller
         if ($project->id == 26) {
             $tasks = Task::with('assignee')
                 ->where('project_id', $project->id)
+                ->when($isClient, fn($q) => $q->where('is_client_visible', true))
                 ->where(function ($q) {
                     $q->whereNull('list_name')
                       ->orWhere('list_name', 'not like', 'Card Table:%');
@@ -570,6 +591,7 @@ class ProjectController extends Controller
         } else {
             $tasks = Task::with('assignee')
                 ->where('project_id', $project->id)
+                ->when($isClient, fn($q) => $q->where('is_client_visible', true))
                 ->where(function ($q) {
                     $q->whereNull('list_name')
                       ->orWhere('list_name', 'not like', 'Card Table:%');
@@ -581,6 +603,7 @@ class ProjectController extends Controller
 
         $discussionsQuery = Discussion::with('author')
             ->where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->whereNotNull('title')
             ->latest('created_at');
         if ($project->id != 26) {
@@ -597,27 +620,32 @@ class ProjectController extends Controller
 
         $docs = Document::with('author')
             ->where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->orderBy('id', 'asc')
             ->take(6)
             ->get();
 
         $this->ensureProjectCampfireHistory($project);
 
-        $messages = ChatMessage::with('sender')
-            ->where('project_id', $project->id)
-            ->where('type', 'project')
-            ->latest()
-            ->take(15)
-            ->get()
-            ->reverse();
+        $messages = $canSeeCampfire
+            ? ChatMessage::with('sender')
+                ->where('project_id', $project->id)
+                ->where('type', 'project')
+                ->latest()
+                ->take(15)
+                ->get()
+                ->reverse()
+            : collect();
 
         $doneTasks = Task::where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where(function ($q) {
                 $q->whereNull('list_name')->orWhere('list_name', 'not like', 'Card Table:%');
             })
             ->where('status', 'DONE')
             ->count();
         $totalTasks = Task::where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where(function ($q) {
                 $q->whereNull('list_name')->orWhere('list_name', 'not like', 'Card Table:%');
             })
@@ -628,6 +656,7 @@ class ProjectController extends Controller
         $activityFilter = $request->input('filter');
         $activityQuery = Discussion::with('author')
             ->where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('title', '!=', 'Untitled')
             ->whereNotNull('title')
             ->latest('created_at');
@@ -690,30 +719,40 @@ class ProjectController extends Controller
             ];
         };
 
-        // Project member badges: sync with saved `bc_project_people_state_{id}` if present so top-left bar matches `/people/users/edit`
-        $savedPeopleStateForBar = \Illuminate\Support\Facades\Cache::get('bc_project_people_state_' . $project->id);
-        if (is_array($savedPeopleStateForBar) && !empty($savedPeopleStateForBar['members']) && is_array($savedPeopleStateForBar['members'])) {
-            $projectMemberBadges = collect($savedPeopleStateForBar['members'])
-                ->map(fn($m) => $badgeForUser(
-                    $m['name'] ?? 'Member',
-                    $m['avatar'] ?? null,
-                    $m['initials'] ?? null,
-                    $m['bg'] ?? null,
-                    $m['email'] ?? null,
-                    !empty($m['isPending']) || (($m['roleBadge'] ?? '') === 'Pending')
-                ));
-        } elseif ($project->id == 4) {
-            $projectMemberBadges = collect(['Ajath Infotech', 'Gaurav Khulbey', 'Pawandeep Kaur', 'Rajesh Kumar', 'Shiv Narayan'])
-                ->map(fn($name) => $badgeForUser($name));
+        // Project member badges: deduplicated by name; for clients use actual DB project members (never inject unshared staff or cache duplicates)
+        if ($isClient) {
+            $projectMemberBadges = $project->members
+                ->unique('id')
+                ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+                ->take(10)
+                ->map(fn($m) => $badgeForUser($m->name, $m->avatar_url))
+                ->values();
         } else {
-            $memberNames = $project->members->pluck('name')->toArray();
-            foreach (['Manjot Singh', 'Pawandeep Kaur', 'Shachish Sneh'] as $coreAdmin) {
-                if (!collect($memberNames)->contains(fn($n) => stripos($n, explode(' ', $coreAdmin)[0]) !== false)) {
-                    $memberNames[] = $coreAdmin;
+            $savedPeopleStateForBar = \Illuminate\Support\Facades\Cache::get('bc_project_people_state_' . $project->id);
+            if (is_array($savedPeopleStateForBar) && !empty($savedPeopleStateForBar['members']) && is_array($savedPeopleStateForBar['members'])) {
+                $projectMemberBadges = collect($savedPeopleStateForBar['members'])
+                    ->unique(fn($m) => strtolower(trim((string) ($m['name'] ?? ''))))
+                    ->map(fn($m) => $badgeForUser(
+                        $m['name'] ?? 'Member',
+                        $m['avatar'] ?? null,
+                        $m['initials'] ?? null,
+                        $m['bg'] ?? null,
+                        $m['email'] ?? null,
+                        !empty($m['isPending']) || (($m['roleBadge'] ?? '') === 'Pending')
+                    ))->values();
+            } elseif ($project->id == 4) {
+                $projectMemberBadges = collect(['Ajath Infotech', 'Gaurav Khulbey', 'Pawandeep Kaur', 'Rajesh Kumar', 'Shiv Narayan'])
+                    ->map(fn($name) => $badgeForUser($name));
+            } else {
+                $memberNames = $project->members->pluck('name')->toArray();
+                foreach (['Manjot Singh', 'Pawandeep Kaur', 'Shachish Sneh'] as $coreAdmin) {
+                    if (!collect($memberNames)->contains(fn($n) => stripos($n, explode(' ', $coreAdmin)[0]) !== false)) {
+                        $memberNames[] = $coreAdmin;
+                    }
                 }
+                usort($memberNames, 'strcasecmp');
+                $projectMemberBadges = collect($memberNames)->unique(fn($n) => strtolower(trim($n)))->take(10)->map(fn($name) => $badgeForUser($name))->values();
             }
-            usort($memberNames, 'strcasecmp');
-            $projectMemberBadges = collect($memberNames)->take(10)->map(fn($name) => $badgeForUser($name));
         }
 
         // Transform timeline items
@@ -763,7 +802,7 @@ class ProjectController extends Controller
         if ($paginatedActivities->currentPage() == 1) {
             $extraItems = collect();
 
-            if ($project->id == 26) {
+            if ($project->id == 26 && !$isClient) {
                 $extraItems = $extraItems->concat([
                     (object)[
                         'id' => 'tc_1252',
@@ -807,69 +846,71 @@ class ProjectController extends Controller
                 ]);
             }
 
-            // Recent project member invites/additions for this project
-            $cachedInvitesForProj = collect(\Illuminate\Support\Facades\Cache::get('bc_recent_project_invites', []))
-                ->filter(fn($inv) => (int) ($inv['project_id'] ?? 0) === (int) $project->id);
-            foreach ($cachedInvitesForProj as $idx => $inv) {
-                $dt = !empty($inv['created_at']) ? \Carbon\Carbon::parse($inv['created_at']) : now();
-                $extraItems->push((object)[
-                    'id' => 'inv_cache_' . $idx,
-                    'icon_type' => 'person_added',
-                    'author_name' => $inv['actor_name'] ?? 'Manjot S.',
-                    'badge' => $badgeForUser($inv['actor_full'] ?? 'Manjot Singh'),
-                    'action' => 'added ' . ($inv['added_text'] ?? 'a team member') . ' to the project',
-                    'title' => '',
-                    'url' => route('projects.people', $project->id),
-                    'snippet' => '',
-                    'created_at' => $dt,
-                    'time_str' => strtolower($dt->format('g:ia')),
-                    'date_key' => $dt->format('Y-m-d'),
-                ]);
-            }
-
-            $dbProjMembers = \App\Models\ProjectMember::with('user')
-                ->where('project_id', $project->id)
-                ->where(function ($q) {
-                    $q->where('updated_at', '>', '2026-10-30 12:00:00')
-                      ->orWhere('user_id', '>', 62);
-                })
-                ->latest('updated_at')
-                ->take(8)
-                ->get();
-            foreach ($dbProjMembers as $pmRow) {
-                if (!$pmRow->user) continue;
-                $dt = $pmRow->updated_at ?? $pmRow->created_at ?? now();
-                if (($pmRow->role === 'PROJECT_ADMIN' || (int) $pmRow->user_id === (int) ($project->created_by ?? 1))
-                    && $project->created_at
-                    && abs($dt->diffInSeconds($project->created_at)) <= 60) {
-                    continue;
+            // Recent project member invites/additions (hidden for clients to avoid exposing email addresses)
+            if (!$isClient) {
+                $cachedInvitesForProj = collect(\Illuminate\Support\Facades\Cache::get('bc_recent_project_invites', []))
+                    ->filter(fn($inv) => (int) ($inv['project_id'] ?? 0) === (int) $project->id);
+                foreach ($cachedInvitesForProj as $idx => $inv) {
+                    $dt = !empty($inv['created_at']) ? \Carbon\Carbon::parse($inv['created_at']) : now();
+                    $extraItems->push((object)[
+                        'id' => 'inv_cache_' . $idx,
+                        'icon_type' => 'person_added',
+                        'author_name' => $inv['actor_name'] ?? 'Manjot S.',
+                        'badge' => $badgeForUser($inv['actor_full'] ?? 'Manjot Singh'),
+                        'action' => 'added ' . ($inv['added_text'] ?? 'a team member') . ' to the project',
+                        'title' => '',
+                        'url' => route('projects.people', $project->id),
+                        'snippet' => '',
+                        'created_at' => $dt,
+                        'time_str' => strtolower($dt->format('g:ia')),
+                        'date_key' => $dt->format('Y-m-d'),
+                    ]);
                 }
-                $uEmail = strtolower($pmRow->user->email ?? '');
-                $uNameLower = strtolower($pmRow->user->name ?? '');
-                $alreadyInCache = $cachedInvitesForProj->contains(function ($inv) use ($uEmail, $uNameLower) {
-                    $txt = strtolower($inv['added_text'] ?? '');
-                    return ($uEmail !== '' && str_contains($txt, $uEmail)) || ($uNameLower !== '' && str_contains($txt, $uNameLower));
-                });
-                if ($alreadyInCache) continue;
-                $label = !str_ends_with($uEmail, '@ajath.com') && $uEmail !== '' ? $uEmail : $uNameLower;
-                $extraItems->push((object)[
-                    'id' => 'pm_db_' . $pmRow->id,
-                    'icon_type' => 'person_added',
-                    'author_name' => 'Manjot S.',
-                    'badge' => $badgeForUser('Manjot Singh'),
-                    'action' => 'added ' . $label . ' to the project',
-                    'title' => '',
-                    'url' => route('projects.people', $project->id),
-                    'snippet' => '',
-                    'created_at' => $dt,
-                    'time_str' => strtolower($dt->format('g:ia')),
-                    'date_key' => $dt->format('Y-m-d'),
-                ]);
+
+                $dbProjMembers = \App\Models\ProjectMember::with('user')
+                    ->where('project_id', $project->id)
+                    ->where(function ($q) {
+                        $q->where('updated_at', '>', '2026-10-30 12:00:00')
+                          ->orWhere('user_id', '>', 62);
+                    })
+                    ->latest('updated_at')
+                    ->take(8)
+                    ->get();
+                foreach ($dbProjMembers as $pmRow) {
+                    if (!$pmRow->user) continue;
+                    $dt = $pmRow->updated_at ?? $pmRow->created_at ?? now();
+                    if (($pmRow->role === 'PROJECT_ADMIN' || (int) $pmRow->user_id === (int) ($project->created_by ?? 1))
+                        && $project->created_at
+                        && abs($dt->diffInSeconds($project->created_at)) <= 60) {
+                        continue;
+                    }
+                    $uEmail = strtolower($pmRow->user->email ?? '');
+                    $uNameLower = strtolower($pmRow->user->name ?? '');
+                    $alreadyInCache = $cachedInvitesForProj->contains(function ($inv) use ($uEmail, $uNameLower) {
+                        $txt = strtolower($inv['added_text'] ?? '');
+                        return ($uEmail !== '' && str_contains($txt, $uEmail)) || ($uNameLower !== '' && str_contains($txt, $uNameLower));
+                    });
+                    if ($alreadyInCache) continue;
+                    $label = !str_ends_with($uEmail, '@ajath.com') && $uEmail !== '' ? $uEmail : $uNameLower;
+                    $extraItems->push((object)[
+                        'id' => 'pm_db_' . $pmRow->id,
+                        'icon_type' => 'person_added',
+                        'author_name' => 'Manjot S.',
+                        'badge' => $badgeForUser('Manjot Singh'),
+                        'action' => 'added ' . $label . ' to the project',
+                        'title' => '',
+                        'url' => route('projects.people', $project->id),
+                        'snippet' => '',
+                        'created_at' => $dt,
+                        'time_str' => strtolower($dt->format('g:ia')),
+                        'date_key' => $dt->format('Y-m-d'),
+                    ]);
+                }
             }
 
             // Recent Discussion Comments for this project (so comments show in Latest Activity like Basecamp 5)
             $recentDiscComments = DiscussionComment::with(['author', 'discussion'])
-                ->whereHas('discussion', fn($q) => $q->where('project_id', $project->id))
+                ->whereHas('discussion', fn($q) => $q->where('project_id', $project->id)->when($isClient, fn($sq) => $sq->where('is_client_visible', true)))
                 ->latest('created_at')
                 ->take(10)
                 ->get();
@@ -896,6 +937,7 @@ class ProjectController extends Controller
             // Recent Documents & File Uploads for this project
             $recentProjDocs = Document::with('author')
                 ->where('project_id', $project->id)
+                ->when($isClient, fn($q) => $q->where('is_client_visible', true))
                 ->latest('created_at')
                 ->take(8)
                 ->get();
@@ -919,31 +961,34 @@ class ProjectController extends Controller
                 ]);
             }
 
-            // Recent Campfire chats for this project
-            $recentProjChats = ChatMessage::with('sender')
-                ->where('project_id', $project->id)
-                ->where('type', 'project')
-                ->latest('created_at')
-                ->take(5)
-                ->get();
-            foreach ($recentProjChats as $cm) {
-                $dtIst = ($cm->created_at ?? now())->copy()->timezone('Asia/Kolkata');
-                $sName = $cm->sender->name ?? 'Manjot Singh';
-                $sParts = explode(' ', trim($sName));
-                $sShort = $sParts[0] . (isset($sParts[1]) ? ' ' . substr($sParts[1], 0, 1) . '.' : '');
-                $extraItems->push((object)[
-                    'id' => 'chat_' . $cm->id,
-                    'icon_type' => 'message',
-                    'author_name' => $sShort,
-                    'badge' => $badgeForUser($sName, $cm->sender->avatar_url ?? null, null, null, $cm->sender->email ?? null),
-                    'action' => 'said in Campfire:',
-                    'title' => \Illuminate\Support\Str::limit($cm->content, 48),
-                    'url' => route('projects.chat', $project->id),
-                    'snippet' => '',
-                    'created_at' => $dtIst,
-                    'time_str' => strtolower($dtIst->format('g:ia')),
-                    'date_key' => $dtIst->format('Y-m-d'),
-                ]);
+            // Recent Campfire chats for this project (hidden for clients unless campfire is client_visible; strip HTML)
+            if ($canSeeCampfire) {
+                $recentProjChats = ChatMessage::with('sender')
+                    ->where('project_id', $project->id)
+                    ->where('type', 'project')
+                    ->latest('created_at')
+                    ->take(5)
+                    ->get();
+                foreach ($recentProjChats as $cm) {
+                    $dtIst = ($cm->created_at ?? now())->copy()->timezone('Asia/Kolkata');
+                    $sName = $cm->sender->name ?? 'Manjot Singh';
+                    $sParts = explode(' ', trim($sName));
+                    $sShort = $sParts[0] . (isset($sParts[1]) ? ' ' . substr($sParts[1], 0, 1) . '.' : '');
+                    $cleanTitle = \App\Support\RichText::plainSnippet($cm->content ?? '', 48);
+                    $extraItems->push((object)[
+                        'id' => 'chat_' . $cm->id,
+                        'icon_type' => 'message',
+                        'author_name' => $sShort,
+                        'badge' => $badgeForUser($sName, $cm->sender->avatar_url ?? null, null, null, $cm->sender->email ?? null),
+                        'action' => 'said in Campfire:',
+                        'title' => $cleanTitle !== '' ? $cleanTitle : 'Posted in Campfire',
+                        'url' => route('projects.chat', $project->id),
+                        'snippet' => '',
+                        'created_at' => $dtIst,
+                        'time_str' => strtolower($dtIst->format('g:ia')),
+                        'date_key' => $dtIst->format('Y-m-d'),
+                    ]);
+                }
             }
 
             if ($activityFilter) {
@@ -1007,10 +1052,12 @@ class ProjectController extends Controller
         }
 
         // Tools configuration, real Card Table counts, Doors & Email Forwards
-        $toolsConfig = $project->resolvedToolsConfig();
-        $cardTableTasks = Task::where('project_id', $project->id)
-            ->where('list_name', 'like', 'Card Table:%')
-            ->get();
+        $cardTableTasks = $canSeeCardTable
+            ? Task::where('project_id', $project->id)
+                ->where('list_name', 'like', 'Card Table:%')
+                ->when($isClient, fn($q) => $q->where('is_client_visible', true))
+                ->get()
+            : collect();
         $cardTableCounts = [
             'triage' => $cardTableTasks->filter(fn($c) => stripos((string) $c->list_name, 'Triage') !== false)->count(),
             'figuring' => $cardTableTasks->filter(fn($c) => stripos((string) $c->list_name, 'Figuring') !== false)->count(),
@@ -1020,14 +1067,23 @@ class ProjectController extends Controller
             'total' => $cardTableTasks->count(),
         ];
         $upcomingEvents = Task::where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->whereNotNull('due_date')
             ->where('status', '!=', 'DONE')
             ->whereDate('due_date', '>=', $nowIst->toDateString())
             ->orderBy('due_date', 'asc')
             ->take(3)
             ->get();
-        $doors = $project->doors()->latest()->get();
-        $emailForwards = $project->emailForwards()->latest()->take(5)->get();
+        $doors = $isClient ? collect() : $project->doors()->latest()->get();
+        $emailForwards = $canSeeEmailForwards ? $project->emailForwards()->latest()->take(5)->get() : collect();
+
+        if ($isClient) {
+            foreach (['campfire', 'checkins', 'card_table', 'email_forwards'] as $tk) {
+                if (!\App\Support\WorkspaceAccess::canSeeTool($project, $tk, $userRole)) {
+                    $toolsConfig[$tk]['enabled'] = false;
+                }
+            }
+        }
 
         // On page 1, if today exists at index 0 but yesterday is missing, insert yesterday empty row
         if ($paginatedActivities->currentPage() == 1 && $daysTimeline->isNotEmpty() && $daysTimeline->first()->date === $nowIst->format('Y-m-d')) {
@@ -1049,6 +1105,8 @@ class ProjectController extends Controller
             'project',
             'user',
             'userRole',
+            'isClient',
+            'canManageProject',
             'tasks',
             'discussions',
             'docs',
@@ -1262,6 +1320,10 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'todos', $userRole)) {
+            abort(403, 'To-dos are not shared with clients on this project.');
+        }
 
         if ($project->id >= 213 && Task::where('project_id', $project->id)->where(function ($q) {
             $q->whereNull('list_name')->orWhere('list_name', 'not like', 'Card Table:%');
@@ -1274,6 +1336,7 @@ class ProjectController extends Controller
         $tasks = Task::with(['assignee', 'creator'])
             ->withCount('comments')
             ->where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where(function ($q) {
                 $q->whereNull('list_name')
                   ->orWhere('list_name', 'not like', 'Card Table:%');
@@ -1283,7 +1346,7 @@ class ProjectController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        return view('projects.tasks', compact('project', 'user', 'userRole', 'tasks'));
+        return view('projects.tasks', compact('project', 'user', 'userRole', 'tasks', 'isClient'));
     }
 
     public function kanban($id)
@@ -1291,6 +1354,7 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
 
         $this->ensureCardTableCards($project);
 
@@ -1307,11 +1371,15 @@ class ProjectController extends Controller
 
         $toolsConfig = $project->resolvedToolsConfig();
         $cardTableClientVisible = (bool) ($toolsConfig['card_table']['client_visible'] ?? false);
+        if ($isClient && !$cardTableClientVisible) {
+            abort(403, 'Card Table is private to the internal team.');
+        }
         $boardParam = (string) request()->query('board', '');
 
         $cardsQuery = Task::with(['assignee', 'creator', 'comments.author'])
             ->withCount('comments')
             ->where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->where('list_name', 'like', 'Card Table:%');
 
         if ($boardParam !== '' && $boardParam !== '2' && (int) $project->id !== 5) {
@@ -1515,6 +1583,10 @@ class ProjectController extends Controller
             ->where('project_id', $project->id)
             ->findOrFail($taskId);
 
+        if (!\App\Support\WorkspaceAccess::canSeeItem($task, $userRole)) {
+            abort(403, 'This to-do is private to the internal team.');
+        }
+
         return view('projects.tasks.show', compact('project', 'user', 'userRole', 'task'));
     }
 
@@ -1522,9 +1594,15 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
 
         $task = Task::where('project_id', $project->id)->findOrFail($taskId);
+        if (!\App\Support\WorkspaceAccess::canSeeItem($task, $userRole)) {
+            abort(403, 'This to-do is private to the internal team.');
+        }
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole) && (int) $task->created_by !== (int) $user->id) {
+            abort(403, 'Clients can only edit their own to-dos.');
+        }
 
         $validated = $request->validate([
             'title' => 'sometimes|required|string|max:255',
@@ -1563,9 +1641,12 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
 
         $task = Task::where('project_id', $project->id)->findOrFail($taskId);
+        if (!\App\Support\WorkspaceAccess::canSeeItem($task, $userRole)) {
+            abort(403, 'This to-do is private to the internal team.');
+        }
 
         $validated = $request->validate([
             'content' => 'required|string',
@@ -1603,7 +1684,11 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'todos', $userRole)) {
+            abort(403, 'To-dos are not shared with clients on this project.');
+        }
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -1629,6 +1714,7 @@ class ProjectController extends Controller
             'due_date' => $validated['due_date'] ?? null,
             'assigned_to' => $assignedTo,
             'status' => 'TODO',
+            'is_client_visible' => $isClient ? true : $request->boolean('is_client_visible', false),
             'created_by' => ($user->id != 1) ? $user->id : ($assignedTo ?: $user->id),
         ]);
 
@@ -1654,9 +1740,12 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
 
         $task = Task::where('project_id', $project->id)->findOrFail($taskId);
+        if (!\App\Support\WorkspaceAccess::canSeeItem($task, $userRole)) {
+            abort(403, 'This to-do is private to the internal team.');
+        }
         $task->status = $task->status === 'DONE' ? 'TODO' : 'DONE';
 
         if (\Illuminate\Support\Facades\Schema::hasColumn('tasks', 'completed_by')) {
@@ -1677,9 +1766,12 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
 
         $task = Task::where('project_id', $project->id)->findOrFail($taskId);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole) && (!$task->is_client_visible || (int) $task->created_by !== (int) $user->id)) {
+            abort(403, 'Clients cannot delete team to-dos.');
+        }
         $isCard = str_starts_with($task->list_name ?? '', 'Card Table:');
         $task->delete();
 
@@ -1696,6 +1788,9 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'This progress needle is private to the internal team.');
+        }
 
         $isNewNeedle = request()->is('*/needles/new') || request()->boolean('new');
         $needles = \Illuminate\Support\Facades\Cache::get("project_gauge_needles_{$project->id}", []);
@@ -1707,7 +1802,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot update progress needles.');
+        }
 
         $needles = \Illuminate\Support\Facades\Cache::get("project_gauge_needles_{$project->id}", []);
         array_unshift($needles, [
@@ -1730,20 +1828,29 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'message_board', $userRole)) {
+            abort(403, 'Message Board is not shared with clients on this project.');
+        }
 
         $discussions = Discussion::with(['author', 'comments'])
             ->where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->latest()
             ->get();
 
-        return view('projects.discussions', compact('project', 'user', 'userRole', 'discussions'));
+        return view('projects.discussions', compact('project', 'user', 'userRole', 'discussions', 'isClient'));
     }
 
     public function storeDiscussion(Request $request, $id)
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'message_board', $userRole)) {
+            abort(403, 'Message Board is not shared with clients on this project.');
+        }
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -1762,6 +1869,7 @@ class ProjectController extends Controller
             'category' => $validated['category'],
             'content' => $cleanContent,
             'author_id' => $user->id,
+            'is_client_visible' => $isClient ? true : $request->boolean('is_client_visible', false),
         ]);
 
         $plainSnippet = \App\Support\RichText::plainSnippet($cleanContent, 160);
@@ -1789,21 +1897,32 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
 
         $discussion = Discussion::with(['author', 'comments.author'])
             ->where('project_id', $project->id)
             ->findOrFail($discId);
 
-        return view('projects.discussion_detail', compact('project', 'user', 'userRole', 'discussion'));
+        if (!\App\Support\WorkspaceAccess::canSeeItem($discussion, $userRole)) {
+            abort(403, 'This message is private to the internal team.');
+        }
+
+        return view('projects.discussion_detail', compact('project', 'user', 'userRole', 'discussion', 'isClient'));
     }
 
     public function updateDiscussion(Request $request, $id, $discId)
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
 
         $discussion = Discussion::where('project_id', $project->id)->findOrFail($discId);
+        if (!\App\Support\WorkspaceAccess::canSeeItem($discussion, $userRole)) {
+            abort(403, 'This message is private to the internal team.');
+        }
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole) && (int) $discussion->author_id !== (int) $user->id) {
+            abort(403, 'You can only edit messages that you posted.');
+        }
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -1830,13 +1949,16 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
 
         $validated = $request->validate([
             'content' => 'required|string',
         ]);
 
         $discussion = Discussion::where('project_id', $project->id)->findOrFail($discId);
+        if (!\App\Support\WorkspaceAccess::canSeeItem($discussion, $userRole)) {
+            abort(403, 'This message is private to the internal team.');
+        }
 
         $cleanContent = \App\Support\RichText::sanitize($validated['content']);
         if ($cleanContent === '') {
@@ -1872,6 +1994,10 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'docs', $userRole)) {
+            abort(403, 'Docs & Files are not shared with clients on this project.');
+        }
 
         if ($project->id >= 213 && Document::where('project_id', $project->id)->count() === 0) {
             $this->seedProjectTemplateData($project, 'development', $user);
@@ -1879,17 +2005,22 @@ class ProjectController extends Controller
 
         $docs = Document::with('author')
             ->where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->orderBy('id', 'asc')
             ->get();
 
-        return view('projects.docs', compact('project', 'user', 'userRole', 'docs'));
+        return view('projects.docs', compact('project', 'user', 'userRole', 'docs', 'isClient'));
     }
 
     public function storeDoc(Request $request, $id)
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'docs', $userRole)) {
+            abort(403, 'Docs & Files are not shared with clients on this project.');
+        }
 
         $validated = $request->validate([
             'title' => 'nullable|string|max:255',
@@ -1933,6 +2064,7 @@ class ProjectController extends Controller
             'file_path' => $filePath,
             'file_size' => $fileSize,
             'mime_type' => $mimeType,
+            'is_client_visible' => $isClient ? true : $request->boolean('is_client_visible', true),
             'author_id' => $user->id,
         ]);
 
@@ -1956,7 +2088,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot bulk manage project files.');
+        }
 
         $ids = array_map('intval', (array) $request->input('doc_ids', []));
         $action = (string) $request->input('action', 'delete');
@@ -2113,6 +2248,9 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'campfire', $userRole)) {
+            abort(403, 'Campfire is private to the internal team.');
+        }
 
         $this->ensureProjectCampfireHistory($project);
 
@@ -2131,7 +2269,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'campfire', $userRole)) {
+            abort(403, 'Campfire is private to the internal team.');
+        }
 
         $request->validate([
             'content' => 'nullable|string|max:2000',
@@ -2208,10 +2349,13 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
 
         $msg = ChatMessage::where('project_id', $project->id)->where('id', $messageId)->first();
         if ($msg) {
+            if (\App\Support\WorkspaceAccess::isClientRole($userRole) && (int) $msg->sender_id !== (int) $user->id) {
+                abort(403, 'You can only delete your own messages.');
+            }
             $msg->delete();
         }
 
@@ -2228,9 +2372,14 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'schedule', $userRole)) {
+            abort(403, 'Schedule is not shared with clients on this project.');
+        }
 
         $tasks = Task::with('assignee')
             ->where('project_id', $project->id)
+            ->when($isClient, fn($q) => $q->where('is_client_visible', true))
             ->whereNotNull('due_date')
             ->orderBy('due_date', 'asc')
             ->get();
@@ -2238,11 +2387,12 @@ class ProjectController extends Controller
         $scheduleEvents = \Illuminate\Support\Facades\Schema::hasTable('schedule_events')
             ? \App\Models\ScheduleEvent::with('creator')
                 ->where('project_id', $project->id)
+                ->when($isClient, fn($q) => $q->where(fn($sq) => $sq->whereNull('is_private')->orWhere('is_private', false)))
                 ->orderBy('start_date', 'asc')
                 ->get()
             : collect();
 
-        return view('projects.schedule', compact('project', 'user', 'userRole', 'tasks', 'scheduleEvents'));
+        return view('projects.schedule', compact('project', 'user', 'userRole', 'tasks', 'scheduleEvents', 'isClient'));
     }
 
     public function storeScheduleEvent(Request $request, $id)
@@ -2305,7 +2455,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot remove schedule events.');
+        }
 
         if (\Illuminate\Support\Facades\Schema::hasTable('schedule_events')) {
             \App\Models\ScheduleEvent::where('project_id', $project->id)->where('id', $eventId)->delete();
@@ -2322,6 +2475,9 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'checkins', $userRole)) {
+            abort(403, 'Automatic Check-ins are private to the internal team.');
+        }
 
         // Remove legacy auto-created placeholder check-ins that have zero responses
         \App\Models\Checkin::where('project_id', $project->id)
@@ -2364,7 +2520,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot create automatic check-in questions.');
+        }
 
         $validated = $request->validate([
             'question' => 'required|string|max:255',
@@ -2398,7 +2557,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (!\App\Support\WorkspaceAccess::canSeeTool($project, 'checkins', $userRole)) {
+            abort(403, 'Automatic Check-ins are private to the internal team.');
+        }
 
         $validated = $request->validate([
             'checkin_id' => 'required|integer',
@@ -2434,7 +2596,65 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        $canManagePeople = !$isClient;
+
+        if ($isClient) {
+            // Read-only project roster matching Basecamp: only actual DB project members, no emails, no org directory, no duplicates
+            $orgMembersByUid = \App\Models\OrganizationMember::where('organization_id', $project->organization_id)
+                ->get()
+                ->keyBy('user_id');
+            $palette = ['bg-[#0d9488]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#ea580c]', 'bg-[#10b981]', 'bg-[#db2777]'];
+            $projectMembers = $project->members
+                ->unique('id')
+                ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+                ->values()
+                ->map(function ($m) use ($orgMembersByUid, $palette, $user) {
+                    $om = $orgMembersByUid->get($m->id);
+                    $role = strtoupper((string) ($om?->role ?? 'MEMBER'));
+                    $mIsClient = $role === 'CLIENT' || (($m->pivot->role ?? '') === 'PROJECT_CLIENT');
+                    $parts = preg_split('/\s+/', trim((string) $m->name));
+                    $in = count($parts) >= 2
+                        ? strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1))
+                        : strtoupper(substr((string) $m->name, 0, 2));
+                    $av = ($m->avatar_url && !str_contains($m->avatar_url, 'dicebear') && !str_contains($m->avatar_url, 'pravatar')) ? $m->avatar_url : null;
+                    return [
+                        'id' => (int) $m->id,
+                        'name' => (string) $m->name,
+                        'email' => '',
+                        'initials' => $in ?: 'TM',
+                        'bg' => $palette[$m->id % count($palette)],
+                        'avatar' => $av,
+                        'roleBadge' => $role === 'OWNER' ? 'Owner' : ($role === 'ADMIN' ? 'Admin' : ($mIsClient ? 'Client' : '')),
+                        'jobTitle' => (string) ($m->job_title ?: ($mIsClient ? 'Client' : 'Team Member')),
+                        'company' => (string) ($om?->client_company ?: ($mIsClient ? ($project->client_subtitle ?: 'Client') : ($project->organization->name ?? 'Team'))),
+                        'isClient' => $mIsClient,
+                        'isPending' => false,
+                        'isSelf' => (int) $m->id === (int) $user->id,
+                        'notify' => true,
+                    ];
+                })
+                ->all();
+            $platformUsers = [];
+            $companiesList = [];
+            $savedAccessMode = 'invite_only';
+            $savedClientsEnabled = true;
+            $initialTab = (request()->is('*/people/clients') || request()->is('*/client_users/*') || request('tab') === 'clients') ? 'clients' : 'team';
+
+            return view('projects.people', compact(
+                'project',
+                'user',
+                'platformUsers',
+                'projectMembers',
+                'companiesList',
+                'initialTab',
+                'savedAccessMode',
+                'savedClientsEnabled',
+                'isClient',
+                'canManagePeople'
+            ));
+        }
 
         $allDbUsers = User::orderBy('name')->get();
 
@@ -2732,7 +2952,9 @@ class ProjectController extends Controller
             'companiesList',
             'initialTab',
             'savedAccessMode',
-            'savedClientsEnabled'
+            'savedClientsEnabled',
+            'isClient',
+            'canManagePeople'
         ));
     }
 
@@ -2740,7 +2962,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot manage project members.');
+        }
 
         $action = $request->input('action', 'add');
         $targetUserId = (int) $request->input('user_id', 0);
@@ -2942,7 +3167,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot manage invitations.');
+        }
 
         $org = \App\Models\Organization::find($project->organization_id)
             ?? \App\Models\Organization::first();
@@ -2982,7 +3210,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot manage invitations.');
+        }
 
         $org = \App\Models\Organization::find($project->organization_id)
             ?? \App\Models\Organization::first();
@@ -3051,7 +3282,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot customize project tools.');
+        }
 
         $tool = (string) $request->input('tool', '');
         $cfg = is_array($project->tools_config) ? $project->tools_config : [];
@@ -3086,7 +3320,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot add external links.');
+        }
 
         $validated = $request->validate([
             'title' => 'required|string|max:160',
@@ -3111,7 +3348,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot remove external links.');
+        }
 
         \App\Models\ProjectDoor::where('project_id', $project->id)->where('id', $doorId)->delete();
         return back()->with('success', 'External link removed.');
@@ -3122,6 +3362,9 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Email Forwards are private to the internal team.');
+        }
         $forwards = \App\Models\EmailForward::with('forwarder')
             ->where('project_id', $project->id)
             ->latest()
@@ -3134,7 +3377,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Email Forwards are private to the internal team.');
+        }
 
         $validated = $request->validate([
             'subject' => 'required|string|max:255',
@@ -3159,7 +3405,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot update Hill Chart positions.');
+        }
 
         $pos = max(0, min(100, (int) $request->input('hill_position', 50)));
         Task::where('project_id', $project->id)->where('id', $taskId)->update(['hill_position' => $pos]);
@@ -3171,7 +3420,10 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
         $project = Project::findOrFail($id);
-        $this->checkProjectAccess($project, $user);
+        $userRole = $this->checkProjectAccess($project, $user);
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
+            abort(403, 'Clients cannot manage to-do lists.');
+        }
 
         $action = (string) $request->input('action', '');
         $listName = trim((string) $request->input('list_name', ''));

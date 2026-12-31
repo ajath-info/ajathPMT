@@ -94,7 +94,7 @@ class BillingAccessTest extends TestCase
                 ->assertDontSee("key: 'invoices'", false)
                 ->assertSee('const canViewBilling = false;', false);
             $this->actingAs($restricted)->withSession(['active_org_id' => $org->id])
-                ->get('/adminland')->assertOk()->assertDontSee('Handle billing and invoices');
+                ->get('/adminland')->assertStatus(403);
         }
 
         // Cross-org owner cannot access another organization's project invoices

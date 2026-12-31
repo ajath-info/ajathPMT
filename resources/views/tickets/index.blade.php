@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Support & HR Tickets Dashboard')
+@section('title', !empty($isClient) ? 'Client Support Tickets' : 'Support & HR Tickets Dashboard')
 
 @section('content')
 @php
@@ -28,13 +28,17 @@
                 <div class="flex items-center gap-2 text-[12px] font-semibold text-[#6b7280] mb-1">
                     <a href="{{ route('home') }}" class="hover:underline text-[#1b6ac9]">Home</a>
                     <span>/</span>
-                    <span>Support &amp; HR Tickets</span>
+                    <span>{{ !empty($isClient) ? 'Client Support Tickets' : 'Support & HR Tickets' }}</span>
                 </div>
                 <h1 class="text-[26px] sm:text-[30px] font-black text-[#1d2d35] tracking-[-0.02em] leading-tight">
                     Tickets Dashboard
                 </h1>
                 <p class="text-[13px] text-[#5c6570] mt-0.5">
-                    Create, assign, acknowledge via Maya HR Agent, and track Open vs Closed tickets across your workspace.
+                    @if(!empty($isClient))
+                        Raise support requests, track updates, and follow Open vs Closed tickets with Ajath Client Support.
+                    @else
+                        Create, assign, acknowledge via Maya HR Agent, and track Open vs Closed tickets across your workspace.
+                    @endif
                 </p>
             </div>
 
@@ -45,10 +49,10 @@
                     <span x-text="createOpen ? '✕ Close Form' : '+ Create Ticket'"></span>
                 </button>
                 <button type="button"
-                        onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', agent: 'hr' } }))"
+                        onclick="window.dispatchEvent(new CustomEvent('open-support-widget', { detail: { tab: 'contact', agent: '{{ !empty($isClient) ? 'client' : 'hr' }}' } }))"
                         class="px-3.5 py-2 rounded-full bg-[#f26b4e] hover:bg-[#e0583b] text-white text-[13px] font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
                     <img src="{{ asset('images/maya-avatar.jpg') }}" alt="Maya" class="w-4 h-4 rounded-full object-cover">
-                    <span>Ask Maya HR</span>
+                    <span>{{ !empty($isClient) ? 'Ask Maya Support' : 'Ask Maya HR' }}</span>
                 </button>
             </div>
         </div>
@@ -78,11 +82,11 @@
             <a href="{{ route('tickets.index', ['ack' => 'acked']) }}"
                class="rounded-[10px] p-4 border border-[#e5e2dc] bg-[#f8fafc] hover:border-[#9333ea] transition-all block">
                 <div class="flex items-center justify-between">
-                    <span class="text-[11.5px] font-bold uppercase tracking-wider text-[#6b7280]">HR Acknowledged</span>
+                    <span class="text-[11.5px] font-bold uppercase tracking-wider text-[#6b7280]">{{ !empty($isClient) ? 'Acknowledged' : 'HR Acknowledged' }}</span>
                     <span class="w-2.5 h-2.5 rounded-full bg-[#9333ea]"></span>
                 </div>
                 <div class="text-[28px] font-black text-[#1d2d35] mt-1 leading-none">{{ $stats['hr_acknowledged'] }}</div>
-                <div class="text-[11.5px] text-[#6b7280] mt-1.5">{{ $stats['pending_hr_ack'] }} open pending HR ack</div>
+                <div class="text-[11.5px] text-[#6b7280] mt-1.5">{{ $stats['pending_hr_ack'] }} {{ !empty($isClient) ? 'open pending review' : 'open pending HR ack' }}</div>
             </a>
 
             <a href="{{ route('tickets.index', ['assignee' => $isClient ? 'me' : ($stats['assigned_to_me'] > 0 ? 'me' : 'unassigned'), 'status' => 'OPEN']) }}"
@@ -257,7 +261,7 @@
                 </a>
                 <a href="{{ route('tickets.index', ['ack' => 'acked']) }}"
                    class="px-3 py-1.5 rounded-full border transition-colors {{ $ackFilter === 'acked' ? 'bg-[#9333ea] text-white border-[#9333ea]' : 'bg-white text-[#1d2d35] border-[#d4d0c8] hover:border-[#9333ea]' }}">
-                    HR Ack ({{ $stats['hr_acknowledged'] }})
+                    {{ !empty($isClient) ? 'Acknowledged' : 'HR Ack' }} ({{ $stats['hr_acknowledged'] }})
                 </a>
                 <a href="{{ route('tickets.index', ['assignee' => 'me']) }}"
                    class="px-3 py-1.5 rounded-full border transition-colors {{ $assigneeFilter === 'me' ? 'bg-[#1b74d8] text-white border-[#1b74d8]' : 'bg-white text-[#1d2d35] border-[#d4d0c8] hover:border-[#1b74d8]' }}">
@@ -311,11 +315,11 @@
                                 </span>
                                 @if($t->hr_acknowledged)
                                     <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-[#9333ea] text-white inline-flex items-center gap-1">
-                                        <span>✓ HR Acknowledged</span>
+                                        <span>✓ {{ !empty($isClient) ? 'Acknowledged' : 'HR Acknowledged' }}</span>
                                     </span>
                                 @else
                                     <span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-white border border-[#d4d0c8] text-[#6b7280]">
-                                        Pending HR Ack
+                                        {{ !empty($isClient) ? 'Pending Review' : 'Pending HR Ack' }}
                                     </span>
                                 @endif
                             </div>
@@ -434,7 +438,7 @@
             @empty
                 <div class="rounded-[10px] p-10 border border-dashed border-[#d4d0c8] bg-[#f8fafc] text-center space-y-2.5">
                     <div class="text-[16px] font-bold text-[#1d2d35]">No tickets match this view yet</div>
-                    <p class="text-[13px] text-[#6b7280]">Create your first HR or Client Support ticket above, or ask Maya to raise one directly from chat.</p>
+                    <p class="text-[13px] text-[#6b7280]">{{ !empty($isClient) ? 'Create a Client Support ticket above, or ask Maya Support directly from chat.' : 'Create your first HR or Client Support ticket above, or ask Maya to raise one directly from chat.' }}</p>
                     <button type="button" @click="createOpen = true"
                             class="mt-1 px-4 py-2 rounded-full bg-[#199849] hover:bg-[#147c3b] text-white text-[13px] font-bold cursor-pointer">
                         + Create Ticket

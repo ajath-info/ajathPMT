@@ -591,6 +591,7 @@ html.bc-theme-dark .bc-client-switch-on {
             <!-- TAB 1: TEAM (media_1793292903620_a436496c.jpg)                  -->
             <!-- =============================================================== -->
             <div x-show="activeTab === 'team'">
+                @if($canManagePeople ?? true)
                 <!-- Invite-only / All-access Banner -->
                 <div class="mt-6 mb-8 px-5 py-3.5 rounded-[8px] bg-[#f6f5f1] border border-[#ece9e2] text-[13.5px] leading-relaxed text-[#1d2d35]">
                     <template x-if="accessMode === 'invite_only'">
@@ -610,12 +611,15 @@ html.bc-theme-dark .bc-client-switch-on {
                         </div>
                     </template>
                 </div>
+                @else
+                <div class="mt-6"></div>
+                @endif
 
-                <!-- Two-Column Grid: Left Current Members | Right Invite More People -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                <!-- Two-Column Grid: Left Current Members | Right Invite More People (staff only) -->
+                <div class="grid grid-cols-1 {{ ($canManagePeople ?? true) ? 'md:grid-cols-2' : '' }} gap-8 items-start">
 
                     <!-- LEFT COLUMN: PEOPLE CURRENTLY ON THIS PROJECT -->
-                    <div class="md:border-r border-[#ece9e2] md:pr-6 space-y-5">
+                    <div class="{{ ($canManagePeople ?? true) ? 'md:border-r border-[#ece9e2] md:pr-6' : '' }} space-y-5">
                         <template x-for="m in teamMembers" :key="m.id">
                             <div class="flex items-start gap-3.5">
                                 <!-- Avatar (Photo or Initials Circle, with OUT badge on self) -->
@@ -657,6 +661,7 @@ html.bc-theme-dark .bc-client-switch-on {
 
                                     <div class="text-[13.5px] text-[#1d2d35]" x-text="(m.jobTitle || 'Team Member') + (m.company && m.company !== 'Ajath Infotech Pvt Ltd' ? ' • ' + m.company : '')"></div>
 
+                                    @if($canManagePeople ?? true)
                                     <!-- Action Links Row -->
                                     <div class="text-[12px] text-[#6d6a65] mt-0.5 flex flex-wrap items-center gap-1 relative" @click.outside="if (openNotifyId === m.id) openNotifyId = null">
                                         <button type="button"
@@ -716,11 +721,13 @@ html.bc-theme-dark .bc-client-switch-on {
                                             </button>
                                         </div>
                                     </div>
+                                    @endif
                                 </div>
                             </div>
                         </template>
                     </div>
 
+                    @if($canManagePeople ?? true)
                     <!-- RIGHT COLUMN: INVITE MORE PEOPLE (PLATFORM USERS / COMPANY) -->
                     <div class="md:pl-2">
                         <h2 class="text-[17.5px] font-bold text-[#1d2d35] mb-3">
@@ -892,6 +899,7 @@ html.bc-theme-dark .bc-client-switch-on {
                         </div>
 
                     </div>
+                    @endif
 
                 </div>
             </div>
@@ -900,6 +908,7 @@ html.bc-theme-dark .bc-client-switch-on {
             <!-- TAB 2: CLIENTS (Exact Match to media_1793292952761_79276e0c.jpg)-->
             <!-- =============================================================== -->
             <div x-show="activeTab === 'clients'" x-cloak>
+                @if($canManagePeople ?? true)
                 <!-- Work with clients Box -->
                 <div class="mt-6 mb-7 px-6 py-5 rounded-[10px] bg-[#f6f5f1] border border-[#ece9e2] text-[#1d2d35]">
                     <div class="flex items-center gap-2.5 mb-2.5">
@@ -930,19 +939,22 @@ html.bc-theme-dark .bc-client-switch-on {
                         Remove them below, then flip the switch to off.
                     </p>
                 </div>
+                @endif
 
                 <!-- Client Company Section Header + "Add clients" Button -->
                 <div class="flex items-center justify-between mb-4">
                     <h2 x-show="clientMembers.length > 0"
                         x-cloak
                         class="text-[17px] font-bold text-[#1d2d35]"
-                        x-text="clientMembers[0]?.company || 'NDC Homes'"></h2>
+                        x-text="clientMembers[0]?.company || 'Client'"></h2>
                     <div x-show="clientMembers.length === 0"></div>
+                    @if($canManagePeople ?? true)
                     <button type="button"
                             @click="addClientsModal = !addClientsModal"
                             class="px-4 py-1.5 rounded-full bg-[#1b6ac9] hover:bg-[#1557a8] text-white text-[13.5px] font-semibold transition-colors cursor-pointer">
                         Add clients
                     </button>
+                    @endif
                 </div>
 
                 <!-- Expandable "Add clients" Picker (Platform Users & Companies) -->
@@ -1017,6 +1029,7 @@ html.bc-theme-dark .bc-client-switch-on {
 
                                 <div class="text-[13.5px] text-[#1d2d35]" x-text="c.jobTitle || 'Project Owner at NDC Homes'"></div>
 
+                                @if($canManagePeople ?? true)
                                 <div class="text-[12px] text-[#6d6a65] mt-0.5 flex flex-wrap items-center gap-1">
                                     <button type="button"
                                             @click="removeMember(c.id)"
@@ -1027,11 +1040,13 @@ html.bc-theme-dark .bc-client-switch-on {
                                             class="underline hover:text-[#1d2d35] cursor-pointer"
                                             x-text="sentLinkId === c.id ? 'Invitation email sent!' : 'Send a link to log in'"></button>
                                 </div>
+                                @endif
                             </div>
                         </div>
                     </template>
                 </div>
 
+                @if($canManagePeople ?? true)
                 <!-- Bottom TIP Row -->
                 <div class="mt-8 flex items-center gap-2 text-[12.5px] text-[#6d6a65]">
                     <span class="px-1.5 py-0.5 rounded-[4px] bg-[#e5e2dc] text-[#1d2d35] text-[10px] font-bold uppercase tracking-wider leading-none">
@@ -1042,6 +1057,7 @@ html.bc-theme-dark .bc-client-switch-on {
                         to your Ajath Workspace account before adding them to the project.
                     </span>
                 </div>
+                @endif
             </div>
 
         </div>
