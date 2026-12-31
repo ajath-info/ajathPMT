@@ -90,7 +90,7 @@
                     <span>Out of Office</span>
                 </button>
 
-                <!-- 7. My devices (6 devices set up) -->
+                <!-- 7. My devices -->
                 <button type="button" @click="activeSubModal = 'devices'"
                     class="w-full flex items-center gap-3 px-4 py-3 hover:bg-[#f6f4f0] transition-colors text-left cursor-pointer">
                     <svg class="w-4 h-4 text-[#1d2d35] flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2"
@@ -98,7 +98,7 @@
                         <rect x="2" y="4" width="14" height="12" rx="2" />
                         <rect x="16" y="8" width="6" height="12" rx="1" />
                     </svg>
-                    <span>My devices (6 devices set up)</span>
+                    <span>My devices</span>
                 </button>
 
                 <!-- 8. Connected apps -->
@@ -639,20 +639,20 @@
                 <div x-show="activeSubModal === 'devices'" x-data="{
                         troubleOpen: false,
                         testedId: null,
-                        devices: [
-                            { id: '1586460', name: 'iPad Pro (12.9-inch)', type: 'ios', registered: 'November 29, 2018 2:08pm', app: 'Official Ajath Workspace app for iOS' },
-                            { id: '2233764', name: 'RMX1921', type: 'android', registered: 'October 21, 2019 6:36pm', app: 'Official Ajath Workspace app for Android' },
-                            { id: '2815603', name: 'iPhone X', type: 'ios', registered: 'July 27, 2020 8:03pm', app: 'Official Ajath Workspace app for iOS' },
-                            { id: '3006294', name: 'iPhone', type: 'ios', registered: 'November 3, 2020 11:14am', app: 'Official Ajath Workspace app for iOS' },
-                            { id: '3754639', name: 'iPhone', type: 'ios', registered: 'December 13, 2021 5:06pm', app: 'Official Ajath Workspace app for iOS' },
-                            { id: '4153934', name: 'iPad', type: 'ios', registered: 'July 20, 2022 10:57am', app: 'Official Ajath Workspace app for iOS' }
-                        ]
+                        devices: []
                     }" class="max-h-[78vh] overflow-y-auto px-1 py-1 text-left">
                     <h3 class="text-[26px] font-black text-[#1d2d35] tracking-tight leading-tight mb-2">My Devices</h3>
                     <p class="text-[13.5px] text-[#5c5955] leading-relaxed mb-4">
-                        Notifications were enabled on these devices when you installed the Ajath Workspace app. If you&rsquo;re no
-                        longer using Ajath Workspace on a device, you can remove them.
+                        Notifications are enabled on devices where you sign in with the Ajath Workspace app. If you&rsquo;re no
+                        longer using Ajath Workspace on a device, you can remove it here.
                     </p>
+
+                    <div x-show="devices.length === 0" class="py-6 px-4 rounded-[8px] border border-dashed border-[#d4d0c8] bg-[#fbfaf8] text-center text-[13.5px] text-[#5c5955]">
+                        No mobile devices are currently registered for notifications on your account.
+                        <div class="mt-2">
+                            <a href="{{ route('my.apps') }}" class="text-[#1b6ac9] underline font-semibold">Get the Workspace apps</a>
+                        </div>
+                    </div>
 
                     {{-- Devices List --}}
                     <div class="divide-y divide-[#e5e2dc]">

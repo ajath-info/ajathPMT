@@ -1334,6 +1334,9 @@
                     ->where('id', '!=', $navUserId)
                     ->orderBy('name')
                     ->get();
+                if ($navIsClient) {
+                    $searchableUsers = \App\Support\WorkspaceAccess::dedupePeople($searchableUsers);
+                }
 
                 $activeIdSet = [];
                 foreach ($searchableUsers as $u) {
@@ -1762,18 +1765,27 @@
             if (el) el.scrollTop = el.scrollHeight;
         });
     },
+    @php
+        $navFirstDocsUrl = !empty($navAccessibleProjectIds) ? route('projects.docs', (int) $navAccessibleProjectIds[0]) : route('my.bookmarks');
+        $navProfileRoleBadge = match ($navUserRole) {
+            'OWNER' => 'Owner',
+            'ADMIN' => 'Admin',
+            'CLIENT' => 'Client',
+            default => '',
+        };
+    @endphp
     profileUser: {
-        id: 1,
-        slug: '{{ \App\Support\Slugger::userSlug(45) }}',
+        id: {{ Auth::id() ?? 0 }},
+        slug: '',
         isSelf: false,
-        name: 'Pawandeep Kaur',
-        firstName: 'Pawandeep',
-        initials: 'PK',
+        name: '',
+        firstName: '',
+        initials: '',
         bg: 'bg-[#00897b]',
-        roleBadge: 'Admin',
-        jobTitle: 'Manager at Ajath Infotech Pvt Ltd',
+        roleBadge: '',
+        jobTitle: '',
         avatar: null,
-        docsUrl: '{{ route('projects.docs', 29) }}'
+        docsUrl: '{{ $navFirstDocsUrl }}'
     },
     openMyProfileModal() {
         @php
@@ -1805,26 +1817,26 @@
             firstName: '{{ addslashes(explode(" ", trim(Auth::user()->name ?? "Manjot"))[0]) }}',
             initials: '{{ $authInitials }}',
             bg: 'bg-[#1d4ed8]',
-            roleBadge: '{{ $authEmailLower === "manjot@ajath.com" ? "Owner" : "" }}',
-            jobTitle: '{{ addslashes(Auth::user()->job_title ?: "Team Member at Ajath Infotech Pvt Ltd") }}',
+            roleBadge: '{{ $navProfileRoleBadge }}',
+            jobTitle: '{{ addslashes(Auth::user()->job_title ?: ($navUserRole === "CLIENT" ? "Client" : "Team Member")) }}',
             avatar: {!! $authResolvedAvatar ? "'" . addslashes($authResolvedAvatar) . "'" : 'null' !!},
-            docsUrl: '{{ route('projects.docs', 4) }}'
+            docsUrl: '{{ $navFirstDocsUrl }}'
         };
         this.profileModal = true;
     },
     openUserProfile(u) {
         const merged = Object.assign({
-            id: 45,
+            id: 0,
             slug: '',
             isSelf: false,
-            name: 'Pawandeep Kaur',
-            firstName: 'Pawandeep',
-            initials: 'PK',
+            name: '',
+            firstName: '',
+            initials: '',
             bg: 'bg-[#00897b]',
-            roleBadge: 'Admin',
-            jobTitle: 'Manager at Ajath Infotech Pvt Ltd',
+            roleBadge: '',
+            jobTitle: '',
             avatar: null,
-            docsUrl: '{{ route('projects.docs', 29) }}'
+            docsUrl: '{{ $navFirstDocsUrl }}'
         }, u);
         if (!merged.slug && this.newPingDirectory) {
             const match = this.newPingDirectory.find(p => Number(p.id) === Number(merged.id) || (merged.name && p.name.toLowerCase() === merged.name.toLowerCase()));
@@ -4283,8 +4295,8 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             const h1 = document.querySelector('main h1');
             const title = (h1 ? h1.innerText : document.title.split(' - ')[0]).trim();
             const projLink = document.querySelector('main a[href*="/projects/"]');
-            const project = (projLink ? projLink.innerText : 'Tender').trim();
-            const author = (currentUrl.includes('/projects/tender') || currentUrl.includes('/projects/29') || title.includes('GEM/')) ? 'Pawandeep Kaur' : 'Manjot Singh';
+            const project = (projLink ? projLink.innerText : 'Project').trim();
+            const author = @json(Auth::check() ? (Auth::user()->name ?? 'Member') : 'Member');
             const now = new Date();
             let hours = now.getHours();
             const mins = String(now.getMinutes()).padStart(2, '0');

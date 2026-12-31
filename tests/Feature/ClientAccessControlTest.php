@@ -32,6 +32,7 @@ class ClientAccessControlTest extends TestCase
     private function seedFixture(): array
     {
         $owner = User::factory()->create(['name' => 'Manjot Owner', 'email' => 'owner@ajath.test']);
+        $ownerAlias = User::factory()->create(['name' => 'Manjot Owner', 'email' => 'owner-alias@gmail.test']);
         $staffShared = User::factory()->create(['name' => 'Shared Dev', 'email' => 'shared@ajath.test']);
         $staffUnshared = User::factory()->create(['name' => 'Hidden Staff', 'email' => 'hidden@ajath.test']);
         $otherClient = User::factory()->create(['name' => 'Other Client', 'email' => 'otherclient@partner.test']);
@@ -39,6 +40,7 @@ class ClientAccessControlTest extends TestCase
 
         $org = Organization::query()->create(['name' => 'Ajath Test', 'slug' => 'ajath-test', 'owner_id' => $owner->id]);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $owner->id, 'role' => 'OWNER']);
+        OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $ownerAlias->id, 'role' => 'MEMBER']);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $staffShared->id, 'role' => 'MEMBER']);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $staffUnshared->id, 'role' => 'MEMBER']);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $otherClient->id, 'role' => 'CLIENT', 'client_company' => 'Secret Co']);
@@ -52,6 +54,7 @@ class ClientAccessControlTest extends TestCase
             'created_by' => $owner->id,
         ]);
         ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $owner->id, 'role' => 'PROJECT_LEAD']);
+        ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $ownerAlias->id, 'role' => 'PROJECT_MEMBER']);
         ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $staffShared->id, 'role' => 'PROJECT_MEMBER']);
         ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $client->id, 'role' => 'PROJECT_CLIENT']);
 
@@ -217,15 +220,18 @@ class ClientAccessControlTest extends TestCase
         $this->actingAs($f['client'])->withSession($session)->get('/projects/'.$f['sharedProj']->slug.'/schedule')
             ->assertOk()->assertSee('Client Demo Call')->assertDontSee('Internal Sync Meeting');
 
-        // Message detail hides Edit / Close comments / Spotlight on another user's post
+        // Message detail hides Edit / Close comments / Spotlight on another user's post and uses real project subscribers
         $this->actingAs($f['client'])->withSession($session)
             ->get('/projects/'.$f['sharedProj']->slug.'/discussions/'.$f['publicDisc']->slug)
             ->assertOk()
             ->assertSee('Client Visible MOM')
+            ->assertSee('Notified 3 people')
+            ->assertDontSee('Pawandeep Kaur')
+            ->assertDontSee('Prashant')
             ->assertDontSee('Spotlight on project page')
             ->assertDontSee('Close comments');
 
-        // Project people is read-only: no emails, no Remove, no Invite, no Work with clients toggle
+        // Project people is read-only: no emails, no Remove, no Invite, no Work with clients toggle, no internal Owner/Admin badges
         $this->actingAs($f['client'])->withSession($session)
             ->get('/projects/'.$f['sharedProj']->slug.'/people')
             ->assertOk()
@@ -234,7 +240,9 @@ class ClientAccessControlTest extends TestCase
             ->assertDontSee('Other Client')
             ->assertDontSee('shared@ajath.test')
             ->assertDontSee('switch to All-access')
-            ->assertDontSee('Work with clients');
+            ->assertDontSee('Work with clients')
+            ->assertDontSee('"roleBadge":"Owner"', false)
+            ->assertDontSee('"roleBadge":"Admin"', false);
 
         // Global Pings, Activity, Reports, Search scoped strictly to shared projects/people, zero emails
         $this->actingAs($f['client'])->withSession($session)->get('/pings')
@@ -278,7 +286,11 @@ class ClientAccessControlTest extends TestCase
         $this->actingAs($f['client'])->withSession($session)->get('/my/profile')
             ->assertOk()->assertSee('Client')->assertDontSee('>Owner<', false);
         $this->actingAs($f['client'])->withSession($session)->get('/my/settings')
-            ->assertOk()->assertDontSee('Adminland')->assertDontSee('Templates');
+            ->assertOk()
+            ->assertDontSee('Adminland')
+            ->assertDontSee('Templates')
+            ->assertDontSee('6 devices set up')
+            ->assertDontSee('iPad Pro (12.9-inch)');
         $this->actingAs($f['client'])->withSession($session)->get('/tickets')
             ->assertOk()->assertSee('Client Support Tickets')->assertDontSee('Ask Maya HR');
 

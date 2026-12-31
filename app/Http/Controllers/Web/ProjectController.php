@@ -723,9 +723,7 @@ class ProjectController extends Controller
 
         // Project member badges: deduplicated by name; for clients use actual DB project members (never inject unshared staff or cache duplicates)
         if ($isClient) {
-            $projectMemberBadges = $project->members
-                ->unique('id')
-                ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            $projectMemberBadges = \App\Support\WorkspaceAccess::dedupePeople($project->members)
                 ->take(10)
                 ->map(fn($m) => $badgeForUser($m->name, $m->avatar_url))
                 ->values();
@@ -2624,10 +2622,7 @@ class ProjectController extends Controller
                 ->get()
                 ->keyBy('user_id');
             $palette = ['bg-[#0d9488]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#ea580c]', 'bg-[#10b981]', 'bg-[#db2777]'];
-            $projectMembers = $project->members
-                ->unique('id')
-                ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
-                ->values()
+            $projectMembers = \App\Support\WorkspaceAccess::dedupePeople($project->members)
                 ->map(function ($m) use ($orgMembersByUid, $palette, $user) {
                     $om = $orgMembersByUid->get($m->id);
                     $role = strtoupper((string) ($om?->role ?? 'MEMBER'));
@@ -2644,7 +2639,7 @@ class ProjectController extends Controller
                         'initials' => $in ?: 'TM',
                         'bg' => $palette[$m->id % count($palette)],
                         'avatar' => $av,
-                        'roleBadge' => $role === 'OWNER' ? 'Owner' : ($role === 'ADMIN' ? 'Admin' : ($mIsClient ? 'Client' : '')),
+                        'roleBadge' => $mIsClient ? 'Client' : '',
                         'jobTitle' => (string) ($m->job_title ?: ($mIsClient ? 'Client' : 'Team Member')),
                         'company' => (string) ($om?->client_company ?: ($mIsClient ? ($project->client_subtitle ?: 'Client') : ($project->organization->name ?? 'Team'))),
                         'isClient' => $mIsClient,

@@ -90,7 +90,28 @@
         return null;
     };
     $authorAvatarUrl = $resolveTeamAvatar($discussion->author, $parsedAuthorName);
-    $notifiedCount = max(1, ($project->members ? $project->members->count() : 0) ?: 7);
+    $subPalette = ['bg-[#0d9488]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#ea580c]', 'bg-[#10b981]', 'bg-[#db2777]'];
+    $realSubscribers = (!empty($isClient)
+            ? \App\Support\WorkspaceAccess::dedupePeople($project->members ?? collect())
+            : ($project->members ?? collect())->unique('id')->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values())
+        ->map(function ($m) use ($subPalette, $resolveTeamAvatar) {
+            $mClean = trim(preg_replace('/\s*\([^)]*\)/', '', (string) $m->name));
+            $mParts = preg_split('/\s+/', $mClean !== '' ? $mClean : (string) $m->name);
+            $mInit = count($mParts) >= 2
+                ? strtoupper(substr($mParts[0], 0, 1) . substr(end($mParts), 0, 1))
+                : strtoupper(substr($mClean ?: 'TM', 0, 2));
+            return [
+                'id' => (int) $m->id,
+                'name' => (string) $m->name,
+                'role' => (string) ($m->job_title ?: ''),
+                'initials' => $mInit,
+                'bg' => $subPalette[$m->id % count($subPalette)],
+                'avatar' => $resolveTeamAvatar($m, (string) $m->name),
+                'isOoo' => false,
+                'active' => true,
+            ];
+        })->all();
+    $notifiedCount = count($realSubscribers) ?: 1;
 
     $formatMentions = function (string $text): string {
         $escaped = e($text);
@@ -132,15 +153,7 @@
          editSubscribersOpen: (new URLSearchParams(window.location.search)).get('subscription') === 'edit',
          notifyNewMode: 'next_comment',
          savedSubscribersSnapshot: null,
-         subscribers: JSON.parse(localStorage.getItem('bc_disc_subs_{{ $discussion->id }}') || 'null') || [
-             { id: 1, name: 'Manjot Singh', role: 'Global VP & Partner', initials: 'M', bg: 'bg-[#1d4ed8]', avatar: '/uploads/avatars/22369668.png', isOoo: true, active: true },
-             { id: 60, name: 'Shachish Sneh', role: 'Solution Architect & Technology Master', initials: 'SS', bg: 'bg-[#4f46e5]', avatar: '/uploads/avatars/25036340.png', isOoo: false, active: true },
-             { id: 2, name: 'Pawandeep Kaur', role: 'Manager', initials: 'PK', bg: 'bg-[#00897b]', avatar: null, isOoo: false, active: true },
-             { id: 3, name: 'Prashant', role: 'Developer', initials: 'P', bg: 'bg-[#0284c7]', avatar: '/uploads/avatars/22369670.png', isOoo: false, active: true },
-             { id: 5, name: 'Rajesh Kumar', role: 'Developer', initials: 'RK', bg: 'bg-[#d81b60]', avatar: null, isOoo: false, active: true },
-             { id: 4, name: 'Gaurav Khulbey', role: 'Cybersecurity Expert', initials: 'GK', bg: 'bg-[#d946ef]', avatar: null, isOoo: false, active: false },
-             { id: 62, name: 'Shiv Narayan', role: 'Developer', initials: 'SN', bg: 'bg-[#9333ea]', avatar: null, isOoo: false, active: false }
-         ],
+         subscribers: JSON.parse(localStorage.getItem('bc_disc_subs_{{ $discussion->id }}') || 'null') || @json($realSubscribers),
          openSubscribersEditor() {
              this.savedSubscribersSnapshot = JSON.parse(JSON.stringify(this.subscribers));
              this.editSubscribersOpen = true;
@@ -154,7 +167,7 @@
          },
          saveSubscribersEditor() {
              localStorage.setItem('bc_disc_subs_{{ $discussion->id }}', JSON.stringify(this.subscribers));
-             const me = this.subscribers.find(s => s.id === 1);
+             const me = this.subscribers.find(s => s.id === {{ (int) Auth::id() }});
              if (me) this.notifyMuted = !me.active;
              if (this.notifyNewMode === 'immediately' && window.bcPushNotification) {
                  const activeCount = this.subscribers.filter(s => s.active).length;
@@ -311,9 +324,9 @@
                             <span class="w-4 shrink-0"></span>
                             <span>View change log</span>
                         </button>
-                        <button type="button" @click="moreMenuOpen = false; showMsgToast('Notified 7 people')" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f6f4f0] flex items-center gap-2.5 cursor-pointer">
+                        <button type="button" @click="moreMenuOpen = false; showMsgToast('Notified {{ $notifiedCount }} {{ Str::plural('person', $notifiedCount) }}')" class="w-full text-left px-3.5 py-1.5 hover:bg-[#f6f4f0] flex items-center gap-2.5 cursor-pointer">
                             <span class="w-4 shrink-0"></span>
-                            <span>Notified 7 people</span>
+                            <span>Notified {{ $notifiedCount }} {{ Str::plural('person', $notifiedCount) }}</span>
                         </button>
 
                         <div class="my-1.5 border-t border-[#ece9e2]"></div>

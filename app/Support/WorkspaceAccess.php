@@ -193,4 +193,17 @@ class WorkspaceAccess
         }
         return true;
     }
+
+    /**
+     * Deduplicate secondary alias accounts that share the exact same display name for client rosters,
+     * preferring the primary account (lowest user ID).
+     */
+    public static function dedupePeople($users)
+    {
+        return collect($users)
+            ->sortBy('id')
+            ->unique(fn ($u) => strtolower(trim((string) ($u->name ?? ''))))
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values();
+    }
 }

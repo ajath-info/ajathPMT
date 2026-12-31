@@ -45,9 +45,11 @@ class ReportsController extends Controller
         $ids = WorkspaceAccess::visibleUserIds($org->id, $user, true);
         $columns = $isClient ? ['id', 'name', 'avatar_url', 'job_title', 'timezone'] : ['*'];
 
-        return User::whereIn('id', $ids ?: [0])
+        $people = User::whereIn('id', $ids ?: [0])
             ->orderBy('name')
             ->get($columns);
+
+        return $isClient ? WorkspaceAccess::dedupePeople($people) : $people;
     }
 
     public function index()

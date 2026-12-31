@@ -852,6 +852,9 @@ class MyStuffController extends Controller
         $allPeople = User::whereIn('id', $visibleUserIds ?: [0])
             ->orderBy('name')
             ->get(['id', 'name']);
+        if ($isClient) {
+            $allPeople = \App\Support\WorkspaceAccess::dedupePeople($allPeople);
+        }
 
         // Build real personal activity timeline for /my/activity (logged-in user)
         $myRawItems = collect();
@@ -1039,6 +1042,9 @@ class MyStuffController extends Controller
             });
         }
         $people = $peopleQuery->get($isClient ? ['id', 'name', 'slug', 'avatar_url', 'job_title'] : ['*']);
+        if ($isClient) {
+            $people = \App\Support\WorkspaceAccess::dedupePeople($people);
+        }
 
         // Group direct ping messages into 1 conversation thread per partner ordered strictly by latest message created_at DESC
         $groupedThreads = [];
