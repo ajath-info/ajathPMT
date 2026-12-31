@@ -226,6 +226,8 @@ class ClientAccessControlTest extends TestCase
             ->assertOk()
             ->assertSee('Client Visible MOM')
             ->assertSee('Notified 3 people')
+            ->assertSee('window.__bcDiscSubscribers', false)
+            ->assertDontSee('|| [{"id"', false)
             ->assertDontSee('Pawandeep Kaur')
             ->assertDontSee('Prashant')
             ->assertDontSee('Spotlight on project page')

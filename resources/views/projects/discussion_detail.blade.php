@@ -146,6 +146,9 @@
     };
 @endphp
 
+<script>
+window.__bcDiscSubscribers = {!! json_encode($realSubscribers, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
+</script>
 <div x-data="{
          commenting: false,
          editingMessage: false,
@@ -153,7 +156,7 @@
          editSubscribersOpen: (new URLSearchParams(window.location.search)).get('subscription') === 'edit',
          notifyNewMode: 'next_comment',
          savedSubscribersSnapshot: null,
-         subscribers: JSON.parse(localStorage.getItem('bc_disc_subs_{{ $discussion->id }}') || 'null') || @json($realSubscribers),
+         subscribers: JSON.parse(localStorage.getItem('bc_disc_subs_{{ $discussion->id }}') || 'null') || window.__bcDiscSubscribers || [],
          openSubscribersEditor() {
              this.savedSubscribersSnapshot = JSON.parse(JSON.stringify(this.subscribers));
              this.editSubscribersOpen = true;
