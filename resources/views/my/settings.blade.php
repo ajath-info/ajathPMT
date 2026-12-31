@@ -23,7 +23,7 @@
             </div>
 
             <div class="divide-y divide-[#ece9e2] text-[15px] text-[#1d2d35]">
-                @if(isset($membership) && in_array(strtoupper((string) ($membership->role ?? '')), ['OWNER', 'ADMIN'], true))
+                @if(isset($membership) && in_array(strtoupper((string) ($membership->role ?? '')), ['OWNER', 'ADMIN', 'MEMBER'], true))
                 <!-- 1. Adminland -->
                 <a href="{{ route('adminland.index') }}"
                     class="flex items-center gap-3 px-4 py-3 hover:bg-[#f6f4f0] transition-colors">

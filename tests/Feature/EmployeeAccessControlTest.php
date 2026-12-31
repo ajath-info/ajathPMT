@@ -27,9 +27,11 @@ class EmployeeAccessControlTest extends TestCase
 
     private function seedFixture(): array
     {
-        $owner = User::factory()->create(['name' => 'Manjot Owner', 'email' => 'owner@ajath.test']);
-        $ownerAlias = User::factory()->create(['name' => 'Manjot Owner', 'email' => 'owner-alias@gmail.test']);
-        $employee = User::factory()->create(['name' => 'Gaurav Employee', 'email' => 'gaurav@ajath.test', 'job_title' => 'Cybersecurity Expert']);
+        $owner = User::factory()->create(['name' => 'Manjot Owner', 'email' => 'owner@ajath.test', 'email_verified_at' => now()]);
+        $ownerAlias = User::factory()->create(['name' => 'Manjot Owner', 'email' => 'owner-alias@gmail.test', 'email_verified_at' => now()]);
+        $ownerFirstOnlyAlias = User::factory()->create(['name' => 'Manjot', 'email' => 'manjot-alias@cloud9.test', 'email_verified_at' => null]);
+        $singleWordUser = User::factory()->create(['name' => 'Edward', 'email' => 'edward@partner.test', 'email_verified_at' => null]);
+        $employee = User::factory()->create(['name' => 'Gaurav Employee', 'email' => 'gaurav@ajath.test', 'job_title' => 'Cybersecurity Expert', 'email_verified_at' => now()]);
         $teammate = User::factory()->create(['name' => 'Shared Teammate', 'email' => 'teammate@ajath.test', 'job_title' => 'Developer']);
         $sharedClient = User::factory()->create(['name' => 'Shared Client', 'email' => 'sharedclient@partner.test', 'job_title' => 'Sponsor']);
         $hiddenStaff = User::factory()->create(['name' => 'Hidden Staff', 'email' => 'hidden@ajath.test', 'job_title' => 'Hidden Dev']);
@@ -39,6 +41,8 @@ class EmployeeAccessControlTest extends TestCase
         $org = Organization::query()->create(['name' => 'Ajath Test', 'slug' => 'ajath-test', 'owner_id' => $owner->id]);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $owner->id, 'role' => 'OWNER']);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $ownerAlias->id, 'role' => 'MEMBER']);
+        OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $ownerFirstOnlyAlias->id, 'role' => 'MEMBER']);
+        OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $singleWordUser->id, 'role' => 'CLIENT', 'client_company' => 'NDC Test']);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $employee->id, 'role' => 'MEMBER']);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $teammate->id, 'role' => 'MEMBER']);
         OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $sharedClient->id, 'role' => 'CLIENT', 'client_company' => 'Shared Partner Co']);
@@ -55,6 +59,8 @@ class EmployeeAccessControlTest extends TestCase
         ]);
         ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $owner->id, 'role' => 'PROJECT_LEAD']);
         ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $ownerAlias->id, 'role' => 'PROJECT_MEMBER']);
+        ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $ownerFirstOnlyAlias->id, 'role' => 'PROJECT_MEMBER']);
+        ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $singleWordUser->id, 'role' => 'PROJECT_CLIENT']);
         ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $employee->id, 'role' => 'PROJECT_MEMBER']);
         ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $teammate->id, 'role' => 'PROJECT_MEMBER']);
         ProjectMember::query()->create(['project_id' => $sharedProj->id, 'user_id' => $sharedClient->id, 'role' => 'PROJECT_CLIENT']);
@@ -99,8 +105,6 @@ class EmployeeAccessControlTest extends TestCase
         $blockedGets = [
             '/people',
             '/account/people',
-            '/adminland',
-            '/account',
             '/account/administrators',
             '/account/companies',
             '/account/user-groups',
@@ -108,7 +112,6 @@ class EmployeeAccessControlTest extends TestCase
             '/adminland/import',
             '/account/enrollments/new',
             '/account/enrollments/clients/new',
-            '/templates',
             '/invoices',
             '/crm-activity',
             '/projects/'.$f['privateProj']->slug,
@@ -122,6 +125,18 @@ class EmployeeAccessControlTest extends TestCase
         foreach ($blockedGets as $url) {
             $this->actingAs($f['employee'])->withSession($session)->get($url)->assertStatus(403, "Expected 403 for GET {$url}");
         }
+
+        // Read-only Adminland info page & Templates match Basecamp employee parity without leaking admin controls or emails
+        $this->actingAs($f['employee'])->withSession($session)->get('/adminland')
+            ->assertOk()
+            ->assertSee('Owners &amp; Administrators', false)
+            ->assertSee('Manjot Owner')
+            ->assertDontSee('owner@ajath.test')
+            ->assertDontSee('Manage people')
+            ->assertDontSee('SMTP');
+        $this->actingAs($f['employee'])->withSession($session)->get('/account')->assertOk()->assertSee('Owners &amp; Administrators', false);
+        $this->actingAs($f['employee'])->withSession($session)->get('/templates')->assertOk();
+        $this->actingAs($f['employee'])->withSession($session)->get('/my/settings')->assertOk()->assertSee('Adminland')->assertSee('Templates');
 
         $this->actingAs($f['employee'])->withSession($session)
             ->post('/projects/'.$f['sharedProj']->slug.'/people', ['action' => 'remove', 'user_id' => $f['owner']->id])
@@ -187,15 +202,35 @@ class EmployeeAccessControlTest extends TestCase
             ->assertDontSee('Invite new clients')
             ->assertDontSee('Remove yourself');
 
-        // Pings scoped to shared-project people (no emails, no Hidden Staff / Other Client)
+        // Pings scoped to shared-project people (no emails, no Hidden Staff / Other Client, unverified "Manjot" alias hidden while unique "Edward" stays)
         $this->actingAs($f['employee'])->withSession($session)->get('/pings')
             ->assertOk()
             ->assertSee('Shared Teammate')
             ->assertSee('Shared Client')
+            ->assertSee('Edward')
+            ->assertDontSee('/pings/manjot"', false)
             ->assertDontSee('Hidden Staff')
             ->assertDontSee('Other Client')
             ->assertDontSee('teammate@ajath.test')
             ->assertDontSee('sharedclient@partner.test');
+
+        // Tickets dropdown excludes FRAMS and dedupes Manjot Owner / Manjot alias (email-free)
+        $ticketsHtml = $this->actingAs($f['employee'])->withSession($session)->get('/tickets')
+            ->assertOk()
+            ->assertSee('Shared Team Project')
+            ->assertDontSee('FRAMS')
+            ->assertDontSee('owner@ajath.test')
+            ->assertDontSee('owner-alias@gmail.test')
+            ->assertDontSee('manjot-alias@cloud9.test')
+            ->getContent();
+        $this->assertSame(1, preg_match('/<select name="assigned_to"[\s\S]*?<\/select>/', $ticketsHtml, $m));
+        $this->assertSame(1, substr_count($m[0], 'Manjot Owner'));
+        $this->assertDoesNotMatchRegularExpression('/>\s*Manjot\s*</', $m[0]);
+
+        // Empty clients tab message present in HQ /people template
+        $this->actingAs($f['employee'])->withSession($session)->get('/projects/'.$f['sharedProj']->slug.'/people?tab=clients')
+            ->assertOk()
+            ->assertSee('No clients are on this project yet.');
 
         // Reports pickers scoped and email-free
         $this->actingAs($f['employee'])->withSession($session)->get('/reports/assignments')

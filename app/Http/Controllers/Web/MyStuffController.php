@@ -852,7 +852,7 @@ class MyStuffController extends Controller
 
         $allPeople = User::whereIn('id', $visibleUserIds ?: [0])
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get($isFullAccess ? ['id', 'name'] : ['id', 'name', 'email_verified_at']);
         if (!$isFullAccess) {
             $allPeople = \App\Support\WorkspaceAccess::dedupePeople($allPeople);
         }
@@ -1043,7 +1043,7 @@ class MyStuffController extends Controller
                 }
             });
         }
-        $people = $peopleQuery->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title']);
+        $people = $peopleQuery->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title', 'email_verified_at']);
         if (!$isFullAccess) {
             $people = \App\Support\WorkspaceAccess::dedupePeople($people);
         }
@@ -1162,7 +1162,7 @@ class MyStuffController extends Controller
         $visibleUserIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, false);
         $people = User::whereIn('id', $visibleUserIds ?: [0])
             ->orderBy('name')
-            ->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title']);
+            ->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title', 'email_verified_at']);
         if (!$isFullAccess) {
             $people = \App\Support\WorkspaceAccess::dedupePeople($people);
         }

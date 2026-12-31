@@ -37,15 +37,27 @@ class AdminlandController extends Controller
     public function index()
     {
         $user = Auth::user();
-        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
         $org = Organization::find($orgId) ?? Organization::first();
-        $this->ensureOrgAdmin($org, $user);
+        $userRole = \App\Support\WorkspaceAccess::requireNotClient(
+            $user,
+            $org->id,
+            'Clients cannot access Adminland.'
+        );
 
-        $currentMembership = OrganizationMember::where('organization_id', $org->id)
-            ->where('user_id', $user->id)
-            ->first();
+        $admins = OrganizationMember::with('user')
+            ->where('organization_id', $org->id)
+            ->whereIn('role', ['OWNER', 'ADMIN'])
+            ->get()
+            ->filter(fn($m) => $m->user)
+            ->sortBy(fn($m) => ($m->role === 'OWNER' ? '0_' : '1_') . strtolower((string) $m->user->name))
+            ->unique(fn($m) => strtolower(trim((string) ($m->user->name ?? ''))))
+            ->values();
 
-        $userRole = $currentMembership->role ?? 'MEMBER';
+        if (!\App\Support\WorkspaceAccess::isFullAccessRole($userRole)) {
+            return view('adminland.member_info', compact('org', 'user', 'admins'));
+        }
+
         $totalProjects = Project::where('organization_id', $org->id)->count();
         $activeProjects = Project::where('organization_id', $org->id)->where('status', 'ACTIVE')->count();
         $archivedProjects = Project::where('organization_id', $org->id)->where('status', 'ARCHIVED')->count();
@@ -54,12 +66,6 @@ class AdminlandController extends Controller
             ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
             ->count();
 
-        $admins = OrganizationMember::with('user')
-            ->where('organization_id', $org->id)
-            ->whereIn('role', ['OWNER', 'ADMIN'])
-            ->get()
-            ->filter(fn($m) => $m->user)
-            ->values();
         $owners = $admins->filter(fn($m) => $m->role === 'OWNER')->values();
 
         return view('adminland.index', compact(
@@ -612,9 +618,9 @@ class AdminlandController extends Controller
     public function templates(Request $request)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
         $org = Organization::findOrFail($orgId);
-        $this->ensureOrgAdmin($org, $user);
+        \App\Support\WorkspaceAccess::requireNotClient($user, $org->id, 'Clients cannot access Templates.');
         $initialTab = $request->query('tab', 'project');
         $initialView = 'list';
         if ($request->is('template-library/todolists/new') || $request->is('template_library/todolists/new')) {
@@ -638,9 +644,9 @@ class AdminlandController extends Controller
     public function showTemplate(Request $request, $id)
     {
         $user = Auth::user();
-        $orgId = session('active_org_id') ?: ($user->organizations()->first()?->id ?? 1);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
         $org = Organization::findOrFail($orgId);
-        $this->ensureOrgAdmin($org, $user);
+        \App\Support\WorkspaceAccess::requireNotClient($user, $org->id, 'Clients cannot access Templates.');
         $initialTab = 'project';
         $initialView = 'detail';
 

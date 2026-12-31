@@ -1044,6 +1044,11 @@ html.bc-theme-dark .bc-client-switch-on {
                             </div>
                         </div>
                     </template>
+                    <div x-show="clientMembers.length === 0"
+                         x-cloak
+                         class="rounded-[8px] border border-[#ece9e2] bg-[#f9f8f6] px-5 py-6 text-center text-[13.5px] text-[#6d6a65]">
+                        No clients are on this project yet.
+                    </div>
                 </div>
 
                 @if($canManagePeople ?? true)

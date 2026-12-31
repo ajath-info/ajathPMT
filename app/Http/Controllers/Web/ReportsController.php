@@ -45,7 +45,7 @@ class ReportsController extends Controller
     private function activeOrgPeople($org, $user, bool $isFullAccess)
     {
         $ids = WorkspaceAccess::visibleUserIds($org->id, $user, true);
-        $columns = $isFullAccess ? ['*'] : ['id', 'name', 'avatar_url', 'job_title', 'timezone'];
+        $columns = $isFullAccess ? ['*'] : ['id', 'name', 'avatar_url', 'job_title', 'timezone', 'email_verified_at'];
 
         $people = User::whereIn('id', $ids ?: [0])
             ->orderBy('name')

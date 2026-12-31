@@ -105,10 +105,15 @@ class TicketController extends Controller
                 $visibleIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, true);
                 $memberIds = $memberIds->filter(fn ($id) => in_array((int) $id, $visibleIds, true))->values();
             }
-            $teamMembers = User::whereIn('id', $memberIds)->orderBy('name')->get($isFullAccess ? ['id', 'name', 'email'] : ['id', 'name']);
+            $teamMembers = User::whereIn('id', $memberIds)->orderBy('name')->get($isFullAccess ? ['id', 'name', 'email'] : ['id', 'name', 'email_verified_at']);
+            if (!$isFullAccess) {
+                $teamMembers = \App\Support\WorkspaceAccess::dedupePeople($teamMembers);
+            }
         }
 
-        $projectsQuery = Project::where('organization_id', $orgId)->where('status', 'ACTIVE');
+        $projectsQuery = Project::where('organization_id', $orgId)
+            ->where('status', 'ACTIVE')
+            ->whereNotIn('id', \App\Support\WorkspaceAccess::EXCLUDED_SEED_PROJECT_IDS);
         if (!$isFullAccess) {
             $projectsQuery->whereHas('members', fn ($sq) => $sq->where('user_id', $user->id));
         }

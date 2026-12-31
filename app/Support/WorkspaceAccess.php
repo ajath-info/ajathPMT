@@ -202,14 +202,43 @@ class WorkspaceAccess
     }
 
     /**
-     * Deduplicate secondary alias accounts that share the exact same display name for client rosters,
-     * preferring the primary account (lowest user ID).
+     * Deduplicate secondary alias accounts for non-admin rosters, preferring the primary account
+     * (lowest user ID). Also suppresses unverified single-word first-name aliases (e.g. "Manjot")
+     * when a verified full-name account sharing that first name (e.g. "Manjot Singh") is present.
      */
     public static function dedupePeople($users)
     {
-        return collect($users)
+        $deduped = collect($users)
             ->sortBy('id')
             ->unique(fn ($u) => strtolower(trim((string) ($u->name ?? ''))))
+            ->values();
+
+        $verifiedFirstNames = [];
+        foreach ($deduped as $u) {
+            $norm = strtolower(trim((string) ($u->name ?? '')));
+            if (!str_contains($norm, ' ')) {
+                continue;
+            }
+            $attrs = method_exists($u, 'getAttributes') ? $u->getAttributes() : [];
+            $isVerified = !array_key_exists('email_verified_at', $attrs) || !empty($u->email_verified_at);
+            if ($isVerified) {
+                $first = explode(' ', $norm)[0];
+                $verifiedFirstNames[$first] = true;
+            }
+        }
+
+        if (!empty($verifiedFirstNames)) {
+            $deduped = $deduped->reject(function ($u) use ($verifiedFirstNames) {
+                $norm = strtolower(trim((string) ($u->name ?? '')));
+                if ($norm === '' || str_contains($norm, ' ') || !isset($verifiedFirstNames[$norm])) {
+                    return false;
+                }
+                $attrs = method_exists($u, 'getAttributes') ? $u->getAttributes() : [];
+                return array_key_exists('email_verified_at', $attrs) && empty($u->email_verified_at);
+            })->values();
+        }
+
+        return $deduped
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
     }

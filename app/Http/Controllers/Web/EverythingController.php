@@ -290,7 +290,7 @@ class EverythingController extends Controller
                     }
                 })
                 ->orderBy('name')->limit(15)
-                ->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title']);
+                ->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title', 'email_verified_at']);
             if (!$isFullAccess) {
                 $results['people'] = WorkspaceAccess::dedupePeople($results['people']);
             }
