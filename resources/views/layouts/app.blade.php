@@ -1188,10 +1188,7 @@
         $navIsFullAccess = in_array($navUserRole, ['OWNER', 'ADMIN']);
         $navAccessibleProjectIds = [];
         if (!$navIsFullAccess && $navUserId) {
-            $navAccessibleProjectIds = \App\Models\ProjectMember::where('user_id', $navUserId)
-                ->pluck('project_id')
-                ->map(fn($v) => (int) $v)
-                ->all();
+            $navAccessibleProjectIds = \App\Support\WorkspaceAccess::accessibleProjectIds($navOrgId, $navUser, true);
         }
         $navNotifPrefs = $navUser ? $navUser->getNotificationPrefs() : ['silenced' => false, 'show_unread_count' => true];
         $navPalette = ['bg-[#0d9488]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#ea580c]', 'bg-[#10b981]', 'bg-[#db2777]', 'bg-[#eab308]'];
@@ -1303,7 +1300,7 @@
                 }
             }
 
-            // 3. People directory for + Ping autocomplete (strictly shared-project members with no emails for CLIENT; active org members otherwise)
+            // 3. People directory for + Ping autocomplete (strictly shared-project members with no emails for non-admin MEMBER/CLIENT; active org members for OWNER/ADMIN)
             if ($navUserId) {
                 $navIsClient = $navUserRole === 'CLIENT';
                 $activeOrgMembers = \App\Models\OrganizationMember::with('user')
@@ -1312,7 +1309,7 @@
                     ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
                     ->get();
 
-                if ($navIsClient) {
+                if (!$navIsFullAccess) {
                     $allSearchableIds = \App\Support\WorkspaceAccess::visibleUserIds($navOrgId, $navUser, false);
                 } else {
                     $activeUserIds = $activeOrgMembers->pluck('user_id')->map(fn($v) => (int) $v)->all();
@@ -1334,7 +1331,7 @@
                     ->where('id', '!=', $navUserId)
                     ->orderBy('name')
                     ->get();
-                if ($navIsClient) {
+                if (!$navIsFullAccess) {
                     $searchableUsers = \App\Support\WorkspaceAccess::dedupePeople($searchableUsers);
                 }
 
@@ -1346,7 +1343,7 @@
                         'id' => $uid,
                         'slug' => \App\Support\Slugger::userSlug($u),
                         'name' => (string) $u->name,
-                        'email' => $navIsClient ? '' : (string) ($u->email ?? ''),
+                        'email' => $navIsFullAccess ? (string) ($u->email ?? '') : '',
                         'role' => (string) ($u->job_title ?: ($roleByUserId[$uid] ?? 'Team Member')),
                         'initials' => $navInitialsOf($u->name),
                         'bg' => $navPalette[$uid % count($navPalette)],
@@ -4033,7 +4030,7 @@ class="min-h-full flex flex-col font-sans antialiased selection:bg-amber-400 sel
             $slug = \App\Support\Slugger::userSlug($uid);
             return \App\Support\Slugger::isValidSlug($slug) ? $slug : \App\Support\Slugger::clean($fallbackName, 'member');
         };
-        $bcUsersMap = ($navUserRole === 'CLIENT')
+        $bcUsersMap = (!$navIsFullAccess)
             ? collect($navPingDirectory)->mapWithKeys(fn ($p) => [
                 $p['initials'] => [
                     'id' => $p['id'],

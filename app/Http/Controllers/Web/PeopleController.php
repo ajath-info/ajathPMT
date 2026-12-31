@@ -49,10 +49,10 @@ class PeopleController extends Controller
             ->where('user_id', $user->id)
             ->firstOrFail();
 
-        $userRole = \App\Support\WorkspaceAccess::requireNotClient(
+        $userRole = \App\Support\WorkspaceAccess::requireOrgAdmin(
             $user,
             $org->id,
-            'Clients cannot access the company people directory.'
+            'Only Owners and Administrators can access the company people directory.'
         );
 
         $allMembers = OrganizationMember::with(['user.projects' => function ($q) use ($org) {

@@ -198,7 +198,7 @@
                             <option value="">Unassigned (assign later)</option>
                             @foreach($teamMembers as $tm)
                                 <option value="{{ $tm->id }}" {{ (string) old('assigned_to') === (string) $tm->id ? 'selected' : '' }}>
-                                    {{ $tm->name }} ({{ $tm->email }})
+                                    {{ $tm->name }}{{ !empty($isFullAccess) && $tm->email ? ' (' . $tm->email . ')' : '' }}
                                 </option>
                             @endforeach
                         </select>

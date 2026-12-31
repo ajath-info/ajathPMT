@@ -608,7 +608,7 @@ html.bc-theme-dark .bc-card-theme-gray   { background-color: #262a2f !important;
                 <!-- Active people in the last 24 hours -->
                 <div class="pt-2 space-y-1.5">
                     <p class="text-[14px] font-bold text-[#1d2d35]">
-                        {{ count($activePeople) }} people active in the last 24 hours
+                        {{ count($activePeople) }} {{ count($activePeople) === 1 ? 'person' : 'people' }} active in the last 24 hours
                     </p>
                     <div class="flex flex-wrap items-center gap-1">
                         @foreach($activePeople as $p)

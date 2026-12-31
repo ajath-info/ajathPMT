@@ -268,7 +268,7 @@
                                 ? strtoupper(substr($words[0], 0, 1) . substr(end($words), 0, 1))
                                 : strtoupper(substr($p->name, 0, 2));
                             $pAvatar = ($p->avatar_url && !str_contains($p->avatar_url, 'dicebear')) ? $p->avatar_url : null;
-                            $pSearchHay = strtolower(preg_replace('/\s+/', ' ', $p->name . ' ' . ($p->email ?? '') . ' ' . ($p->job_title ?? '')));
+                            $pSearchHay = strtolower(preg_replace('/\s+/', ' ', $p->name . ' ' . (!empty($isFullAccess) ? ($p->email ?? '') : '') . ' ' . ($p->job_title ?? '')));
                         @endphp
                         <a href="{{ route('my.pings.show', $p->id) }}"
                            x-show="(peopleQuery.trim() !== '' && {{ \Illuminate\Support\Js::from($pSearchHay, JSON_INVALID_UTF8_SUBSTITUTE) }}.includes(peopleQuery.trim().toLowerCase())) || (peopleQuery.trim() === '' && (showAllPeople || {{ $idx }} < 18))"
@@ -280,7 +280,7 @@
                             @endif
                             <div class="min-w-0">
                                 <div class="text-[13px] font-bold text-[#1d2d35] group-hover:text-[#1b6ac9] truncate">{{ $p->name }}</div>
-                                <div class="text-[11px] text-[#6d6a65] truncate">{{ $p->job_title ?: ($p->email ?? 'Team Member') }}</div>
+                                <div class="text-[11px] text-[#6d6a65] truncate">{{ $p->job_title ?: (!empty($isFullAccess) ? ($p->email ?? 'Team Member') : 'Team Member') }}</div>
                             </div>
                         </a>
                     @endforeach

@@ -30,7 +30,9 @@ class ReportsController extends Controller
 
     private function accessibleProjectsQuery($org, $user, bool $isFullAccess, bool $activeOnly = true)
     {
-        $q = Project::where('organization_id', $org->id);
+        $q = Project::where('organization_id', $org->id)
+            ->where('status', '!=', 'TRASHED')
+            ->whereNotIn('id', WorkspaceAccess::EXCLUDED_SEED_PROJECT_IDS);
         if ($activeOnly) {
             $q->where('status', 'ACTIVE');
         }
@@ -40,16 +42,16 @@ class ReportsController extends Controller
         return $q;
     }
 
-    private function activeOrgPeople($org, $user, bool $isClient)
+    private function activeOrgPeople($org, $user, bool $isFullAccess)
     {
         $ids = WorkspaceAccess::visibleUserIds($org->id, $user, true);
-        $columns = $isClient ? ['id', 'name', 'avatar_url', 'job_title', 'timezone'] : ['*'];
+        $columns = $isFullAccess ? ['*'] : ['id', 'name', 'avatar_url', 'job_title', 'timezone'];
 
         $people = User::whereIn('id', $ids ?: [0])
             ->orderBy('name')
             ->get($columns);
 
-        return $isClient ? WorkspaceAccess::dedupePeople($people) : $people;
+        return $isFullAccess ? $people : WorkspaceAccess::dedupePeople($people);
     }
 
     public function index()
@@ -69,9 +71,9 @@ class ReportsController extends Controller
             'hill_lists' => $isClient ? 0 : $taskScope(Task::query())->whereNotNull('hill_position')->distinct('list_name')->count('list_name'),
         ];
 
-        $people = $this->activeOrgPeople($org, $user, $isClient);
+        $people = $this->activeOrgPeople($org, $user, $isFullAccess);
 
-        return view('reports.index', compact('user', 'org', 'stats', 'people', 'isClient'));
+        return view('reports.index', compact('user', 'org', 'stats', 'people', 'isClient', 'isFullAccess'));
     }
 
     public function lineup()
@@ -181,7 +183,7 @@ class ReportsController extends Controller
         $today = Carbon::today('Asia/Kolkata');
 
         $personFilter = $request->filled('person_id') ? (int) $request->person_id : null;
-        if ($personFilter && $isClient && !in_array($personFilter, $allowedPeopleIds, true)) {
+        if ($personFilter && !$isFullAccess && !in_array($personFilter, $allowedPeopleIds, true)) {
             $personFilter = -1;
         }
 
@@ -224,9 +226,9 @@ class ReportsController extends Controller
         }
 
         $projects = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->orderBy('name')->get(['id', 'name']);
-        $people = $this->activeOrgPeople($org, $user, $isClient);
+        $people = $this->activeOrgPeople($org, $user, $isFullAccess);
 
-        return view('reports.upcoming', compact('user', 'org', 'buckets', 'projects', 'people', 'isClient'));
+        return view('reports.upcoming', compact('user', 'org', 'buckets', 'projects', 'people', 'isClient', 'isFullAccess'));
     }
 
     public function overdue(Request $request)
@@ -237,7 +239,7 @@ class ReportsController extends Controller
         $today = Carbon::today('Asia/Kolkata')->toDateString();
 
         $personFilter = $request->filled('person_id') ? (int) $request->person_id : null;
-        if ($personFilter && $isClient && !in_array($personFilter, $allowedPeopleIds, true)) {
+        if ($personFilter && !$isFullAccess && !in_array($personFilter, $allowedPeopleIds, true)) {
             $personFilter = -1;
         }
 
@@ -254,9 +256,9 @@ class ReportsController extends Controller
             ->get();
 
         $projects = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->orderBy('name')->get(['id', 'name']);
-        $people = $this->activeOrgPeople($org, $user, $isClient);
+        $people = $this->activeOrgPeople($org, $user, $isFullAccess);
 
-        return view('reports.overdue', compact('user', 'org', 'tasks', 'projects', 'people', 'isClient'));
+        return view('reports.overdue', compact('user', 'org', 'tasks', 'projects', 'people', 'isClient', 'isFullAccess'));
     }
 
     public function unassigned(Request $request)
@@ -275,9 +277,9 @@ class ReportsController extends Controller
             ->get();
 
         $projects = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->orderBy('name')->get(['id', 'name']);
-        $people = $this->activeOrgPeople($org, $user, $isClient);
+        $people = $this->activeOrgPeople($org, $user, $isFullAccess);
 
-        return view('reports.unassigned', compact('user', 'org', 'tasks', 'projects', 'people', 'isClient'));
+        return view('reports.unassigned', compact('user', 'org', 'tasks', 'projects', 'people', 'isClient', 'isFullAccess'));
     }
 
     public function assignUnassigned(Request $request, $taskId)
@@ -332,15 +334,15 @@ class ReportsController extends Controller
     public function assignments(Request $request)
     {
         [$user, $org, $isFullAccess, $isClient] = $this->context();
-        $people = $this->activeOrgPeople($org, $user, $isClient);
+        $people = $this->activeOrgPeople($org, $user, $isFullAccess);
         $allowedIds = $people->pluck('id')->map(fn($v) => (int) $v)->all();
 
         $selectedPersonId = $request->query('person_id') ? (int) $request->query('person_id') : null;
-        if ($selectedPersonId && $isClient && !in_array($selectedPersonId, $allowedIds, true)) {
+        if ($selectedPersonId && !$isFullAccess && !in_array($selectedPersonId, $allowedIds, true)) {
             abort(403, 'You can only view assignments for people on your shared projects.');
         }
 
-        $selectedPerson = $selectedPersonId ? User::find($selectedPersonId, $isClient ? ['id', 'name', 'avatar_url', 'job_title'] : ['*']) : null;
+        $selectedPerson = $selectedPersonId ? User::find($selectedPersonId, $isFullAccess ? ['*'] : ['id', 'name', 'avatar_url', 'job_title']) : null;
         $projectIds = $this->accessibleProjectsQuery($org, $user, $isFullAccess)->pluck('id');
 
         $tasks = collect();
@@ -354,21 +356,21 @@ class ReportsController extends Controller
                 ->get();
         }
 
-        return view('reports.assignments', compact('user', 'org', 'people', 'selectedPerson', 'tasks', 'isClient'));
+        return view('reports.assignments', compact('user', 'org', 'people', 'selectedPerson', 'tasks', 'isClient', 'isFullAccess'));
     }
 
     public function activity(Request $request)
     {
         [$user, $org, $isFullAccess, $isClient] = $this->context();
-        $people = $this->activeOrgPeople($org, $user, $isClient);
+        $people = $this->activeOrgPeople($org, $user, $isFullAccess);
         if ($request->filled('person_id')) {
             $pid = (int) $request->query('person_id');
-            if ($isClient && !in_array($pid, $people->pluck('id')->map(fn($v) => (int) $v)->all(), true)) {
+            if (!$isFullAccess && !in_array($pid, $people->pluck('id')->map(fn($v) => (int) $v)->all(), true)) {
                 abort(403, 'You can only view activity for people on your shared projects.');
             }
             return redirect()->route('my.activity', ['user_id' => $pid]);
         }
-        return view('reports.activity', compact('user', 'org', 'people', 'isClient'));
+        return view('reports.activity', compact('user', 'org', 'people', 'isClient', 'isFullAccess'));
     }
 
     public function daylight()
@@ -377,12 +379,27 @@ class ReportsController extends Controller
         if ($isClient) {
             abort(403, 'Team timezone directory is restricted to internal team members.');
         }
-        $members = OrganizationMember::with('user')
+        $visibleIds = $isFullAccess ? null : WorkspaceAccess::visibleUserIds($org->id, $user, true);
+        $membersQuery = OrganizationMember::with('user')
             ->where('organization_id', $org->id)
-            ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true))
-            ->get()
-            ->filter(fn($m) => $m->user)
-            ->map(function ($m) {
+            ->where(fn($q) => $q->whereNull('is_active')->orWhere('is_active', true));
+
+        if (!$isFullAccess) {
+            $membersQuery->whereIn('user_id', $visibleIds ?: [0])
+                ->whereIn('role', ['OWNER', 'ADMIN', 'MEMBER'])
+                ->where(fn($q) => $q->whereNull('is_outside_collaborator')->orWhere('is_outside_collaborator', false));
+        }
+
+        $memberRows = $membersQuery->get()->filter(fn($m) => $m->user);
+        if (!$isFullAccess) {
+            $memberRows = $memberRows
+                ->sortBy(fn($m) => (int) $m->user_id)
+                ->unique(fn($m) => strtolower(trim((string) ($m->user->name ?? ''))))
+                ->values();
+        }
+
+        $members = $memberRows
+            ->map(function ($m) use ($isFullAccess) {
                 $u = $m->user;
                 $tz = $u->timezone ?: 'Asia/Kolkata';
                 try {
@@ -395,7 +412,7 @@ class ReportsController extends Controller
                 $isWorkHours = $hour >= 9 && $hour < 18;
                 return (object)[
                     'user' => $u,
-                    'company' => $m->client_company ?: 'Team',
+                    'company' => $isFullAccess ? ($m->client_company ?: 'Team') : 'Team',
                     'role' => $m->role,
                     'timezone' => $tz,
                     'local_time' => $localNow->format('g:ia T'),

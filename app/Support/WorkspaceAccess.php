@@ -11,6 +11,11 @@ use App\Models\User;
 class WorkspaceAccess
 {
     /**
+     * Non-directory seed/test project rows excluded from Home, directory, reports, and activity lists.
+     */
+    public const EXCLUDED_SEED_PROJECT_IDS = [6, 12, 19, 30, 32];
+
+    /**
      * Resolve the active organization ID that the user actually belongs to.
      */
     public static function activeOrgId(User $user): int
@@ -99,7 +104,9 @@ class WorkspaceAccess
             return [];
         }
 
-        $q = Project::where('organization_id', $orgId)->where('status', '!=', 'TRASHED');
+        $q = Project::where('organization_id', $orgId)
+            ->where('status', '!=', 'TRASHED')
+            ->whereNotIn('id', self::EXCLUDED_SEED_PROJECT_IDS);
         if (!$includeArchived) {
             $q->where('status', 'ACTIVE');
         }
@@ -112,8 +119,8 @@ class WorkspaceAccess
 
     /**
      * People visible to the user:
-     * - For CLIENT: strictly users sharing at least one non-trashed project in the org (no unrelated staff/clients).
-     * - For OWNER/ADMIN/MEMBER: active organization members.
+     * - For CLIENT and MEMBER (non-admin employee): strictly users sharing at least one non-trashed, non-seed project in the org.
+     * - For OWNER/ADMIN: all active organization members.
      *
      * @return int[]
      */
@@ -124,7 +131,7 @@ class WorkspaceAccess
             return $includeSelf ? [(int) $user->id] : [];
         }
 
-        if (self::isClientRole($role)) {
+        if (!self::isFullAccessRole($role)) {
             $projIds = self::accessibleProjectIds($orgId, $user, true);
             $ids = [];
             if (!empty($projIds)) {

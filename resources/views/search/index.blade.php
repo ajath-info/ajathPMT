@@ -54,7 +54,7 @@
                                 <div class="py-2.5 flex items-center justify-between gap-3">
                                     <div>
                                         <div class="text-[15px] font-bold text-[#1d2d35]">{{ $person->name }}</div>
-                                        <div class="text-[12.5px] text-[#6d6a65]">{{ !empty($isClient) ? ($person->job_title ?: '') : ($person->email . ($person->job_title ? ' · ' . $person->job_title : '')) }}</div>
+                                        <div class="text-[12.5px] text-[#6d6a65]">{{ !empty($isFullAccess) ? ($person->email . ($person->job_title ? ' · ' . $person->job_title : '')) : ($person->job_title ?: '') }}</div>
                                     </div>
                                     <div class="flex items-center gap-2 text-[12.5px]">
                                         <a href="{{ route('my.pings.show', $person->id) }}" class="text-[#1b6ac9] hover:underline">Ping</a>

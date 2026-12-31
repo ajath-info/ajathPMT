@@ -16,13 +16,10 @@ class TicketController extends Controller
     public function index(Request $request, MayaAgentService $maya)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $membership = OrganizationMember::where('organization_id', $orgId)
-            ->where('user_id', $user->id)
-            ->first();
-        $userRole = strtoupper((string) (session('user_role') ?: ($membership->role ?? 'MEMBER')));
-        $isClient = $userRole === 'CLIENT';
-        $isFullAccess = in_array($userRole, ['OWNER', 'ADMIN'], true);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
+        $isFullAccess = \App\Support\WorkspaceAccess::isFullAccessRole($userRole);
 
         $baseQuery = SupportTicket::where('organization_id', $orgId);
         if ($isClient) {
@@ -104,7 +101,11 @@ class TicketController extends Controller
             $memberIds = OrganizationMember::where('organization_id', $orgId)
                 ->where('role', '!=', 'CLIENT')
                 ->pluck('user_id');
-            $teamMembers = User::whereIn('id', $memberIds)->orderBy('name')->get(['id', 'name', 'email']);
+            if (!$isFullAccess) {
+                $visibleIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, true);
+                $memberIds = $memberIds->filter(fn ($id) => in_array((int) $id, $visibleIds, true))->values();
+            }
+            $teamMembers = User::whereIn('id', $memberIds)->orderBy('name')->get($isFullAccess ? ['id', 'name', 'email'] : ['id', 'name']);
         }
 
         $projectsQuery = Project::where('organization_id', $orgId)->where('status', 'ACTIVE');
@@ -145,9 +146,9 @@ class TicketController extends Controller
     public function store(Request $request)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        $isClient = $userRole === 'CLIENT';
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
 
         $validated = $request->validate([
             'subject' => 'required|string|max:255',
@@ -212,9 +213,9 @@ class TicketController extends Controller
     public function assign(Request $request, SupportTicket $ticket)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        if ((int) $ticket->organization_id !== $orgId || $userRole === 'CLIENT') {
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        if ((int) $ticket->organization_id !== $orgId || \App\Support\WorkspaceAccess::isClientRole($userRole) || $userRole === '') {
             abort(403);
         }
 
@@ -243,9 +244,9 @@ class TicketController extends Controller
     public function acknowledgeHr(Request $request, SupportTicket $ticket)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        if ((int) $ticket->organization_id !== $orgId || $userRole === 'CLIENT') {
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        if ((int) $ticket->organization_id !== $orgId || \App\Support\WorkspaceAccess::isClientRole($userRole) || $userRole === '') {
             abort(403);
         }
 
@@ -269,12 +270,12 @@ class TicketController extends Controller
     public function close(Request $request, SupportTicket $ticket)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        if ((int) $ticket->organization_id !== $orgId) {
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        if ((int) $ticket->organization_id !== $orgId || $userRole === '') {
             abort(403);
         }
-        if ($userRole === 'CLIENT' && (int) $ticket->created_by !== (int) $user->id) {
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole) && (int) $ticket->created_by !== (int) $user->id) {
             abort(403);
         }
 
@@ -298,12 +299,12 @@ class TicketController extends Controller
     public function reopen(Request $request, SupportTicket $ticket)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        if ((int) $ticket->organization_id !== $orgId) {
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        if ((int) $ticket->organization_id !== $orgId || $userRole === '') {
             abort(403);
         }
-        if ($userRole === 'CLIENT' && (int) $ticket->created_by !== (int) $user->id) {
+        if (\App\Support\WorkspaceAccess::isClientRole($userRole) && (int) $ticket->created_by !== (int) $user->id) {
             abort(403);
         }
 
@@ -323,9 +324,9 @@ class TicketController extends Controller
     public function destroy(Request $request, SupportTicket $ticket)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        $isFullAccess = in_array($userRole, ['OWNER', 'ADMIN'], true);
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        $isFullAccess = \App\Support\WorkspaceAccess::isFullAccessRole($userRole);
         if ((int) $ticket->organization_id !== $orgId || (!$isFullAccess && (int) $ticket->created_by !== (int) $user->id)) {
             abort(403);
         }

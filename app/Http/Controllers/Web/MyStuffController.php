@@ -514,7 +514,7 @@ class MyStuffController extends Controller
             abort(403, 'You do not have access to this project activity.');
         }
 
-        if ($filterUserId && $isClient && !in_array((int) $filterUserId, $visibleUserIds, true)) {
+        if ($filterUserId && !$isFullAccess && !in_array((int) $filterUserId, $visibleUserIds, true)) {
             $filterUserId = -1;
             $targetUser = null;
         } else {
@@ -667,6 +667,7 @@ class MyStuffController extends Controller
         if ($paginatedActivities->currentPage() == 1 && !$filterUserId && !$activityFilter) {
             $newProjectItems = Project::with('creator')
                 ->where('organization_id', $orgId)
+                ->whereNotIn('id', \App\Support\WorkspaceAccess::EXCLUDED_SEED_PROJECT_IDS)
                 ->when(!$isFullAccess, fn($q) => $q->whereHas('members', fn($sq) => $sq->where('user_id', $user->id)))
                 ->where(function ($q) {
                     $q->where('id', '>=', 213)
@@ -852,7 +853,7 @@ class MyStuffController extends Controller
         $allPeople = User::whereIn('id', $visibleUserIds ?: [0])
             ->orderBy('name')
             ->get(['id', 'name']);
-        if ($isClient) {
+        if (!$isFullAccess) {
             $allPeople = \App\Support\WorkspaceAccess::dedupePeople($allPeople);
         }
 
@@ -1009,9 +1010,8 @@ class MyStuffController extends Controller
     public function support(Request $request, MayaAgentService $maya)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        $isClient = $userRole === 'CLIENT';
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $isClient = \App\Support\WorkspaceAccess::isClient($user, $orgId);
         $mayaAgents = $maya->getAgentsForOrg($orgId, $isClient);
         $mayaLlmConnected = $maya->isLlmConfigured();
 
@@ -1028,21 +1028,23 @@ class MyStuffController extends Controller
     {
         $user = Auth::user();
         $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
-        $isClient = \App\Support\WorkspaceAccess::isClient($user, $orgId);
+        $orgRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        $isFullAccess = \App\Support\WorkspaceAccess::isFullAccessRole($orgRole);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($orgRole);
         $visibleUserIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, false);
         $search = trim($request->query('q', ''));
 
         $peopleQuery = User::whereIn('id', $visibleUserIds ?: [0])->orderBy('name');
         if ($search !== '') {
-            $peopleQuery->where(function ($q) use ($search, $isClient) {
+            $peopleQuery->where(function ($q) use ($search, $isFullAccess) {
                 $q->where('name', 'LIKE', '%' . $search . '%');
-                if (!$isClient) {
+                if ($isFullAccess) {
                     $q->orWhere('email', 'LIKE', '%' . $search . '%');
                 }
             });
         }
-        $people = $peopleQuery->get($isClient ? ['id', 'name', 'slug', 'avatar_url', 'job_title'] : ['*']);
-        if ($isClient) {
+        $people = $peopleQuery->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title']);
+        if (!$isFullAccess) {
             $people = \App\Support\WorkspaceAccess::dedupePeople($people);
         }
 
@@ -1141,14 +1143,16 @@ class MyStuffController extends Controller
         $targetUser = null;
         $messages = collect();
 
-        return view('my.pings', compact('user', 'people', 'recentPings', 'targetUser', 'messages', 'search'));
+        return view('my.pings', compact('user', 'people', 'recentPings', 'targetUser', 'messages', 'search', 'isFullAccess', 'isClient'));
     }
 
     public function showPing(Request $request, $userId)
     {
         $user = Auth::user();
         $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
-        $isClient = \App\Support\WorkspaceAccess::isClient($user, $orgId);
+        $orgRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        $isFullAccess = \App\Support\WorkspaceAccess::isFullAccessRole($orgRole);
+        $isClient = \App\Support\WorkspaceAccess::isClientRole($orgRole);
         $targetUser = User::findOrFail($userId);
         if (!\App\Support\WorkspaceAccess::canInteractWithUser($orgId, $user, (int) $targetUser->id)) {
             abort(403, 'You can only ping people on your shared projects.');
@@ -1158,7 +1162,10 @@ class MyStuffController extends Controller
         $visibleUserIds = \App\Support\WorkspaceAccess::visibleUserIds($orgId, $user, false);
         $people = User::whereIn('id', $visibleUserIds ?: [0])
             ->orderBy('name')
-            ->get($isClient ? ['id', 'name', 'slug', 'avatar_url', 'job_title'] : ['*']);
+            ->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title']);
+        if (!$isFullAccess) {
+            $people = \App\Support\WorkspaceAccess::dedupePeople($people);
+        }
 
         $messages = ChatMessage::with(['sender', 'recipient'])
             ->where('type', 'direct')
@@ -1263,7 +1270,7 @@ class MyStuffController extends Controller
 
         $recentPings = collect();
 
-        return view('my.pings', compact('user', 'people', 'recentPings', 'targetUser', 'messages', 'search'));
+        return view('my.pings', compact('user', 'people', 'recentPings', 'targetUser', 'messages', 'search', 'isFullAccess', 'isClient'));
     }
 
     public function pingThreadJson(Request $request, $userId)
@@ -1573,9 +1580,9 @@ class MyStuffController extends Controller
 
     public function mayaAgents(Request $request, MayaAgentService $maya)
     {
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        $isClient = $userRole === 'CLIENT';
+        $user = Auth::user();
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $isClient = \App\Support\WorkspaceAccess::isClient($user, $orgId);
 
         return response()->json([
             'agents' => $maya->getAgentsForOrg($orgId, $isClient),
@@ -1585,9 +1592,10 @@ class MyStuffController extends Controller
 
     public function storeMayaAgent(Request $request, MayaAgentService $maya)
     {
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        if ($userRole === 'CLIENT') {
+        $user = Auth::user();
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        if ($userRole === '' || \App\Support\WorkspaceAccess::isClientRole($userRole)) {
             return response()->json(['message' => 'Only workspace team members can create agents.'], 403);
         }
 
@@ -1615,9 +1623,10 @@ class MyStuffController extends Controller
 
     public function destroyMayaAgent(Request $request, string $slug, MayaAgentService $maya)
     {
-        $orgId = (int) session('active_org_id', 1);
-        $userRole = strtoupper((string) session('user_role', 'MEMBER'));
-        if ($userRole === 'CLIENT') {
+        $user = Auth::user();
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId);
+        if ($userRole === '' || \App\Support\WorkspaceAccess::isClientRole($userRole)) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
@@ -1632,12 +1641,9 @@ class MyStuffController extends Controller
     public function aiSupportAgent(Request $request, MayaAgentService $maya)
     {
         $user = Auth::user();
-        $orgId = (int) session('active_org_id', 1);
-        $membership = OrganizationMember::where('organization_id', $orgId)
-            ->where('user_id', $user->id)
-            ->first();
-        $userRole = strtoupper((string) (session('user_role') ?: ($membership->role ?? 'MEMBER')));
-        $requestedAgent = (string) ($request->input('agent') ?: $request->input('department', $userRole === 'CLIENT' ? 'client' : 'hr'));
+        $orgId = \App\Support\WorkspaceAccess::activeOrgId($user);
+        $userRole = \App\Support\WorkspaceAccess::orgRole($user, $orgId) ?: 'CLIENT';
+        $requestedAgent = (string) ($request->input('agent') ?: $request->input('department', \App\Support\WorkspaceAccess::isClientRole($userRole) ? 'client' : 'hr'));
         $message = trim((string) $request->input('message', ''));
         $history = (array) $request->input('history', []);
 

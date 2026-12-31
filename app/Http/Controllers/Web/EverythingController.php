@@ -34,7 +34,9 @@ class EverythingController extends Controller
 
     private function accessibleProjectIds($org, $user, bool $isFullAccess, bool $includeArchived = false)
     {
-        $q = Project::where('organization_id', $org->id)->where('status', '!=', 'TRASHED');
+        $q = Project::where('organization_id', $org->id)
+            ->where('status', '!=', 'TRASHED')
+            ->whereNotIn('id', WorkspaceAccess::EXCLUDED_SEED_PROJECT_IDS);
         if (!$includeArchived) {
             $q->where('status', 'ACTIVE');
         }
@@ -281,14 +283,17 @@ class EverythingController extends Controller
 
             $visiblePeopleIds = WorkspaceAccess::visibleUserIds($org->id, $user, true);
             $results['people'] = User::whereIn('id', $visiblePeopleIds ?: [0])
-                ->where(function ($s) use ($like, $isClient) {
+                ->where(function ($s) use ($like, $isFullAccess) {
                     $s->where('name', 'like', $like)->orWhere('job_title', 'like', $like);
-                    if (!$isClient) {
+                    if ($isFullAccess) {
                         $s->orWhere('email', 'like', $like);
                     }
                 })
                 ->orderBy('name')->limit(15)
-                ->get($isClient ? ['id', 'name', 'slug', 'avatar_url', 'job_title'] : ['*']);
+                ->get($isFullAccess ? ['*'] : ['id', 'name', 'slug', 'avatar_url', 'job_title']);
+            if (!$isFullAccess) {
+                $results['people'] = WorkspaceAccess::dedupePeople($results['people']);
+            }
 
             $results['messages'] = Discussion::with(['project', 'author'])
                 ->whereIn('project_id', $ids)
@@ -326,6 +331,6 @@ class EverythingController extends Controller
             return response()->json(['query' => $q, 'results' => $results]);
         }
 
-        return view('search.index', compact('user', 'org', 'q', 'includeArchived', 'results', 'isClient'));
+        return view('search.index', compact('user', 'org', 'q', 'includeArchived', 'results', 'isClient', 'isFullAccess'));
     }
 }

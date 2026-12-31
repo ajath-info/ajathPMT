@@ -24,6 +24,7 @@ class ClientAccessControlTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Support\Slugger::flushCache();
         if (empty(config('app.key'))) {
             config()->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
         }
@@ -243,8 +244,8 @@ class ClientAccessControlTest extends TestCase
             ->assertDontSee('shared@ajath.test')
             ->assertDontSee('switch to All-access')
             ->assertDontSee('Work with clients')
-            ->assertDontSee('"roleBadge":"Owner"', false)
-            ->assertDontSee('"roleBadge":"Admin"', false);
+            ->assertDontSee('\u0022roleBadge\u0022:\u0022Owner\u0022', false)
+            ->assertDontSee('\u0022roleBadge\u0022:\u0022Admin\u0022', false);
 
         // Global Pings, Activity, Reports, Search scoped strictly to shared projects/people, zero emails
         $this->actingAs($f['client'])->withSession($session)->get('/pings')

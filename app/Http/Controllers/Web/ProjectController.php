@@ -2614,19 +2614,22 @@ class ProjectController extends Controller
         $project = Project::with('members')->findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
         $isClient = \App\Support\WorkspaceAccess::isClientRole($userRole);
-        $canManagePeople = !$isClient;
+        $canManagePeople = \App\Support\WorkspaceAccess::isFullAccessRole($userRole);
 
-        if ($isClient) {
+        if (!$canManagePeople) {
             // Read-only project roster matching Basecamp: only actual DB project members, no emails, no org directory, no duplicates
             $orgMembersByUid = \App\Models\OrganizationMember::where('organization_id', $project->organization_id)
                 ->get()
                 ->keyBy('user_id');
             $palette = ['bg-[#0d9488]', 'bg-[#4f46e5]', 'bg-[#9333ea]', 'bg-[#0284c7]', 'bg-[#ea580c]', 'bg-[#10b981]', 'bg-[#db2777]'];
             $projectMembers = \App\Support\WorkspaceAccess::dedupePeople($project->members)
-                ->map(function ($m) use ($orgMembersByUid, $palette, $user) {
+                ->map(function ($m) use ($orgMembersByUid, $palette, $user, $isClient, $project) {
                     $om = $orgMembersByUid->get($m->id);
                     $role = strtoupper((string) ($om?->role ?? 'MEMBER'));
                     $mIsClient = $role === 'CLIENT' || (($m->pivot->role ?? '') === 'PROJECT_CLIENT');
+                    $roleBadge = $mIsClient
+                        ? 'Client'
+                        : (!$isClient && $role === 'OWNER' ? 'Owner' : (!$isClient && $role === 'ADMIN' ? 'Admin' : ''));
                     $parts = preg_split('/\s+/', trim((string) $m->name));
                     $in = count($parts) >= 2
                         ? strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1))
@@ -2639,7 +2642,7 @@ class ProjectController extends Controller
                         'initials' => $in ?: 'TM',
                         'bg' => $palette[$m->id % count($palette)],
                         'avatar' => $av,
-                        'roleBadge' => $mIsClient ? 'Client' : '',
+                        'roleBadge' => $roleBadge,
                         'jobTitle' => (string) ($m->job_title ?: ($mIsClient ? 'Client' : 'Team Member')),
                         'company' => (string) ($om?->client_company ?: ($mIsClient ? ($project->client_subtitle ?: 'Client') : ($project->organization->name ?? 'Team'))),
                         'isClient' => $mIsClient,
@@ -2976,8 +2979,8 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
-        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
-            abort(403, 'Clients cannot manage project members.');
+        if (!\App\Support\WorkspaceAccess::isFullAccessRole($userRole)) {
+            abort(403, 'Only Owners and Administrators can manage project members.');
         }
 
         $action = $request->input('action', 'add');
@@ -3181,8 +3184,8 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
-        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
-            abort(403, 'Clients cannot manage invitations.');
+        if (!\App\Support\WorkspaceAccess::isFullAccessRole($userRole)) {
+            abort(403, 'Only Owners and Administrators can manage invitations.');
         }
 
         $org = \App\Models\Organization::find($project->organization_id)
@@ -3224,8 +3227,8 @@ class ProjectController extends Controller
         $user = Auth::user();
         $project = Project::findOrFail($id);
         $userRole = $this->checkProjectAccess($project, $user);
-        if (\App\Support\WorkspaceAccess::isClientRole($userRole)) {
-            abort(403, 'Clients cannot manage invitations.');
+        if (!\App\Support\WorkspaceAccess::isFullAccessRole($userRole)) {
+            abort(403, 'Only Owners and Administrators can manage invitations.');
         }
 
         $org = \App\Models\Organization::find($project->organization_id)
